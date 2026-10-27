@@ -1,0 +1,25 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --color-bg: #0F0F13;
+  --color-surface: #1A1A24;
+  --color-surface-2: #22222F;
+  --color-accent: #6C63FF;
+  --color-accent-hover: #5A52E0;
+  --color-success: #22C55E;
+  --color-warning: #F59E0B;
+  --color-danger: #EF4444;
+  --color-text-primary: #F1F1F5;
+  --color-text-muted: #8888A0;
+  --color-border: #2E2E42;
+}
+
+body {
+  background-color: var(--color-bg);
+  color: var(--color-text-primary);
+  font-family: 'Inter', system-ui, sans-serif;
+  margin: 0;
+  padding: 0;
+}

@@ -1,0 +1,210 @@
+# memory.md — FaceFind Persistent Project Memory
+
+> **Purpose:** Chronological milestones, component inventory, color tokens, and state across all development phases.
+> **Update rule:** Add an entry every time a component is built, a milestone is reached, or a design decision crystallizes into code.
+
+---
+
+## Project Identity
+
+| Field | Value |
+|---|---|
+| Project Name | FaceFind |
+| Type | Private consent-based event photo discovery platform |
+| Owner | Aman Kumar (AK) |
+| Started | 2026-10-27 (pre-building docs phase) |
+| Target Completion | Week 8 (~8 weeks from Day 1) |
+| Primary Stack | Vite + React + TypeScript + Tailwind + Supabase + FastAPI + InsightFace |
+
+---
+
+## Milestone Log (Chronological)
+
+| Date | Milestone | Week | Notes |
+|---|---|---|---|
+| 2026-10-27 | Project report read and understood | Pre-W1 | 273-paragraph technical plan |
+| 2026-10-27 | All 15 engineering contract docs created | Pre-W1 | MASTER_SPEC, ARCHITECTURE, CONSTRAINTS, DECISIONS, FLOW, DATA, FEATURE, VERSION_PIN, BUG, FAILURE, ROLLBACK, THREAT, SESSION_HANDOFF, memory.md, README.md |
+| 2026-10-27 | Day 1 complete: Scaffolding, Git, Supabase migration | W1 | Initialized git, apps/web (Vite/TS/Tailwind), apps/worker (FastAPI), supabase config & pgvector migration |
+| — | Week 1 complete — `git tag week-1` | W1 | (Update when done) |
+
+---
+
+## Component Inventory
+
+### Frontend Components (apps/web/src/)
+
+| Component | File | Status | Week Built | Notes |
+|---|---|---|---|---|
+| App root | `App.tsx` | 🔲 Planned | W1 | Routes + AuthGuard |
+| Auth guard | `components/AuthGuard.tsx` | 🔲 Planned | W1 | Protects private routes |
+| Landing page | `pages/Landing.tsx` | 🔲 Planned | W1 | Marketing / onboarding |
+| Login / Signup | `pages/Login.tsx` | 🔲 Planned | W1 | Supabase Auth |
+| Event list | `pages/EventList.tsx` | 🔲 Planned | W1 | Photographer dashboard |
+| Create event | `pages/CreateEvent.tsx` | 🔲 Planned | W1 | Form + code display |
+| Event detail | `pages/EventDetail.tsx` | 🔲 Planned | W1 | Owner view |
+| Upload page | `pages/Upload.tsx` | 🔲 Planned | W2 | Bulk upload flow |
+| Review queue | `pages/ReviewQueue.tsx` | 🔲 Planned | W5 | Photographer review |
+| Join event | `pages/JoinEvent.tsx` | 🔲 Planned | W1 | Guest join flow |
+| Enrollment | `pages/Enroll.tsx` | 🔲 Planned | W4 | Consent + selfie upload |
+| My photos | `pages/MyPhotos.tsx` | 🔲 Planned | W4 | Guest gallery |
+| Upload dropzone | `components/UploadDropzone.tsx` | 🔲 Planned | W2 | Drag/drop + progress |
+| Photo grid | `components/PhotoGrid.tsx` | 🔲 Planned | W4 | Masonry thumbnail grid |
+| Consent notice | `components/ConsentNotice.tsx` | 🔲 Planned | W4 | DPDP consent modal |
+| Progress bar | `components/ProgressBar.tsx` | 🔲 Planned | W2 | Per-file + batch |
+| Review card | `components/ReviewCard.tsx` | 🔲 Planned | W5 | Face box + controls |
+| Selfie guide | `components/SelfieGuide.tsx` | 🔲 Planned | W4 | Upload guidance overlay |
+| Event card | `components/EventCard.tsx` | 🔲 Planned | W1 | Summary card |
+| Status badge | `components/StatusBadge.tsx` | 🔲 Planned | W1 | Colored status pill |
+| Empty state | `components/EmptyState.tsx` | 🔲 Planned | W4 | Empty gallery state |
+| Supabase client | `lib/supabase.ts` | 🔲 Planned | W1 | Client init |
+| SHA-256 hasher | `lib/hash.ts` | 🔲 Planned | W2 | Browser hashing |
+| Upload helpers | `lib/upload.ts` | 🔲 Planned | W2 | Signed URL helpers |
+| Auth hook | `hooks/useAuth.ts` | 🔲 Planned | W1 | Auth state hook |
+| Event hook | `hooks/useEvent.ts` | 🔲 Planned | W1 | Event data hook |
+| Matches hook | `hooks/useMatches.ts` | 🔲 Planned | W4 | Match results hook |
+| Auth store | `store/authStore.ts` | 🔲 Planned | W1 | Zustand auth state |
+
+### Worker Modules (apps/worker/app/)
+
+| Module | File | Status | Week Built | Notes |
+|---|---|---|---|---|
+| App entry | `main.py` | 🔲 Planned | W3 | /health + model load |
+| Job handler | `jobs.py` | 🔲 Planned | W3 | Claim, retry, backoff |
+| Face processing | `faces.py` | 🔲 Planned | W3 | Detect, quality, embed |
+| Matching | `matching.py` | 🔲 Planned | W4 | Similarity, thresholds |
+| Cleanup | `cleanup.py` | 🔲 Planned | W5 | Expiry + deletion jobs |
+| Storage | `storage.py` | 🔲 Planned | W3 | Download/upload helpers |
+| Config | `config.py` | 🔲 Planned | W3 | Pydantic settings |
+
+### Database Migrations (supabase/migrations/)
+
+| Migration | File | Status | Week |
+|---|---|---|---|
+| Enable pgvector | `20261001_enable_pgvector.sql` | 🔲 Planned | W1 |
+| Core tables | `20261002_core_tables.sql` | 🔲 Planned | W1 |
+| Security functions + RLS | `20261003_rls_policies.sql` | 🔲 Planned | W1 |
+| Indexes (HNSW + btree) | `20261004_indexes.sql` | 🔲 Planned | W1 |
+| Photos + jobs | `20261005_photos_jobs.sql` | 🔲 Planned | W2 |
+| Enrollments + matches | `20261006_enrollments_matches.sql` | 🔲 Planned | W4 |
+| Audit log | `20261007_audit_log.sql` | 🔲 Planned | W5 |
+
+---
+
+## Design System — Color Tokens
+
+| CSS Variable | Hex Value | Tailwind Token | Usage |
+|---|---|---|---|
+| `--color-bg` | `#0F0F13` | `bg` | App background |
+| `--color-surface` | `#1A1A24` | `surface` | Cards, panels |
+| `--color-surface-2` | `#22222F` | `surface-2` | Elevated surfaces |
+| `--color-accent` | `#6C63FF` | `accent` | CTAs, links, focus rings |
+| `--color-accent-hover` | `#5A52E0` | `accent-hover` | Hover states |
+| `--color-success` | `#22C55E` | `success` | Accepted matches, done state |
+| `--color-warning` | `#F59E0B` | `warning` | Review queue, pending |
+| `--color-danger` | `#EF4444` | `danger` | Errors, rejections |
+| `--color-text-primary` | `#F1F1F5` | `text-primary` | Body text |
+| `--color-text-muted` | `#8888A0` | `text-muted` | Secondary labels |
+| `--color-border` | `#2E2E42` | `border` | Borders, dividers |
+
+---
+
+## State Machine Summary
+
+### Photo State
+```
+uploaded → queued → processing → done
+                              → failed (retry available)
+```
+
+### Member State
+```
+(join request) → pending → active → revoked
+                                  → left
+```
+
+### Match State
+```
+(worker creates) → auto     (→ guest gallery)
+                → review    (→ photographer queue → accepted/rejected)
+                → accepted  (→ guest gallery)
+                → rejected  (hidden from guest)
+```
+
+### Enrollment State
+```
+(guest initiates) → pending → complete → withdrawn
+                           → failed   (retry selfie upload)
+```
+
+### Job State
+```
+queued → running → done
+       → running → failed (attempts >= 3: no more retries)
+```
+
+---
+
+## Key Numbers & Thresholds (Placeholders — Update After Week 6)
+
+| Metric | Placeholder | Final Value (Week 6) |
+|---|---|---|
+| Auto-accept threshold | 0.50 | TBD |
+| Review band lower | 0.35 | TBD |
+| Review band upper | 0.50 | TBD |
+| Selfie minimum | 3 | Fixed |
+| Selfie maximum | 7 | Fixed |
+| Upload concurrency | 4 | Fixed |
+| Signed URL expiry (download) | 15 min | Fixed |
+| Signed URL expiry (upload) | 10 min | Fixed |
+| Join code length | 8 chars | Fixed |
+| Rate limit | 5 attempts / 10 min | Fixed |
+| Max photo file size | 20 MB | Fixed |
+| Embedding dimensions | 512 | Fixed (ArcFace) |
+
+---
+
+## Decisions Made (Summary)
+
+| # | Decision | Log |
+|---|---|---|
+| ADR-001 | Supabase (PostgreSQL + pgvector + RLS) as primary backend | See DECISIONS.md |
+| ADR-002 | InsightFace + ONNX CPU for face AI | See DECISIONS.md |
+| ADR-003 | PostgreSQL job queue (not Redis) | See DECISIONS.md |
+| ADR-004 | Dedicated worker DB role (preferred) | See DECISIONS.md |
+| ADR-005 | Two-threshold matching system | See DECISIONS.md |
+| ADR-006 | Vite + React + TypeScript + Tailwind frontend | See DECISIONS.md |
+| ADR-007 | Delete selfies post-enrollment; retain embeddings | See DECISIONS.md |
+| ADR-008 | Join code stored as SHA-256 hash only | See DECISIONS.md |
+
+---
+
+## Resume Bullets (Fill After Week 7 with Real Numbers)
+
+```
+Built FaceFind, a consent-based event photo platform where guests retrieve
+only their own photos from a photographer's upload, using React, Supabase
+(Postgres, pgvector, RLS), and a FastAPI face-matching worker.
+
+Achieved X% precision and Y% recall on a Z-photo evaluation set;
+processed 1,000 photos in T minutes on CPU-only worker.
+
+Enforced per-user access with row-level security and signed URLs,
+verified by an automated cross-user test suite.
+```
+
+---
+
+## Interview Prep Checklist
+
+- [ ] How do you choose the similarity threshold, and what happens at the wrong value?
+- [ ] Why store embeddings instead of selfies?
+- [ ] How do you prove one guest cannot see another's photos?
+- [ ] What happens when the worker crashes halfway through a batch?
+- [ ] Why a Postgres job queue instead of Redis, and when would you switch?
+- [ ] What would change if this became a paid product (licensing, scale, legal)?
+- [ ] Walk me through the consent withdrawal flow end-to-end.
+- [ ] How does `FOR UPDATE SKIP LOCKED` work and why do you use it?
+
+---
+
+*Last updated: 2026-10-27 | Update this file after every session.*

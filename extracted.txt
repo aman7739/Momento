@@ -1,0 +1,306 @@
+FaceFind
+Project Report and Day-wise Build Plan: Private, Consent-Based Event Photo Discovery Platform
+Prepared for AK (Aman Kumar)
+19 October 2026
+Contents
+Project Overview
+Architecture and Technology Decisions
+Data Model
+Privacy and Security Rules
+Matching Design
+Session-wise Build Plan (Weeks 1 to 8, Day 1 to Day 56)
+Testing Checklist
+Deployment Plan
+Risks and Mitigation
+Deliverables Checklist
+Resume and Interview Notes
+Resolved Design Decisions
+Appendix A: Repository Structure
+Appendix B: API and RPC Summary
+Appendix C: Week 1 Command-level Guide
+Appendix D: Configuration and Environment Variables
+Plan assumptions: 8 weeks, about 10 to 12 hours per week, split into 6 working sessions of about 2 hours plus 1 buffer day. Day 1 to Day 56 map to Week 1 to Week 8. Develop locally first and host only at the end.
+1. Project Overview
+1.1 Problem
+At a wedding or family function, a photographer takes thousands of photos. Guests want only the photos they appear in, and the family does not want every guest to see every photo. A shared gallery solves neither problem. Manual distribution is slow, people miss photos that include them, and privacy is hard to control.
+1.2 Solution
+The photographer creates a private event and uploads all photos once. Guests create an account, join the event with a unique code, consent to face matching, and upload 3 to 7 selfies. The system detects faces in all event photos, compares them with the guest’s selfies, and shows the guest only the photos that match. Guests can preview and download their own photos. There is no public gallery.
+1.3 Users
+Photographer (event owner): creates events, uploads photos, approves members, reviews uncertain matches, controls retention.
+Guest: joins with a code, enrolls selfies, views and downloads only their matches, can report errors and delete their data.
+1.4 In scope
+Auth, events, join codes with approval, bulk upload, face detection and embeddings, selfie enrollment, matching with two thresholds, personal gallery, photographer review queue, feedback buttons, consent and deletion, event expiry, evaluation, tests, and deployment.
+1.5 Out of scope
+Social feed, public gallery, photo editing, chat, payments, face clustering, watermarking, a platform-admin role, and a cost estimator. Add them only after the core flow is finished and measured.
+1.6 Project objectives
+Let each guest retrieve their own photos without browsing the whole collection.
+Keep every guest’s photos private from other guests.
+Build a face-matching pipeline whose accuracy is measured, not assumed.
+Process large uploads in the background without blocking the web app.
+Produce a deployed, documented, tested project that can be defended line by line in an interview.
+1.7 Success criteria
+The photographer can create an event, upload photos, approve members, and review uncertain matches.
+A guest can join, consent, enroll, and see only their own photos.
+Cross-user and cross-event access attempts fail in automated tests.
+Precision and recall are measured on a labeled set and reported by condition.
+Withdrawal and expiry remove biometric data, verified by a script.
+A live demo and a README that lets a stranger run the project.
+2. Architecture and Technology Decisions
+2.1 Flow in one paragraph
+The browser uploads originals directly to a private storage bucket using short-lived signed upload URLs. A completed upload inserts a photos row and a detect job. The worker claims jobs, downloads the image, fixes orientation, makes a thumbnail, detects faces, scores quality, and stores one 512-dimension embedding per usable face. When a guest enrolls, the worker embeds the selfies and runs matching against that event’s face embeddings only. Matches land in a table with a status. The frontend never reads originals directly: it asks for a signed download URL, and the backend issues one only after checking membership and match status.
+2.2 Component responsibilities
+2.3 Licensing note
+InsightFace’s pretrained models are intended for non-commercial research use. That is acceptable for a portfolio project. State it in the README and treat model replacement as a requirement if the project ever becomes a paid product.
+3. Data Model
+All tables use UUID primary keys and created_at. Every table that holds event data carries event_id so RLS and vector search can be scoped to one event.
+3.1 Enumerations
+Event status: active, closed, archived.
+Member status: pending, active, revoked, left.
+Photo processing status: uploaded, queued, processing, done, failed.
+Match status: auto, review, accepted, rejected.
+Match source: automatic, photographer, guest report.
+Job type: detect, enroll, match, cleanup. Job status: queued, running, done, failed.
+3.2 Indexes
+HNSW index on faces.embedding with cosine operators, plus btree indexes on faces(event_id), matches(enrollment_id), photos(event_id, processing_status), and jobs(status, run_after).
+4. Privacy and Security Rules
+These are requirements, not extras.
+Consent first: no selfie is processed until the guest accepts the event-specific notice. Joining an event does not equal consent.
+Embeddings, not selfies: keep embeddings and delete selfie images after processing.
+RLS everywhere: a guest can read their own membership, their own enrollment, and matches linked to their enrollment. A guest cannot select from photos or faces directly.
+Signed URLs only: private buckets, short expiry, issued after a server-side check.
+Join code safety: random 8-character code, stored hashed, rate-limited attempts, expiry, rotation, and photographer approval for new members.
+Embeddings are never returned to the browser.
+Deletion cascade: withdrawing enrollment deletes selfie embeddings and that guest’s matches. Event expiry deletes photos, thumbnails, faces, matches and enrollments.
+No secrets or real photos in Git: service keys stay in env files and test photos stay outside the repository.
+Honest UI: state that matching is not perfect and a similarity score is not proof of identity. Show a notice covering consent under the DPDP Act 2023 and a way to request correction or deletion.
+5. Matching Design
+Model: InsightFace detector plus an ArcFace-style recognition model, 512-dimension embeddings, cosine similarity.
+Quality gate: drop or flag faces that are too small, too blurry or too far from frontal. Flagged faces stay in the table as unmatchable rather than disappearing.
+Enrollment: embed each selfie and keep each one. Compare a candidate face to every selfie embedding and take the best score. In Week 6, compare this with a quality-weighted mean embedding and keep whichever evaluates better.
+Two thresholds: a high one for auto-accept and a lower band for the photographer’s review queue. Anything below the band is not a match. Starting values for experiments are a review band of about 0.35 to 0.50 and auto-accept at or above 0.50. These are placeholders. Choose the final values from the Week 6 precision and recall curve.
+One photo, one result: if the guest appears in a photo several times, return the photo once.
+Re-matching: store the model version on every row so a model change can trigger controlled reprocessing.
+6. Session-wise Build Plan
+Each session is about 2 hours. Day 7 of every week is a buffer for overflow, rest, or catch-up. If you fall behind, cut the review queue before you cut the evaluation.
+6.0 Schedule at a glance
+Week 1: Foundation, schema, auth, events, RLS
+Goal: two users can create and join events and cannot see each other’s data.
+Day 1: Setup. Create the repo with apps/web, apps/worker, supabase/, and docs/. Install Docker and the Supabase CLI. Run supabase init and supabase start. Enable the vector extension in the first migration. Add a README skeleton and a .gitignore covering env files, test photos, and model files.
+Day 2: Core tables. Write migrations for profiles, events, event_members, and consents. Add a trigger that creates a profile on signup. Seed two test users.
+Day 3: Auth UI. Build the Vite, React, TypeScript, Tailwind app with sign up, sign in, sign out, and protected routes. Handle the session with the Supabase client.
+Day 4: Events. The photographer creates an event. Generate the join code in the database (random, stored hashed, shown once). Build the event list and event detail pages.
+Day 5: Join flow and RLS. The guest enters a code and a pending membership is created. The photographer approves or rejects. Add helper SQL functions is_event_owner(event_id) and is_event_member(event_id) and write RLS policies for every table so far.
+Day 6: RLS tests. Write SQL tests: user B cannot read user A’s event, cannot approve themselves, and cannot read another event’s members. Run them with one command.
+Day 7: Buffer. Fix gaps, write docs/decisions.md, commit, and tag week-1.
+Done when: the RLS tests pass and the join and approval flow works end to end.
+Week 2: Photo upload pipeline
+Goal: 500 photos upload reliably with progress, retries, and no duplicates.
+Day 8: Storage. Create private buckets originals and thumbs. Add storage policies tied to event ownership. Path convention: event_id/photo_id.ext.
+Day 9: Photos table and upload API. Migration for photos and jobs. Build an endpoint or RPC that validates the caller is the event owner and returns signed upload URLs for a batch.
+Day 10: Upload UI. Drag and drop, multi-file select, per-file progress, a concurrency limit of 3 to 4 uploads, and retry on failure.
+Day 11: Validation and duplicates. Compute SHA-256 in the browser, check for JPEG, PNG or WebP, enforce a size cap, and skip files whose hash already exists in the event. Show a duplicates summary.
+Day 12: Completion and jobs. After each upload finishes, insert the photo row and a detect job. Show photo counts by status on the event page.
+Day 13: Dashboard. Photographer dashboard with totals, failed uploads, and a retry-failed button. Test with a folder of about 500 photos.
+Day 14: Buffer. Fix issues, record the upload time for 500 photos, and tag week-2.
+Done when: 500 photos upload with progress, duplicates are skipped, and each has a queued job.
+Week 3: Face detection and embedding worker
+Goal: the worker processes a few hundred photos and stores embeddings.
+Day 15: Worker skeleton. FastAPI project with a Dockerfile and compose file. Connect to local Supabase Postgres. Implement the job claim query with FOR UPDATE SKIP LOCKED, attempts, retry with backoff, and a safe error code on failure.
+Day 16: Image handling. Download from storage, fix EXIF orientation, resize very large images for detection, generate and upload a thumbnail, and store width and height.
+Day 17: InsightFace. Install InsightFace and ONNX Runtime (CPU). Load the model once at startup. Run detection on 20 test photos and save boxes and landmarks. Record the model version.
+Day 18: Embeddings and quality. Generate 512-dimension embeddings, compute a quality score from face size, blur, and detector confidence, and insert rows into faces with the HNSW index.
+Day 19: Reliability. Make jobs idempotent (reprocessing a photo replaces its faces), handle zero-face photos, mark failures, and add a /health endpoint and structured logs without images or embeddings.
+Day 20: Run at scale. Process 300 photos. Record seconds per photo, memory use, number of faces, and failures. Show processing progress in the photographer dashboard.
+Day 21: Buffer. Profile the slow step and tag week-3. Start collecting consented test photos for Week 6 if you have not already.
+Done when: 300 photos reach done, faces are stored, and a killed worker can resume safely.
+Week 4: Consent, enrollment, matching, My Photos
+Goal: a guest sees only their own photos.
+Day 22: Consent screen. Event-specific notice covering purpose, who sees results, retention, withdrawal, and DPDP-style rights. Store a consent record with the notice version. Block enrollment until accepted.
+Day 23: Selfie upload. Accept 3 to 7 selfies, show guidance (front-facing, good light, no sunglasses), and upload to a temporary private path. Reject at fewer than 3 usable selfies.
+Day 24: Enrollment job. The worker embeds each selfie, checks face count and quality, stores enrollment_embeddings, then deletes the selfie files. Report per-selfie pass or fail to the guest.
+Day 25: Matching query. For one enrollment, query faces of that event only, compute the best similarity across selfies, group by photo, and store matches. Run it as a match job after enrollment and after new photos finish processing.
+Day 26: My Photos API. An RPC that returns only photos linked to the caller’s enrollment with allowed statuses. Signed download URLs are generated after the check. Add pagination.
+Day 27: My Photos UI. Thumbnail grid, preview viewer, single download, and processing and empty states.
+Day 28: Buffer. Verify manually with three real test guests and tag week-4.
+Done when: guest A cannot reach guest B’s photos by any API call, and results appear after enrollment.
+Week 5: Review queue, feedback, deletion, expiry
+Goal: the system handles uncertainty and respects data rights.
+Day 29: Two thresholds. Auto-accept goes straight to the guest. The review band is hidden from the guest and sent to the photographer. Make the thresholds configurable constants.
+Day 30: Review queue UI. The photographer sees the candidate photo with the face box and the guest’s name, and can accept, reject, or remove the photo. Write each decision to audit_log.
+Day 31: Guest feedback. A “not me” button hides the photo from the guest and flags it. A “missing photo” button lets the guest tell the photographer, who can assign it manually.
+Day 32: Withdrawal and deletion. The guest can withdraw consent, delete selfie embeddings and matches, and leave an event. Verify with SQL that nothing remains.
+Day 33: Event lifecycle. Close event, revoke member, rotate join code, and expiry. A scheduled cleanup job deletes photos, thumbnails, faces, matches, and enrollments past expiry.
+Day 34: Download extras. Select-multiple download. Add zip download only if time remains.
+Day 35: Buffer. Do a full manual walkthrough as photographer and as two guests, then tag week-5.
+Done when: deletion and expiry leave no biometric data, and the review queue works.
+Week 6: Evaluation
+Goal: real numbers you can defend.
+Day 36: Test set. Collect 300 to 500 consented photos with 10 to 15 identifiable people (friends or family who agree). Keep them outside Git. Record who gave consent.
+Day 37: Ground truth. Build a labels CSV of photo and person pairs. Tag each photo with conditions: group photo, low light, small face, profile view, sunglasses or cap.
+Day 38: Run matching. Enroll each test person with 3 selfies and export all scores for all candidate pairs.
+Day 39: Metrics. Compute precision, recall, and F1 at a sweep of thresholds. Plot the precision and recall curve. Choose the two thresholds and document why.
+Day 40: Ablations. Compare best-of-selfies against a mean embedding, and test 1, 3, 5 and 7 selfies.
+Day 41: By condition. Report precision and recall for each condition tag. Record failure examples without publishing private faces.
+Day 42: Write-up. Evaluation report with tables, charts, method, and limitations. Tag week-6.
+Done when: the README can state measured precision and recall, by condition, with a chosen threshold.
+Week 7: Security, performance, Docker
+Goal: prove the privacy claims and measure speed.
+Day 43: Access tests. Automated tests for cross-guest access, cross-event access, a revoked member, an expired code, and unauthenticated requests.
+Day 44: Upload and storage tests. Malformed images, oversized files, wrong file types, direct storage path guessing, and expired signed URLs.
+Day 45: Deletion tests. Enrollment withdrawal and event expiry tests, verifying rows and storage objects are gone.
+Day 46: Benchmark. Process 1,000 photos. Record time per 1,000 photos, peak memory, matching latency per guest, and storage used per 1,000 photos.
+Day 47: Optimization. Fix the biggest bottleneck found (resize before detection, batch inserts, worker concurrency). Re-measure and record before and after.
+Day 48: Docker and CI. Docker Compose for the worker and local stack. GitHub Actions running lint, unit tests, and RLS tests.
+Day 49: Buffer. Clean up and tag week-7.
+Done when: the test suite passes in CI and benchmark numbers are recorded.
+Week 8: Deployment, documentation, demo
+Goal: a live demo and a repository that explains itself.
+Day 50: Free up Supabase. Export the least-active existing project with pg_dump, then pause or delete it. Create the hosted FaceFind project and push migrations with the CLI.
+Day 51: Deploy worker. Host the worker container on a small VPS or free container host. Set environment variables, test with a small event, and confirm jobs flow.
+Day 52: Deploy frontend. Host the Vite build, set production auth URLs and CORS, and run a full test as photographer and guest on a phone.
+Day 53: Demo event. Create a demo event with consented photos compressed to fit free-tier storage. Prepare two demo accounts.
+Day 54: Documentation. Architecture diagram, database diagram, API summary, privacy and consent write-up, limitations, licensing note, and evaluation results.
+Day 55: Demo video and screenshots. A 2 to 3 minute walkthrough: create event, upload, guest enrolls, guest sees only their photos, photographer review, and deletion.
+Day 56: Final polish. Clean the README, tag v1.0, and update your resume and LinkedIn.
+Done when: the live link works for a stranger following the README.
+7. Testing Checklist
+7.1 Access control (all must pass)
+Guest A cannot read guest B’s enrollment, matches, or photos by any query, RPC, or storage path.
+A user in event 1 cannot read anything from event 2.
+A pending or revoked member sees nothing.
+A guest cannot select from photos or faces directly.
+Expired or rotated join codes fail, and repeated wrong codes are rate-limited.
+Signed URLs expire and cannot be reused for another photo.
+7.2 Functional
+A duplicate upload is skipped, and corrupt or wrong-type files are rejected.
+A worker restart mid-job does not duplicate or lose faces.
+A photo with zero faces and a photo with many faces both process.
+Enrollment with fewer than 3 usable selfies is rejected with clear feedback.
+Withdrawal removes embeddings and matches, and event expiry removes everything.
+7.3 ML
+Results from Week 6 are reproducible from a script, with the threshold, model version, and dataset size recorded.
+7.4 Performance
+Record time per 1,000 photos, peak memory, matching latency per guest, and storage per 1,000 photos, before and after optimization.
+8. Deployment Plan
+Local first: everything runs with supabase start and Docker Compose until Week 8.
+Hosted Supabase: needs a free slot. Export the least-active existing project with pg_dump, then pause or delete it, and create the FaceFind project. Check the dashboard for the current free-tier rules.
+Storage budget: the free tier has limited file storage (roughly 1 GB) and database size. Compress the demo set to about 1 to 2 MB per photo and keep it to a few hundred photos. If storage becomes the bottleneck, move photos to an object store with a larger free allowance.
+Worker hosting: a small VPS or container host with enough RAM for the model. CPU-only is fine for a demo, but expect slower processing than a GPU.
+Frontend hosting: any static host. Set production auth redirect URLs and CORS.
+Secrets: environment variables only. Never commit service keys, model files, or real photos.
+Backups: the schema lives in migrations in Git. For the demo, a pg_dump is enough.
+9. Risks and Mitigation
+10. Deliverables Checklist
+Public GitHub repository with a clean commit history and tags week-1 to week-7 and v1.0.
+README with problem, architecture diagram, setup steps, and limitations.
+Database diagram and an RLS policy summary.
+Evaluation report: dataset size, method, threshold choice, precision and recall overall and by condition, and failure analysis.
+Benchmark table: time and memory per 1,000 photos, before and after optimization.
+Privacy and consent notice, retention policy, and deletion flow documentation.
+Test suite in CI, including the access-control tests.
+Live demo link and a 2 to 3 minute demo video.
+11. Resume and Interview Notes
+11.1 Resume bullet pattern
+Fill these with your measured numbers only.
+Built FaceFind, a consent-based event photo platform where guests retrieve only their own photos from a photographer’s upload, using React, Supabase (Postgres, pgvector, RLS), and a FastAPI face-matching worker.
+Achieved X precision and Y recall on a Z-photo evaluation set; processed 1,000 photos in T minutes.
+Enforced per-user access with row-level security and signed URLs, verified by an automated cross-user test suite.
+11.2 Questions to prepare for
+How do you choose the similarity threshold, and what happens at the wrong value?
+Why store embeddings instead of selfies?
+How do you prove one guest cannot see another’s photos?
+What happens when the worker crashes halfway through a batch?
+Why a Postgres job queue instead of Redis, and when would you switch?
+What would change if this became a paid product (licensing, scale, legal review)?
+12. Resolved Design Decisions
+The eight-week structure stays unchanged. Write these into docs/decisions.md on the Week 1 buffer day (Day 7) and implement them before enrollment and matching work starts on Day 22.
+12.1 Model licensing
+Decision: treat FaceFind as a non-commercial portfolio project.
+Read the license of the InsightFace code and of the specific pretrained model pack you download. Save the license text, the source URL, and the date you checked in docs/LICENSES.md.
+Hide the model behind one interface (embed(image) -> vector) and keep model_version on every row, so swapping the model later means re-running the pipeline and not rewriting it.
+If this ever becomes a paid product, pick a model with a license that allows commercial use and re-run the evaluation.
+12.2 Worker security
+The worker is the only component that holds privileged credentials. They live in its environment variables and never reach the frontend, the repository, or the logs.
+Prefer a dedicated database role for the worker with only the grants it needs (read and write on jobs, photos, faces, enrollments, and matches) over the all-powerful service key. If that proves too slow to set up, use the service key but keep the same discipline below.
+Every job payload carries event_id. Every worker query filters by it, and every write checks that the job’s event matches the row’s event.
+The worker exposes only /health publicly. Jobs are created only through RLS-checked database calls, never from raw client input.
+Test: a job for event A can never read or write event B’s photos, faces, or matches.
+12.3 Group photos and other people’s faces
+Decision: a matched photo is delivered as taken. Cropping or blurring other people is out of scope for the first version.
+The consent notice says that photos you appear in may include other guests, and that other matched guests may receive photos that include you.
+Guests never see who else is in a photo. There are no names, tags, or face boxes shown to guests.
+Guests agree not to redistribute photos from the event.
+The photographer can remove any photo from distribution, and a guest can use “remove me from this event” to ask the photographer to take photos down.
+Faces of people who never enrolled are still embedded during processing. They are used only to compare against enrolled guests in the same event, and they are deleted at event expiry. The photographer is responsible for having permission to process the event photos, and the notice says so.
+Optional setting for later: hold photos with more than a chosen number of faces for photographer approval before delivery.
+12.4 Matching thresholds
+Set a precision target first, for example 98 to 99 percent at auto-accept on the labeled test set. Then choose the lowest threshold that meets it, and report the recall you get at that point.
+Thresholds live in configuration tied to model_version. Any model or preprocessing change means re-calibration before release.
+False matches are treated as worse than missed photos, because a false match exposes a private photo to the wrong person.
+Report the chosen values together with the dataset size, so nobody mistakes them for universal constants.
+12.5 Deletion guarantees
+Test: after withdrawal or expiry, a script lists the database tables and storage buckets and confirms nothing remains for that guest or event.
+Appendix A: Repository Structure
+facefind/
+  apps/
+    web/                 Vite + React + TypeScript + Tailwind
+      src/
+        pages/           Login, Events, Upload, Enroll, MyPhotos, Review
+        components/      UploadDropzone, PhotoGrid, ConsentNotice, ProgressBar
+        lib/             supabase client, hashing, upload helpers
+    worker/              FastAPI + InsightFace
+      app/
+        main.py          health endpoint, startup (model load)
+        jobs.py          claim, retry, backoff
+        faces.py         detect, quality, embed
+        matching.py      similarity, thresholds
+        cleanup.py       expiry and deletion jobs
+      tests/
+      Dockerfile
+  supabase/
+    migrations/          schema, functions, policies
+    tests/               pgTAP RLS tests
+    seed.sql
+  docs/
+    decisions.md
+    LICENSES.md
+    evaluation.md
+    architecture.png
+  docker-compose.yml
+  .github/workflows/ci.yml
+  README.md
+Appendix B: API and RPC Summary
+Most operations are Postgres functions (RPCs) protected by RLS. Names are illustrative; finalize the exact signatures when you implement each week.
+Worker endpoints: GET /health only. Everything else is job-driven.
+Appendix C: Week 1 Command-level Guide
+Before Day 1: install Docker Desktop (give it at least 4 GB of RAM), Node 20 or newer, and the Supabase CLI. If your laptop struggles with the local stack, supabase start --help shows how to exclude services you do not need.
+Day 1
+mkdir facefind && cd facefind
+git init
+npm create vite@latest apps/web -- --template react-ts
+supabase init
+supabase start
+supabase status
+supabase migration new enable_pgvector
+In the new migration file add create extension if not exists vector;, then run supabase db reset to confirm it applies. Add .env.local in apps/web with the local API URL and anon key from supabase status. Add the Tailwind Vite plugin.
+Done when: supabase status is healthy, the web app opens, and the first commit is pushed.
+Day 2
+Create migration core_tables for profiles, events, event_members, consents with the enums from section 3.1. Add a trigger on auth.users that inserts into profiles. Create two test users in the local Studio (A is the photographer, B is a guest).
+Done when: both users exist with profiles, and event_members is unique on (event, user).
+Day 3
+Create the Supabase client, an auth context, login and signup pages, protected routes, and sign out.
+Done when: you can sign up, log in, refresh the page, and stay logged in.
+Day 4
+Write create_event(name, date): generate a random 8-character code, store only its SHA-256 hash, and return the plain code once. Build the event list, create event, and event detail pages with a one-time code display and copy button.
+Done when: user A creates an event and sees the code, and the database holds only the hash.
+Day 5
+Write is_event_owner(event_id) and is_event_member(event_id) as security definer functions with a fixed search_path. Write join_event(code) that checks the hash, expiry, and event status, then creates a pending membership, and add a join_attempts table to limit wrong guesses (for example 5 per 10 minutes). Enable RLS on every table. Policies: events visible to the owner and active members, memberships visible to the member and the owner, consents visible only to their owner.
+Done when: B can request to join, A can approve, and B cannot read A’s event before approval.
+Day 6
+Write pgTAP tests under supabase/tests/ and run supabase test db. Cases: B cannot read events before approval, B cannot approve themselves, B cannot see other events’ members, a wrong code fails, an expired code fails, the sixth wrong guess is blocked, and unauthenticated users see nothing.
+Done when: one command runs all tests and they pass.
+Day 7
+Write docs/decisions.md with the five decisions in section 12 and a skeleton for docs/LICENSES.md. Fix anything that slipped, then tag week-1.
+Tip: run supabase db reset at the end of every day. If a migration breaks, you find out the same day.
+Appendix D: Configuration and Environment Variables
+This report is a technical plan, not legal advice. Before any public or commercial use, review biometric and data-protection requirements for the places where you operate.

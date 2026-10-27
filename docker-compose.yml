@@ -1,0 +1,19 @@
+services:
+  worker:
+    build:
+      context: ./apps/worker
+      dockerfile: Dockerfile
+    container_name: facefind-worker
+    ports:
+      - "8000:8000"
+    environment:
+      - SUPABASE_URL=http://host.docker.internal:54321
+      - DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:54322/postgres
+      - SUPABASE_SERVICE_KEY=${SUPABASE_SERVICE_KEY:-}
+      - ENVIRONMENT=development
+      - LOG_LEVEL=INFO
+    volumes:
+      - ./apps/worker/app:/app/app
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
