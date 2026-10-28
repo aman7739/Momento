@@ -29,6 +29,7 @@
 | 2026-10-28 | Day 3 complete: Auth UI, routing & Zustand client state | W1 | Supabase client, auth store, useAuth hook, AuthGuard, Landing, Login, Signup, Navbar, EventList/JoinEvent |
 | 2026-10-28 | Day 4 complete: Events & Join Codes | W1 | create_event RPC with SHA-256 hash, useEvent hook, CreateEvent page with one-time code modal, EventList & EventDetail |
 | 2026-10-28 | Day 5 complete: Join Flow & RLS Policies | W1 | join_event RPC with rate limiting, approve/reject RPCs, is_event_owner/member, RLS on all tables, useMembership hook & review UI |
+| 2026-10-28 | Day 6 complete: RLS Security Test Suites | W1 | pgTAP SQL test suite (9 tests) & Vitest client security contract tests (4/4 passed) |
 | — | Week 1 complete — `git tag week-1` | W1 | (Update when done) |
 
 ---

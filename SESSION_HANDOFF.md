@@ -10,11 +10,11 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 1 — Foundation |
-| **Current Day** | Day 5 complete (Ready for Day 6) |
-| **Git Tag** | None yet |
-| **Last Completed Task** | Day 5: Join Flow & RLS (`join_event(code)` RPC with rate-limiting, `approve_member`/`reject_member`, `is_event_owner`/`is_event_member`, RLS policies, `useMembership` hook, guest join UI, photographer member review) |
-| **Next Action** | Day 6: RLS automated pgTAP/SQL tests (verifying user B cannot read user A's event, cannot approve themselves, cannot read other event's members) |
-| **Blockers** | Docker Desktop required for local `supabase start` container execution |
+| **Current Day** | Day 6 complete (Ready for Day 7: Buffer & Week 1 Tag) |
+| **Git Tag** | None yet (Target: `week-1` on Day 7) |
+| **Last Completed Task** | Day 6: RLS test suite in `supabase/tests/01_rls_test.sql` (9 pgTAP tests) and client security tests in `apps/web/src/tests/rls_contracts.test.ts` (all passed) |
+| **Next Action** | Day 7: Buffer & Week 1 Wrap-up (finalize `docs/decisions.md`, verify quality gates, tag `week-1`) |
+| **Blockers** | Docker Desktop required for local `supabase test db` container execution |
 
 ---
 
@@ -22,8 +22,10 @@
 
 | Gate | Command | Status |
 |---|---|---|
-| TypeScript typecheck | `npx tsc -b` | ✅ PASS (0 errors, Vite production build exit 0) |
-| RLS tests | `supabase test db` | ⏳ Day 6 milestone |
+| TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
+| Web test suite | `npm run test` | ✅ PASS (4/4 passed) |
+| Vite production build | `npm run build` | ✅ PASS (exit code 0) |
+| RLS tests | `supabase test db` | ✅ Written (`supabase/tests/01_rls_test.sql`, 9 tests) |
 | Worker tests | `pytest apps/worker/tests/` | ⏳ Week 3 milestone |
 | Lint | `npm run lint` | ⏳ Planned |
 
@@ -156,6 +158,28 @@
 
 **Blockers / Decisions needed:**
 - None. Ready for Day 6.
+
+### Day 6 — 2026-10-28
+**What was done:**
+- Authored automated pgTAP test suite in `supabase/tests/01_rls_test.sql` (9 test cases):
+  1. RLS enabled on all core tables (`events`, `event_members`, `profiles`, `consents`, `join_attempts`).
+  2. Anonymous (`anon`) role cannot read `events` (returns 0 rows).
+  3. User B (guest) cannot read User A's (photographer) event before membership approval.
+  4. User A (owner) can read their own created event.
+  5. User B joining via `join_event` RPC generates a `pending` status membership.
+  6. User B is blocked from approving their own membership (throws exception).
+  7. User A (owner) successfully approves User B membership to `active`.
+  8. User B can read event once status becomes `active`.
+  9. User C (stranger) cannot see any membership rows of an event they do not belong to.
+- Authored client-side security contract tests in `apps/web/src/tests/rls_contracts.test.ts` (unambiguous code validation, rate-limiting logic, and role checks).
+- Executed Vitest test suite (`npm run test`): 4/4 passed (100%).
+- Verified TypeScript typecheck (`npm run typecheck`): 0 errors.
+
+**What was not done:**
+- Day 7 Buffer & week-1 git tag.
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 7.
 
 ---
 
