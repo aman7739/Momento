@@ -25,6 +25,7 @@
 | 2026-10-27 | Project report read and understood | Pre-W1 | 273-paragraph technical plan |
 | 2026-10-27 | All 15 engineering contract docs created | Pre-W1 | MASTER_SPEC, ARCHITECTURE, CONSTRAINTS, DECISIONS, FLOW, DATA, FEATURE, VERSION_PIN, BUG, FAILURE, ROLLBACK, THREAT, SESSION_HANDOFF, memory.md, README.md |
 | 2026-10-27 | Day 1 complete: Scaffolding, Git, Supabase migration | W1 | Initialized git, apps/web (Vite/TS/Tailwind), apps/worker (FastAPI), supabase config & pgvector migration |
+| 2026-10-28 | Day 2 complete: Core tables, enums, triggers & seed | W1 | Created core tables migration (profiles, events, event_members, consents, join_attempts), auth trigger, seed.sql, and DB types |
 | — | Week 1 complete — `git tag week-1` | W1 | (Update when done) |
 
 ---
@@ -80,8 +81,8 @@
 
 | Migration | File | Status | Week |
 |---|---|---|---|
-| Enable pgvector | `20261001_enable_pgvector.sql` | 🔲 Planned | W1 |
-| Core tables | `20261002_core_tables.sql` | 🔲 Planned | W1 |
+| Enable pgvector | `20261001000000_enable_pgvector.sql` | ✅ Complete | W1 |
+| Core tables | `20261002000000_core_tables.sql` | ✅ Complete | W1 |
 | Security functions + RLS | `20261003_rls_policies.sql` | 🔲 Planned | W1 |
 | Indexes (HNSW + btree) | `20261004_indexes.sql` | 🔲 Planned | W1 |
 | Photos + jobs | `20261005_photos_jobs.sql` | 🔲 Planned | W2 |

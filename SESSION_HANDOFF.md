@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 1 — Foundation |
-| **Current Day** | Day 1 complete (Ready for Day 2) |
+| **Current Day** | Day 2 complete (Ready for Day 3) |
 | **Git Tag** | None yet |
-| **Last Completed Task** | Day 1 setup: git initialized, project structure created (apps/web, apps/worker, supabase, docs), pgvector migration added, .gitignore & CI workflow created |
-| **Next Action** | Day 2: Core tables migration (`profiles`, `events`, `event_members`, `consents`), trigger on `auth.users` |
+| **Last Completed Task** | Day 2: Core tables migration (`profiles`, `events`, `event_members`, `consents`, `join_attempts`), `on_auth_user_created` trigger, seed users (`seed.sql`), and database TypeScript types |
+| **Next Action** | Day 3: Auth UI (Supabase client init, Zustand auth store, AuthGuard, Login/Signup pages, protected routes) |
 | **Blockers** | Docker Desktop required for local `supabase start` container execution |
 
 ---
@@ -79,6 +79,24 @@
 
 **Blockers / Decisions needed:**
 - Ensure Docker Desktop is launched on the host before running `supabase start`.
+
+### Day 2 — 2026-10-28
+**What was done:**
+- Authored migration `supabase/migrations/20261002000000_core_tables.sql`:
+  - Enums: `event_status`, `member_status`, `photo_proc_status`, `match_status`, `match_source`, `job_type`, `job_status`.
+  - Tables: `profiles` (with cascade to `auth.users`), `events`, `event_members` (unique constraint on `(event_id, user_id)`), `consents` (unique constraint on `(user_id, event_id)`), and `join_attempts`.
+  - Function & Trigger: `public.handle_new_user()` on `auth.users` with `SECURITY DEFINER` and `SET search_path = public` to auto-populate user profiles.
+- Authored `supabase/seed.sql` for seeding two local test users:
+  - Photographer (`photographer@facefind.test`)
+  - Guest (`guest@facefind.test`)
+- Created TypeScript interfaces matching schema in `apps/web/src/types/database.ts`.
+- Committed Day 2 deliverables to git.
+
+**What was not done:**
+- `supabase db reset` execution (waiting on Docker Desktop container runtime).
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 3.
 
 ---
 
