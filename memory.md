@@ -28,6 +28,7 @@
 | 2026-10-28 | Day 2 complete: Core tables, enums, triggers & seed | W1 | Created core tables migration (profiles, events, event_members, consents, join_attempts), auth trigger, seed.sql, and DB types |
 | 2026-10-28 | Day 3 complete: Auth UI, routing & Zustand client state | W1 | Supabase client, auth store, useAuth hook, AuthGuard, Landing, Login, Signup, Navbar, EventList/JoinEvent |
 | 2026-10-28 | Day 4 complete: Events & Join Codes | W1 | create_event RPC with SHA-256 hash, useEvent hook, CreateEvent page with one-time code modal, EventList & EventDetail |
+| 2026-10-28 | Day 5 complete: Join Flow & RLS Policies | W1 | join_event RPC with rate limiting, approve/reject RPCs, is_event_owner/member, RLS on all tables, useMembership hook & review UI |
 | — | Week 1 complete — `git tag week-1` | W1 | (Update when done) |
 
 ---
@@ -48,7 +49,7 @@
 | Event detail | `pages/EventDetail.tsx` | ✅ Built | W1 | Event overview, stats tiles, and action bar |
 | Upload page | `pages/Upload.tsx` | 🔲 Planned | W2 | Bulk upload flow |
 | Review queue | `pages/ReviewQueue.tsx` | 🔲 Planned | W5 | Photographer review |
-| Join event | `pages/JoinEvent.tsx` | ✅ Scaffolded | W1 | Guest join flow |
+| Join event | `pages/JoinEvent.tsx` | ✅ Built | W1 | Guest join flow with code input & membership tracking |
 | Enrollment | `pages/Enroll.tsx` | 🔲 Planned | W4 | Consent + selfie upload |
 | My photos | `pages/MyPhotos.tsx` | 🔲 Planned | W4 | Guest gallery |
 | Upload dropzone | `components/UploadDropzone.tsx` | 🔲 Planned | W2 | Drag/drop + progress |
@@ -65,6 +66,7 @@
 | Upload helpers | `lib/upload.ts` | 🔲 Planned | W2 | Signed URL helpers |
 | Auth hook | `hooks/useAuth.ts` | ✅ Built | W1 | Auth state & role selectors hook |
 | Event hook | `hooks/useEvent.ts` | ✅ Built | W1 | Event management hook (fetch/create/detail) |
+| Membership hook | `hooks/useMembership.ts` | ✅ Built | W1 | Join event, list members, approve/reject |
 | Matches hook | `hooks/useMatches.ts` | 🔲 Planned | W4 | Match results hook |
 | Auth store | `store/authStore.ts` | ✅ Built | W1 | Zustand auth store |
 
@@ -86,11 +88,12 @@
 |---|---|---|---|
 | Enable pgvector | `20261001000000_enable_pgvector.sql` | ✅ Complete | W1 |
 | Core tables | `20261002000000_core_tables.sql` | ✅ Complete | W1 |
-| Security functions + RLS | `20261003_rls_policies.sql` | 🔲 Planned | W1 |
-| Indexes (HNSW + btree) | `20261004_indexes.sql` | 🔲 Planned | W1 |
-| Photos + jobs | `20261005_photos_jobs.sql` | 🔲 Planned | W2 |
-| Enrollments + matches | `20261006_enrollments_matches.sql` | 🔲 Planned | W4 |
-| Audit log | `20261007_audit_log.sql` | 🔲 Planned | W5 |
+| Create event RPC | `20261003000000_create_event_rpc.sql` | ✅ Complete | W1 |
+| Join flow & RLS | `20261004000000_join_flow_rls.sql` | ✅ Complete | W1 |
+| Indexes (HNSW + btree) | `20261005_indexes.sql` | 🔲 Planned | W1 |
+| Photos + jobs | `20261006_photos_jobs.sql` | 🔲 Planned | W2 |
+| Enrollments + matches | `20261007_enrollments_matches.sql` | 🔲 Planned | W4 |
+| Audit log | `20261008_audit_log.sql` | 🔲 Planned | W5 |
 
 ---
 

@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 1 — Foundation |
-| **Current Day** | Day 4 complete (Ready for Day 5) |
+| **Current Day** | Day 5 complete (Ready for Day 6) |
 | **Git Tag** | None yet |
-| **Last Completed Task** | Day 4: Events & Join Codes (`create_event` RPC, unambiguous 8-char generator, SHA-256 hashing, one-time code modal with clipboard copy, EventList & EventDetail views) |
-| **Next Action** | Day 5: Join Flow & RLS (`join_event(code)` RPC, `join_attempts` rate-limiting, `is_event_owner()` / `is_event_member()`, and comprehensive RLS policies on all tables) |
+| **Last Completed Task** | Day 5: Join Flow & RLS (`join_event(code)` RPC with rate-limiting, `approve_member`/`reject_member`, `is_event_owner`/`is_event_member`, RLS policies, `useMembership` hook, guest join UI, photographer member review) |
+| **Next Action** | Day 6: RLS automated pgTAP/SQL tests (verifying user B cannot read user A's event, cannot approve themselves, cannot read other event's members) |
 | **Blockers** | Docker Desktop required for local `supabase start` container execution |
 
 ---
@@ -138,6 +138,24 @@
 
 **Blockers / Decisions needed:**
 - None. Ready for Day 5.
+
+### Day 5 — 2026-10-28
+**What was done:**
+- Authored migration `supabase/migrations/20261004000000_join_flow_rls.sql`:
+  - Security definer helper functions: `is_event_owner(eid)` and `is_event_member(eid)` with fixed `search_path = public`.
+  - RPC `join_event(p_code)` with brute-force rate-limiting (max 5 failed attempts per 10 minutes), input normalization, SHA-256 hash lookup, and pending membership creation.
+  - RPCs `approve_member(p_member_id)` and `reject_member(p_member_id)` ensuring only the verified event owner can mutate member status.
+  - Enabled Row Level Security (RLS) on `profiles`, `events`, `event_members`, `consents`, and `join_attempts`.
+- Built membership hook `apps/web/src/hooks/useMembership.ts` (`joinEvent`, `fetchEventMembers`, `fetchMyMemberships`, `approveMember`, `rejectMember`).
+- Updated `apps/web/src/pages/JoinEvent.tsx` with live code submission, error/rate-limit alerts, and member event list.
+- Updated `apps/web/src/pages/EventDetail.tsx` with full Guest Membership approval/rejection table and dynamic counts.
+- Verified clean TypeScript compilation and Vite build (`0 errors`, exit code 0).
+
+**What was not done:**
+- Automated SQL / pgTAP RLS test suite (scheduled for Day 6).
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 6.
 
 ---
 

@@ -45,6 +45,17 @@ export interface EventMember {
   joined_at: string;
 }
 
+export interface EventMemberWithProfile extends EventMember {
+  profiles?: Profile | null;
+}
+
+export interface JoinEventResult {
+  event_id: string;
+  event_name: string;
+  status: MemberStatus;
+  message: string;
+}
+
 export interface Consent {
   id: string;
   user_id: string;
