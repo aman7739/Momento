@@ -9,12 +9,12 @@
 
 | Field | Value |
 |---|---|
-| **Current Week** | Week 1 — Foundation |
-| **Current Day** | Day 6 complete (Ready for Day 7: Buffer & Week 1 Tag) |
-| **Git Tag** | None yet (Target: `week-1` on Day 7) |
-| **Last Completed Task** | Day 6: RLS test suite in `supabase/tests/01_rls_test.sql` (9 pgTAP tests) and client security tests in `apps/web/src/tests/rls_contracts.test.ts` (all passed) |
-| **Next Action** | Day 7: Buffer & Week 1 Wrap-up (finalize `docs/decisions.md`, verify quality gates, tag `week-1`) |
-| **Blockers** | Docker Desktop required for local `supabase test db` container execution |
+| **Current Week** | Week 1 — Foundation (COMPLETED) |
+| **Current Day** | Day 7 complete — Week 1 Finished |
+| **Git Tag** | `week-1` |
+| **Last Completed Task** | Day 7: Buffer, documentation of ADRs in `docs/decisions.md`, all quality gates verified (0 errors), git tag `week-1` created |
+| **Next Action** | Week 2 — Day 8: Storage setup (private buckets `originals` and `thumbs`, path conventions, and event ownership storage policies) |
+| **Blockers** | None |
 
 ---
 
@@ -37,7 +37,7 @@
 
 | Week | Status | Git Tag | Gate Result | Notes |
 |---|---|---|---|---|
-| Week 1 — Foundation | 🔲 Not started | — | — | |
+| Week 1 — Foundation | ✅ Complete | `week-1` | PASS | Scaffolding, Core tables, Auth UI, Events, Join Flow & RLS, Tests, ADRs |
 | Week 2 — Upload | 🔲 Not started | — | — | |
 | Week 3 — Worker | 🔲 Not started | — | — | |
 | Week 4 — Enrollment | 🔲 Not started | — | — | |
@@ -176,10 +176,27 @@
 - Verified TypeScript typecheck (`npm run typecheck`): 0 errors.
 
 **What was not done:**
-- Day 7 Buffer & week-1 git tag.
+- None — Week 1 is complete.
 
 **Blockers / Decisions needed:**
-- None. Ready for Day 7.
+- None. Ready for Week 2 (Day 8).
+
+### Day 7 — 2026-10-28
+**What was done:**
+- Buffer day and Week 1 wrap-up.
+- Fully documented all 8 Architectural Decision Records in `docs/decisions.md` (ADR-001 through ADR-008).
+- Ran complete Quality Gate verification:
+  - `npm run typecheck`: PASS (0 errors)
+  - `npm run test`: PASS (4/4 passed)
+  - `npm run build`: PASS (clean production build)
+- Updated `memory.md` and `SESSION_HANDOFF.md` to certify Week 1 completion.
+- Tagged release `week-1` in git repository.
+
+**What was not done:**
+- Week 2 (Photo Upload Pipeline) — scheduled for Day 8.
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 8.
 
 ---
 
