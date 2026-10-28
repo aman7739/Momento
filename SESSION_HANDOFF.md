@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 1 — Foundation |
-| **Current Day** | Day 3 complete (Ready for Day 4) |
+| **Current Day** | Day 4 complete (Ready for Day 5) |
 | **Git Tag** | None yet |
-| **Last Completed Task** | Day 3: Auth UI (Supabase client, Zustand auth store, AuthGuard, Landing, Login, Signup, Navbar, EventList/JoinEvent views, 100% clean TypeScript build) |
-| **Next Action** | Day 4: Events & Join Codes (`create_event` RPC, hashed code generation, event list/detail UI, one-time display) |
+| **Last Completed Task** | Day 4: Events & Join Codes (`create_event` RPC, unambiguous 8-char generator, SHA-256 hashing, one-time code modal with clipboard copy, EventList & EventDetail views) |
+| **Next Action** | Day 5: Join Flow & RLS (`join_event(code)` RPC, `join_attempts` rate-limiting, `is_event_owner()` / `is_event_member()`, and comprehensive RLS policies on all tables) |
 | **Blockers** | Docker Desktop required for local `supabase start` container execution |
 
 ---
@@ -120,6 +120,24 @@
 
 **Blockers / Decisions needed:**
 - None. Ready for Day 4.
+
+### Day 4 — 2026-10-28
+**What was done:**
+- Authored migration `supabase/migrations/20261003000000_create_event_rpc.sql`:
+  - `public.generate_join_code()`: Generates 8-character codes using unambiguous characters (`23456789ABCDEFGHJKLMNPQRSTUVWXYZ`, avoiding 0/O, 1/I).
+  - `public.create_event(p_name, p_event_date)` RPC: Authenticates user, hashes the code using SHA-256 via `pgcrypto`, inserts into `events` table (storing only hash), and returns plain code once.
+- Updated database interfaces in `apps/web/src/types/database.ts` (`CreateEventResult`).
+- Built event management hook `apps/web/src/hooks/useEvent.ts` (`fetchMyEvents`, `fetchEvent`, `createEvent`).
+- Built `apps/web/src/pages/CreateEvent.tsx` with form, one-time code modal, and copy-to-clipboard functionality.
+- Updated `apps/web/src/pages/EventList.tsx` to list active/closed events, show status badges, and link to details.
+- Built `apps/web/src/pages/EventDetail.tsx` displaying event metadata, status, and metric placeholders.
+- Verified TypeScript and Vite production build (`0 errors`, exit code 0).
+
+**What was not done:**
+- Guest join flow and RLS policies (scheduled for Day 5).
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 5.
 
 ---
 

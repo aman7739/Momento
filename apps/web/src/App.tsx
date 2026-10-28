@@ -7,6 +7,8 @@ import { Landing } from './pages/Landing'
 import { Login } from './pages/Login'
 import { Signup } from './pages/Signup'
 import { EventList } from './pages/EventList'
+import { CreateEvent } from './pages/CreateEvent'
+import { EventDetail } from './pages/EventDetail'
 import { JoinEvent } from './pages/JoinEvent'
 
 export default function App() {
@@ -46,7 +48,15 @@ export default function App() {
               path="/events/create"
               element={
                 <AuthGuard requiredRole="photographer">
-                  <EventList />
+                  <CreateEvent />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/events/:id"
+              element={
+                <AuthGuard requiredRole="photographer">
+                  <EventDetail />
                 </AuthGuard>
               }
             />

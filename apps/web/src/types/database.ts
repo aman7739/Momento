@@ -27,6 +27,16 @@ export interface Event {
   created_at: string;
 }
 
+export interface CreateEventResult {
+  id: string;
+  name: string;
+  event_date: string | null;
+  code_expires_at: string | null;
+  plain_code: string;
+  status: EventStatus;
+  created_at: string;
+}
+
 export interface EventMember {
   id: string;
   event_id: string;

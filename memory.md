@@ -27,6 +27,7 @@
 | 2026-10-27 | Day 1 complete: Scaffolding, Git, Supabase migration | W1 | Initialized git, apps/web (Vite/TS/Tailwind), apps/worker (FastAPI), supabase config & pgvector migration |
 | 2026-10-28 | Day 2 complete: Core tables, enums, triggers & seed | W1 | Created core tables migration (profiles, events, event_members, consents, join_attempts), auth trigger, seed.sql, and DB types |
 | 2026-10-28 | Day 3 complete: Auth UI, routing & Zustand client state | W1 | Supabase client, auth store, useAuth hook, AuthGuard, Landing, Login, Signup, Navbar, EventList/JoinEvent |
+| 2026-10-28 | Day 4 complete: Events & Join Codes | W1 | create_event RPC with SHA-256 hash, useEvent hook, CreateEvent page with one-time code modal, EventList & EventDetail |
 | — | Week 1 complete — `git tag week-1` | W1 | (Update when done) |
 
 ---
@@ -42,9 +43,9 @@
 | Navbar | `components/Navbar.tsx` | ✅ Built | W1 | Brand, role pill, profile display, signout |
 | Landing page | `pages/Landing.tsx` | ✅ Built | W1 | Value prop, privacy cards, dual role CTAs |
 | Login / Signup | `pages/Login.tsx`, `pages/Signup.tsx` | ✅ Built | W1 | Supabase Auth + dev seed quick-fill |
-| Event list | `pages/EventList.tsx` | ✅ Scaffolded | W1 | Photographer dashboard |
-| Create event | `pages/CreateEvent.tsx` | 🔲 Planned | W1 | Form + code display |
-| Event detail | `pages/EventDetail.tsx` | 🔲 Planned | W1 | Owner view |
+| Event list | `pages/EventList.tsx` | ✅ Built | W1 | Photographer dashboard with active/closed event cards |
+| Create event | `pages/CreateEvent.tsx` | ✅ Built | W1 | Event creation form + one-time code modal with copy button |
+| Event detail | `pages/EventDetail.tsx` | ✅ Built | W1 | Event overview, stats tiles, and action bar |
 | Upload page | `pages/Upload.tsx` | 🔲 Planned | W2 | Bulk upload flow |
 | Review queue | `pages/ReviewQueue.tsx` | 🔲 Planned | W5 | Photographer review |
 | Join event | `pages/JoinEvent.tsx` | ✅ Scaffolded | W1 | Guest join flow |
@@ -63,7 +64,7 @@
 | SHA-256 hasher | `lib/hash.ts` | 🔲 Planned | W2 | Browser hashing |
 | Upload helpers | `lib/upload.ts` | 🔲 Planned | W2 | Signed URL helpers |
 | Auth hook | `hooks/useAuth.ts` | ✅ Built | W1 | Auth state & role selectors hook |
-| Event hook | `hooks/useEvent.ts` | 🔲 Planned | W1 | Event data hook |
+| Event hook | `hooks/useEvent.ts` | ✅ Built | W1 | Event management hook (fetch/create/detail) |
 | Matches hook | `hooks/useMatches.ts` | 🔲 Planned | W4 | Match results hook |
 | Auth store | `store/authStore.ts` | ✅ Built | W1 | Zustand auth store |
 
