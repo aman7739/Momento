@@ -31,6 +31,7 @@
 | 2026-10-28 | Day 5 complete: Join Flow & RLS Policies | W1 | join_event RPC with rate limiting, approve/reject RPCs, is_event_owner/member, RLS on all tables, useMembership hook & review UI |
 | 2026-10-28 | Day 6 complete: RLS Security Test Suites | W1 | pgTAP SQL test suite (9 tests) & Vitest client security contract tests (4/4 passed) |
 | 2026-10-28 | Week 1 complete — `git tag week-1` | W1 | All 7 days of Week 1 completed, certified with quality gates, tagged week-1 |
+| 2026-10-28 | Day 8 complete: Storage buckets & policies | W2 | Private buckets (originals, thumbs, selfies), ownership RLS policies, lib/storage.ts |
 | — | Week 2 complete — `git tag week-2` | W2 | (Update when done) |
 
 ---
@@ -92,7 +93,7 @@
 | Core tables | `20261002000000_core_tables.sql` | ✅ Complete | W1 |
 | Create event RPC | `20261003000000_create_event_rpc.sql` | ✅ Complete | W1 |
 | Join flow & RLS | `20261004000000_join_flow_rls.sql` | ✅ Complete | W1 |
-| Indexes (HNSW + btree) | `20261005_indexes.sql` | 🔲 Planned | W1 |
+| Storage buckets & policies | `20261005000000_storage_buckets.sql` | ✅ Complete | W2 |
 | Photos + jobs | `20261006_photos_jobs.sql` | 🔲 Planned | W2 |
 | Enrollments + matches | `20261007_enrollments_matches.sql` | 🔲 Planned | W4 |
 | Audit log | `20261008_audit_log.sql` | 🔲 Planned | W5 |

@@ -9,11 +9,11 @@
 
 | Field | Value |
 |---|---|
-| **Current Week** | Week 1 — Foundation (COMPLETED) |
-| **Current Day** | Day 7 complete — Week 1 Finished |
+| **Current Week** | Week 2 — Upload |
+| **Current Day** | Day 8 complete (Ready for Day 9) |
 | **Git Tag** | `week-1` |
-| **Last Completed Task** | Day 7: Buffer, documentation of ADRs in `docs/decisions.md`, all quality gates verified (0 errors), git tag `week-1` created |
-| **Next Action** | Week 2 — Day 8: Storage setup (private buckets `originals` and `thumbs`, path conventions, and event ownership storage policies) |
+| **Last Completed Task** | Day 8: Storage setup (`20261005000000_storage_buckets.sql`), private buckets (`originals`, `thumbs`, `selfies`), ownership-based storage RLS policies, client storage library, and test suite |
+| **Next Action** | Day 9: Photos & jobs migration (`photos`, `jobs` tables), and batch signed upload URLs RPC (`get_signed_upload_urls`) |
 | **Blockers** | None |
 
 ---
@@ -23,7 +23,7 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (4/4 passed) |
+| Web test suite | `npm run test` | ✅ PASS (8/8 passed) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0) |
 | RLS tests | `supabase test db` | ✅ Written (`supabase/tests/01_rls_test.sql`, 9 tests) |
 | Worker tests | `pytest apps/worker/tests/` | ⏳ Week 3 milestone |
@@ -38,7 +38,7 @@
 | Week | Status | Git Tag | Gate Result | Notes |
 |---|---|---|---|---|
 | Week 1 — Foundation | ✅ Complete | `week-1` | PASS | Scaffolding, Core tables, Auth UI, Events, Join Flow & RLS, Tests, ADRs |
-| Week 2 — Upload | 🔲 Not started | — | — | |
+| Week 2 — Upload | 🟡 In progress | — | PASS | Storage buckets, photo upload pipeline |
 | Week 3 — Worker | 🔲 Not started | — | — | |
 | Week 4 — Enrollment | 🔲 Not started | — | — | |
 | Week 5 — Review & Deletion | 🔲 Not started | — | — | |
@@ -197,6 +197,26 @@
 
 **Blockers / Decisions needed:**
 - None. Ready for Day 8.
+
+### Day 8 — 2026-10-28
+**What was done:**
+- Authored migration `supabase/migrations/20261005000000_storage_buckets.sql`:
+  - Created private buckets: `originals` (50MB cap, jpeg/png/webp), `thumbs` (10MB cap, webp/jpeg), `selfies` (15MB cap).
+  - Helper function `public.extract_event_id_from_path(path)` to extract event UUID from storage path safely.
+  - Ownership-based storage RLS policies for `storage.objects`:
+    - Event photographer can insert, select, and delete in `originals` and `thumbs`.
+    - Guests cannot read or list `originals` or `thumbs` directly (C-SEC-04).
+    - Authenticated users can insert and view their own selfies in `selfies`.
+- Built client storage library `apps/web/src/lib/storage.ts` with path helpers (`getOriginalPath`, `getThumbnailPath`, `getSelfiePath`) and signed URL utilities.
+- Authored storage contract unit tests in `apps/web/src/tests/storage_contracts.test.ts`.
+- Executed Vitest test suite (`npm run test`): 8/8 passed (100%).
+- Verified TypeScript typecheck (`npm run typecheck`): 0 errors.
+
+**What was not done:**
+- Photos and jobs table migration (scheduled for Day 9).
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 9.
 
 ---
 
