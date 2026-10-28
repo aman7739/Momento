@@ -1,19 +1,79 @@
+import { useEffect } from 'react'
+import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
+import { useAuthStore } from './store/authStore'
+import { Navbar } from './components/Navbar'
+import { AuthGuard } from './components/AuthGuard'
+import { Landing } from './pages/Landing'
+import { Login } from './pages/Login'
+import { Signup } from './pages/Signup'
+import { EventList } from './pages/EventList'
+import { JoinEvent } from './pages/JoinEvent'
+
 export default function App() {
+  const initializeAuth = useAuthStore((s) => s.initialize)
+
+  useEffect(() => {
+    let cleanup: (() => void) | undefined
+    initializeAuth().then((unsub) => {
+      cleanup = unsub
+    })
+    return () => {
+      if (cleanup) cleanup()
+    }
+  }, [initializeAuth])
+
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-bg text-text-primary">
-      <div className="max-w-md w-full bg-surface border border-border rounded-xl p-8 shadow-2xl text-center">
-        <div className="w-12 h-12 rounded-lg bg-accent/20 text-accent flex items-center justify-center mx-auto mb-4 font-bold text-xl">
-          FF
-        </div>
-        <h1 className="text-2xl font-bold tracking-tight mb-2">FaceFind</h1>
-        <p className="text-sm text-text-muted mb-6">
-          Private, consent-based event photo discovery platform.
-        </p>
-        <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-surface-2 border border-border text-xs font-mono text-accent">
-          <span className="w-2 h-2 rounded-full bg-success animate-pulse"></span>
-          Day 1: Scaffold Initialized
-        </div>
+    <BrowserRouter>
+      <div className="min-h-screen flex flex-col bg-bg text-text-primary">
+        <Navbar />
+        <main className="flex-1">
+          <Routes>
+            {/* Public Routes */}
+            <Route path="/" element={<Landing />} />
+            <Route path="/login" element={<Login />} />
+            <Route path="/signup" element={<Signup />} />
+
+            {/* Photographer Protected Routes */}
+            <Route
+              path="/events"
+              element={
+                <AuthGuard requiredRole="photographer">
+                  <EventList />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/events/create"
+              element={
+                <AuthGuard requiredRole="photographer">
+                  <EventList />
+                </AuthGuard>
+              }
+            />
+
+            {/* Guest Protected Routes */}
+            <Route
+              path="/join"
+              element={
+                <AuthGuard requiredRole="guest">
+                  <JoinEvent />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/my-photos"
+              element={
+                <AuthGuard requiredRole="guest">
+                  <JoinEvent />
+                </AuthGuard>
+              }
+            />
+
+            {/* Fallback */}
+            <Route path="*" element={<Navigate to="/" replace />} />
+          </Routes>
+        </main>
       </div>
-    </div>
+    </BrowserRouter>
   )
 }

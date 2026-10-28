@@ -26,6 +26,7 @@
 | 2026-10-27 | All 15 engineering contract docs created | Pre-W1 | MASTER_SPEC, ARCHITECTURE, CONSTRAINTS, DECISIONS, FLOW, DATA, FEATURE, VERSION_PIN, BUG, FAILURE, ROLLBACK, THREAT, SESSION_HANDOFF, memory.md, README.md |
 | 2026-10-27 | Day 1 complete: Scaffolding, Git, Supabase migration | W1 | Initialized git, apps/web (Vite/TS/Tailwind), apps/worker (FastAPI), supabase config & pgvector migration |
 | 2026-10-28 | Day 2 complete: Core tables, enums, triggers & seed | W1 | Created core tables migration (profiles, events, event_members, consents, join_attempts), auth trigger, seed.sql, and DB types |
+| 2026-10-28 | Day 3 complete: Auth UI, routing & Zustand client state | W1 | Supabase client, auth store, useAuth hook, AuthGuard, Landing, Login, Signup, Navbar, EventList/JoinEvent |
 | — | Week 1 complete — `git tag week-1` | W1 | (Update when done) |
 
 ---
@@ -36,16 +37,17 @@
 
 | Component | File | Status | Week Built | Notes |
 |---|---|---|---|---|
-| App root | `App.tsx` | 🔲 Planned | W1 | Routes + AuthGuard |
-| Auth guard | `components/AuthGuard.tsx` | 🔲 Planned | W1 | Protects private routes |
-| Landing page | `pages/Landing.tsx` | 🔲 Planned | W1 | Marketing / onboarding |
-| Login / Signup | `pages/Login.tsx` | 🔲 Planned | W1 | Supabase Auth |
-| Event list | `pages/EventList.tsx` | 🔲 Planned | W1 | Photographer dashboard |
+| App root | `App.tsx` | ✅ Built | W1 | BrowserRouter + AuthGuard + Route tree |
+| Auth guard | `components/AuthGuard.tsx` | ✅ Built | W1 | Protects routes & enforces role-based access |
+| Navbar | `components/Navbar.tsx` | ✅ Built | W1 | Brand, role pill, profile display, signout |
+| Landing page | `pages/Landing.tsx` | ✅ Built | W1 | Value prop, privacy cards, dual role CTAs |
+| Login / Signup | `pages/Login.tsx`, `pages/Signup.tsx` | ✅ Built | W1 | Supabase Auth + dev seed quick-fill |
+| Event list | `pages/EventList.tsx` | ✅ Scaffolded | W1 | Photographer dashboard |
 | Create event | `pages/CreateEvent.tsx` | 🔲 Planned | W1 | Form + code display |
 | Event detail | `pages/EventDetail.tsx` | 🔲 Planned | W1 | Owner view |
 | Upload page | `pages/Upload.tsx` | 🔲 Planned | W2 | Bulk upload flow |
 | Review queue | `pages/ReviewQueue.tsx` | 🔲 Planned | W5 | Photographer review |
-| Join event | `pages/JoinEvent.tsx` | 🔲 Planned | W1 | Guest join flow |
+| Join event | `pages/JoinEvent.tsx` | ✅ Scaffolded | W1 | Guest join flow |
 | Enrollment | `pages/Enroll.tsx` | 🔲 Planned | W4 | Consent + selfie upload |
 | My photos | `pages/MyPhotos.tsx` | 🔲 Planned | W4 | Guest gallery |
 | Upload dropzone | `components/UploadDropzone.tsx` | 🔲 Planned | W2 | Drag/drop + progress |
@@ -57,13 +59,13 @@
 | Event card | `components/EventCard.tsx` | 🔲 Planned | W1 | Summary card |
 | Status badge | `components/StatusBadge.tsx` | 🔲 Planned | W1 | Colored status pill |
 | Empty state | `components/EmptyState.tsx` | 🔲 Planned | W4 | Empty gallery state |
-| Supabase client | `lib/supabase.ts` | 🔲 Planned | W1 | Client init |
+| Supabase client | `lib/supabase.ts` | ✅ Built | W1 | Initialized with session persistence |
 | SHA-256 hasher | `lib/hash.ts` | 🔲 Planned | W2 | Browser hashing |
 | Upload helpers | `lib/upload.ts` | 🔲 Planned | W2 | Signed URL helpers |
-| Auth hook | `hooks/useAuth.ts` | 🔲 Planned | W1 | Auth state hook |
+| Auth hook | `hooks/useAuth.ts` | ✅ Built | W1 | Auth state & role selectors hook |
 | Event hook | `hooks/useEvent.ts` | 🔲 Planned | W1 | Event data hook |
 | Matches hook | `hooks/useMatches.ts` | 🔲 Planned | W4 | Match results hook |
-| Auth store | `store/authStore.ts` | 🔲 Planned | W1 | Zustand auth state |
+| Auth store | `store/authStore.ts` | ✅ Built | W1 | Zustand auth store |
 
 ### Worker Modules (apps/worker/app/)
 

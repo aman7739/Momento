@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 1 — Foundation |
-| **Current Day** | Day 2 complete (Ready for Day 3) |
+| **Current Day** | Day 3 complete (Ready for Day 4) |
 | **Git Tag** | None yet |
-| **Last Completed Task** | Day 2: Core tables migration (`profiles`, `events`, `event_members`, `consents`, `join_attempts`), `on_auth_user_created` trigger, seed users (`seed.sql`), and database TypeScript types |
-| **Next Action** | Day 3: Auth UI (Supabase client init, Zustand auth store, AuthGuard, Login/Signup pages, protected routes) |
+| **Last Completed Task** | Day 3: Auth UI (Supabase client, Zustand auth store, AuthGuard, Landing, Login, Signup, Navbar, EventList/JoinEvent views, 100% clean TypeScript build) |
+| **Next Action** | Day 4: Events & Join Codes (`create_event` RPC, hashed code generation, event list/detail UI, one-time display) |
 | **Blockers** | Docker Desktop required for local `supabase start` container execution |
 
 ---
@@ -22,10 +22,10 @@
 
 | Gate | Command | Status |
 |---|---|---|
-| TypeScript typecheck | `npx tsc -b` | ⏳ Not yet (frontend not scaffolded) |
-| RLS tests | `supabase test db` | ⏳ Not yet (supabase not initialized) |
-| Worker tests | `pytest apps/worker/tests/` | ⏳ Not yet (worker not scaffolded) |
-| Lint | `npm run lint` | ⏳ Not yet |
+| TypeScript typecheck | `npx tsc -b` | ✅ PASS (0 errors, Vite production build exit 0) |
+| RLS tests | `supabase test db` | ⏳ Day 6 milestone |
+| Worker tests | `pytest apps/worker/tests/` | ⏳ Week 3 milestone |
+| Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
 
@@ -97,6 +97,29 @@
 
 **Blockers / Decisions needed:**
 - None. Ready for Day 3.
+
+### Day 3 — 2026-10-28
+**What was done:**
+- Installed frontend dependencies (`npm install` in `apps/web`).
+- Created `apps/web/.env.local` for local Supabase connectivity (gitignored).
+- Built Supabase client wrapper `apps/web/src/lib/supabase.ts` with session persistence.
+- Built Zustand authentication store `apps/web/src/store/authStore.ts` handling sessions, role-based profiles, login, signup, and signout.
+- Created `useAuth` hook (`apps/web/src/hooks/useAuth.ts`).
+- Created `AuthGuard` (`apps/web/src/components/AuthGuard.tsx`) with role verification.
+- Built responsive UI components & pages:
+  - `Navbar.tsx` with role pill & quick actions.
+  - `Landing.tsx` with value proposition & dual onboarding.
+  - `Login.tsx` with quick seed account autofill buttons for development testing.
+  - `Signup.tsx` with role selector (Photographer vs Guest).
+  - Protected views: `EventList.tsx` and `JoinEvent.tsx`.
+- Wired full routing in `apps/web/src/App.tsx`.
+- Ran TypeScript check & Vite build: exit code 0, 0 errors, 1674 modules transformed cleanly.
+
+**What was not done:**
+- Event creation and join code generation RPC (scheduled for Day 4).
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 4.
 
 ---
 
