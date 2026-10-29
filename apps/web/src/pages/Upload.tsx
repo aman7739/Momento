@@ -18,7 +18,8 @@ import { ProgressBar } from '../components/ProgressBar'
 import {
   getBatchSignedUploadUrls,
   uploadToSignedUrl,
-  runUploadBatch
+  runUploadBatch,
+  completePhotoUpload
 } from '../lib/upload'
 import {
   computeFileSHA256,
@@ -36,12 +37,14 @@ export interface UploadQueueItem {
     | 'duplicate'
     | 'requesting_url'
     | 'uploading'
+    | 'recording'
     | 'done'
     | 'failed'
   progress: number
   error?: string
   signedUrl?: string
   photoId?: string
+  storagePath?: string
   hash?: string
   retryCount: number
 }
@@ -239,6 +242,7 @@ export const Upload: React.FC = () => {
 
         // Request signed URLs for unique items needing them
         const needUrls = uniqueReadyItems.filter((item) => !item.signedUrl)
+        const urlMap = new Map<string, { photo_id: string; signed_url: string; storage_path: string }>()
 
         if (needUrls.length > 0) {
           const needIds = new Set(needUrls.map((i) => i.id))
@@ -262,9 +266,12 @@ export const Upload: React.FC = () => {
             throw rpcError
           }
 
-          const urlMap = new Map<string, { photo_id: string; signed_url: string }>()
           urls.forEach((u) => {
-            urlMap.set(u.filename, { photo_id: u.photo_id, signed_url: u.signed_url })
+            urlMap.set(u.filename, {
+              photo_id: u.photo_id,
+              signed_url: u.signed_url,
+              storage_path: u.storage_path
+            })
           })
 
           setQueue((prev) =>
@@ -276,6 +283,7 @@ export const Upload: React.FC = () => {
                     ...i,
                     signedUrl: match.signed_url,
                     photoId: match.photo_id,
+                    storagePath: match.storage_path,
                     status: 'pending'
                   }
                 }
@@ -287,6 +295,15 @@ export const Upload: React.FC = () => {
 
         // Upload files concurrently with concurrency cap 4 (C-PERF-01)
         const finalUploadItems = uniqueReadyItems.map((item) => {
+          const match = urlMap.get(item.name)
+          if (match && (!item.signedUrl || !item.storagePath)) {
+            return {
+              ...item,
+              signedUrl: match.signed_url,
+              photoId: match.photo_id,
+              storagePath: match.storage_path
+            }
+          }
           const current = queue.find((q) => q.id === item.id) || item
           return current
         })
@@ -319,6 +336,42 @@ export const Upload: React.FC = () => {
             )
 
             if (success) {
+              setQueue((prev) =>
+                prev.map((i) =>
+                  i.id === item.id ? { ...i, status: 'recording', progress: 100 } : i
+                )
+              )
+
+              // Day 12: Record photo row in database and enqueue 'detect' job
+              const photoId = item.photoId || urlMap.get(item.name)?.photo_id
+              const storagePath = item.storagePath || urlMap.get(item.name)?.storage_path
+              const hash = item.hash
+
+              if (photoId && storagePath && hash) {
+                const { error: completeErr } = await completePhotoUpload({
+                  photoId,
+                  eventId,
+                  storagePath,
+                  sha256Hash: hash
+                })
+
+                if (completeErr) {
+                  setQueue((prev) =>
+                    prev.map((i) =>
+                      i.id === item.id
+                        ? {
+                            ...i,
+                            status: 'failed',
+                            error: completeErr.message || 'Failed to record photo in database',
+                            retryCount: i.retryCount + 1
+                          }
+                        : i
+                    )
+                  )
+                  return
+                }
+              }
+
               setQueue((prev) =>
                 prev.map((i) =>
                   i.id === item.id
@@ -645,7 +698,7 @@ export const Upload: React.FC = () => {
                           ? 'idle'
                           : item.status === 'failed'
                           ? 'error'
-                          : item.status === 'uploading'
+                          : item.status === 'uploading' || item.status === 'recording'
                           ? 'uploading'
                           : 'idle'
                       }
@@ -689,6 +742,12 @@ export const Upload: React.FC = () => {
                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent bg-accent/10 px-2.5 py-0.5 rounded-full border border-accent/30 font-mono">
                       <div className="w-2.5 h-2.5 border-2 border-accent border-t-transparent rounded-full animate-spin" />
                       {item.progress}%
+                    </span>
+                  )}
+                  {item.status === 'recording' && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-400 bg-amber-400/10 px-2.5 py-0.5 rounded-full border border-amber-400/30 font-mono">
+                      <div className="w-2.5 h-2.5 border-2 border-amber-400 border-t-transparent rounded-full animate-spin" />
+                      Enqueuing...
                     </span>
                   )}
                   {item.status === 'requesting_url' && (

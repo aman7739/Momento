@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 2 — Upload |
-| **Current Day** | Day 11 complete (Ready for Day 12) |
+| **Current Day** | Day 12 complete (Ready for Day 13) |
 | **Git Tag** | `week-1` |
-| **Last Completed Task** | Day 11: Validation & duplicates (Browser Web Crypto SHA-256 in `lib/hash.ts`, migration `20261007000000_check_existing_hashes.sql`, in-batch & server duplicate detection, duplicates summary UI in `Upload.tsx`, and test suite) |
-| **Next Action** | Day 12: Completion and jobs (Insert photo row and detect job on upload completion, photo counts by status on event page) |
+| **Last Completed Task** | Day 12: Completion & Jobs (Migration `20261008000000_complete_upload_jobs.sql` with `complete_photo_upload`, `complete_upload_batch`, and `get_event_photo_stats` RPCs; upload integration in `Upload.tsx`; photo counts by status in `EventDetail.tsx`; 46/46 unit tests passing across 6 test suites) |
+| **Next Action** | Day 13: Upload test suite & edge cases (network drops, resume/retry, huge files, zero-byte files, non-images) |
 | **Blockers** | None |
 
 ---
@@ -23,9 +23,9 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (36/36 passed across 5 test suites) |
+| Web test suite | `npm run test` | ✅ PASS (46/46 passed across 6 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0) |
-| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests) |
+| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests) |
 | Worker tests | `pytest apps/worker/tests/` | ⏳ Week 3 milestone |
 | Lint | `npm run lint` | ⏳ Planned |
 
@@ -333,6 +333,42 @@
   - `npm run test`: PASS (36/36 tests passed across 5 test suites)
   - `npm run build`: PASS (1694 modules transformed, 0 errors)
   - Dev server: Running live on `http://localhost:5173/`
+
+### Day 12 — 2026-10-29
+**What was done:**
+- Authored migration `supabase/migrations/20261008000000_complete_upload_jobs.sql`:
+  - `complete_photo_upload(p_photo_id, p_event_id, p_storage_path, p_sha256_hash, p_width, p_height)`: Authenticates caller, verifies event ownership, inserts photo record with `ON CONFLICT (event_id, sha256_hash) DO NOTHING`, enqueues `'detect'` job in `public.jobs` with full payload, and returns completion status.
+  - `complete_upload_batch(p_event_id, p_items)`: Batch completion helper taking JSONB array of uploaded photos to insert photos and enqueue detect jobs in a single database round-trip.
+  - `get_event_photo_stats(p_event_id)`: Aggregates photo counts by status (`total`, `uploaded`, `queued`, `processing`, `done`, `failed`).
+- Updated TypeScript data models in `apps/web/src/types/database.ts`:
+  - `CompletePhotoUploadParams`, `CompletePhotoUploadResult`, `CompleteUploadItem`, `CompleteUploadBatchResult`, `PhotoStats`.
+- Built client API helpers in `apps/web/src/lib/upload.ts`:
+  - `completePhotoUpload`: RPC wrapper with parameter validation and offline dev mock.
+  - `completeUploadBatch`: Batch RPC wrapper with empty array optimization.
+  - `getEventPhotoStats`: RPC wrapper returning structured photo counts.
+- Updated `apps/web/src/hooks/useEvent.ts`:
+  - Added `photoStats` state and `fetchPhotoStats(eventId)` action.
+- Integrated upload completion into `apps/web/src/pages/Upload.tsx`:
+  - Captured `storage_path` from signed upload URLs.
+  - Transitioned items into `recording` ("Enqueuing...") state immediately following successful XHR upload.
+  - Invoked `completePhotoUpload` to persist photo row and trigger detect job.
+- Elevated `apps/web/src/pages/EventDetail.tsx`:
+  - Fetched and displayed real-time photo counts in top metric card.
+  - Built comprehensive 6-tile Photo Pipeline status grid (`Total Photos`, `Uploaded`, `Queued`, `Processing`, `Indexed/Done`, `Failed`).
+- Authored automated test suites:
+  - Vitest: `apps/web/src/tests/complete_upload_jobs.test.ts` (10 tests covering required parameters, RPC invocation, duplicate hash handling, error flows, batch completion, and stats queries).
+  - pgTAP: `supabase/tests/03_complete_upload_test.sql` (8 tests covering owner execution, photo insertion, detect job enqueuing, duplicate prevention, batch execution, and guest permission restrictions).
+- Executed and verified Quality Gates:
+  - `npm run typecheck`: PASS (0 errors)
+  - `npm run test`: PASS (46/46 passed across 6 test suites)
+  - `npm run build`: PASS (clean production build)
+
+**What was not done:**
+- Edge case hardening & comprehensive upload failure simulations (network drops, 50MB size caps, zero-byte files, non-images; scheduled for Day 13).
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 13.
+
 
 
 

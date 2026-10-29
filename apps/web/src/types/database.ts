@@ -114,3 +114,44 @@ export interface SignedUploadUrlResult {
   signed_url: string;
 }
 
+export interface CompletePhotoUploadParams {
+  photoId: string;
+  eventId: string;
+  storagePath: string;
+  sha256Hash: string;
+  width?: number | null;
+  height?: number | null;
+}
+
+export interface CompletePhotoUploadResult {
+  success: boolean;
+  duplicate: boolean;
+  photo_id: string;
+  job_id?: string;
+}
+
+export interface CompleteUploadItem {
+  photo_id: string;
+  storage_path: string;
+  sha256_hash: string;
+  width?: number | null;
+  height?: number | null;
+}
+
+export interface CompleteUploadBatchResult {
+  success: boolean;
+  inserted_count: number;
+  duplicate_count: number;
+  total_processed: number;
+}
+
+export interface PhotoStats {
+  total: number;
+  uploaded: number;
+  queued: number;
+  processing: number;
+  done: number;
+  failed: number;
+}
+
+

@@ -23,7 +23,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs'
 
 export const EventDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>()
-  const { currentEvent, loading, error, fetchEvent } = useEvent()
+  const { currentEvent, photoStats, loading, error, fetchEvent, fetchPhotoStats } = useEvent()
   const { members, fetchEventMembers, approveMember, rejectMember } = useMembership()
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState('members')
@@ -32,8 +32,9 @@ export const EventDetail: React.FC = () => {
     if (id) {
       fetchEvent(id)
       fetchEventMembers(id)
+      fetchPhotoStats(id)
     }
-  }, [id, fetchEvent, fetchEventMembers])
+  }, [id, fetchEvent, fetchEventMembers, fetchPhotoStats])
 
   const handleApprove = async (memberId: string) => {
     setActionLoading(memberId)
@@ -166,9 +167,13 @@ export const EventDetail: React.FC = () => {
             <Camera className="w-4 h-4 text-amber-400" />
           </div>
           <div className="text-2xl font-bold font-mono text-text-primary tabular-nums">
-            Active Bucket
+            {photoStats ? photoStats.total : 0}
           </div>
-          <p className="text-[11px] text-text-muted mt-1">Week 2 bulk pipeline</p>
+          <p className="text-[11px] text-text-muted mt-1 truncate">
+            {photoStats
+              ? `${photoStats.done} indexed • ${photoStats.queued + photoStats.processing + photoStats.uploaded} in pipeline`
+              : 'Awaiting uploads'}
+          </p>
         </Card>
 
         <Card className="p-5 bg-surface/80 border-border">
@@ -385,6 +390,69 @@ export const EventDetail: React.FC = () => {
                   Open Upload Station
                 </Link>
               </Button>
+            </div>
+
+            {/* Status Breakdown Grid (Day 12) */}
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
+              <div className="p-3.5 rounded-xl bg-surface-2 border border-border">
+                <span className="text-[10px] font-mono text-text-muted uppercase tracking-wider block mb-1">
+                  Total Photos
+                </span>
+                <span className="text-xl font-bold font-mono text-text-primary tabular-nums">
+                  {photoStats?.total ?? 0}
+                </span>
+                <span className="text-[10px] text-text-muted block mt-0.5">In gallery</span>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-surface-2 border border-border">
+                <span className="text-[10px] font-mono text-text-muted uppercase tracking-wider block mb-1">
+                  Uploaded
+                </span>
+                <span className="text-xl font-bold font-mono text-text-muted tabular-nums">
+                  {photoStats?.uploaded ?? 0}
+                </span>
+                <span className="text-[10px] text-text-muted block mt-0.5">Awaiting queue</span>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-surface-2 border border-border">
+                <span className="text-[10px] font-mono text-amber-400 uppercase tracking-wider block mb-1">
+                  Queued
+                </span>
+                <span className="text-xl font-bold font-mono text-amber-400 tabular-nums">
+                  {photoStats?.queued ?? 0}
+                </span>
+                <span className="text-[10px] text-text-muted block mt-0.5">In detect queue</span>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-surface-2 border border-border">
+                <span className="text-[10px] font-mono text-accent uppercase tracking-wider block mb-1">
+                  Processing
+                </span>
+                <span className="text-xl font-bold font-mono text-accent tabular-nums">
+                  {photoStats?.processing ?? 0}
+                </span>
+                <span className="text-[10px] text-text-muted block mt-0.5">Detecting faces</span>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-surface-2 border border-border">
+                <span className="text-[10px] font-mono text-success uppercase tracking-wider block mb-1">
+                  Indexed
+                </span>
+                <span className="text-xl font-bold font-mono text-success tabular-nums">
+                  {photoStats?.done ?? 0}
+                </span>
+                <span className="text-[10px] text-text-muted block mt-0.5">512-D vectors</span>
+              </div>
+
+              <div className="p-3.5 rounded-xl bg-surface-2 border border-border">
+                <span className="text-[10px] font-mono text-danger uppercase tracking-wider block mb-1">
+                  Failed
+                </span>
+                <span className="text-xl font-bold font-mono text-danger tabular-nums">
+                  {photoStats?.failed ?? 0}
+                </span>
+                <span className="text-[10px] text-text-muted block mt-0.5">Unprocessable</span>
+              </div>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">

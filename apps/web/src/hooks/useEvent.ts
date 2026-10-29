@@ -1,7 +1,8 @@
 import { useState, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
+import { getEventPhotoStats } from '../lib/upload'
 import { useAuth } from './useAuth'
-import type { Event, CreateEventResult } from '../types/database'
+import type { Event, CreateEventResult, PhotoStats } from '../types/database'
 
 const DEV_SAMPLE_EVENTS: Event[] = [
   {
@@ -40,6 +41,7 @@ export function useEvent() {
   const { user } = useAuth()
   const [events, setEvents] = useState<Event[]>([])
   const [currentEvent, setCurrentEvent] = useState<Event | null>(null)
+  const [photoStats, setPhotoStats] = useState<PhotoStats | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -119,13 +121,24 @@ export function useEvent() {
     []
   )
 
+  const fetchPhotoStats = useCallback(async (eventId: string) => {
+    const { stats, error: statsErr } = await getEventPhotoStats(eventId)
+    if (!statsErr && stats) {
+      setPhotoStats(stats)
+      return stats
+    }
+    return null
+  }, [])
+
   return {
     events,
     currentEvent,
+    photoStats,
     loading,
     error,
     fetchMyEvents,
     fetchEvent,
-    createEvent
+    createEvent,
+    fetchPhotoStats
   }
 }
