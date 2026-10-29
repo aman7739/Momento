@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 2 — Upload |
-| **Current Day** | Day 8 complete (Ready for Day 9) |
+| **Current Day** | Day 9 complete (Ready for Day 10) |
 | **Git Tag** | `week-1` |
-| **Last Completed Task** | Day 8: Storage setup (`20261005000000_storage_buckets.sql`), private buckets (`originals`, `thumbs`, `selfies`), ownership-based storage RLS policies, client storage library, and test suite |
-| **Next Action** | Day 9: Photos & jobs migration (`photos`, `jobs` tables), and batch signed upload URLs RPC (`get_signed_upload_urls`) |
+| **Last Completed Task** | Day 9: Photos & jobs migration (`20261006000000_photos_jobs.sql`), deduplication index `UNIQUE(event_id, sha256_hash)`, batch signed upload URLs RPC (`get_signed_upload_urls`), data models, and test suite |
+| **Next Action** | Day 10: Upload UI (`UploadDropzone.tsx`, `ProgressBar.tsx`, `Upload.tsx`, multi-file drag-drop with concurrency limit of 4) |
 | **Blockers** | None |
 
 ---
@@ -23,9 +23,9 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (8/8 passed) |
+| Web test suite | `npm run test` | ✅ PASS (18/18 passed across 3 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0) |
-| RLS tests | `supabase test db` | ✅ Written (`supabase/tests/01_rls_test.sql`, 9 tests) |
+| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests) |
 | Worker tests | `pytest apps/worker/tests/` | ⏳ Week 3 milestone |
 | Lint | `npm run lint` | ⏳ Planned |
 
@@ -217,6 +217,33 @@
 
 **Blockers / Decisions needed:**
 - None. Ready for Day 9.
+
+### Day 9 — 2026-10-29
+**What was done:**
+- Authored migration `supabase/migrations/20261006000000_photos_jobs.sql`:
+  - `photos` table with metadata (`storage_path`, `thumbnail_path`, `sha256_hash`, `width`, `height`, `processing_status`) and deduplication constraint `UNIQUE(event_id, sha256_hash)`.
+  - `jobs` queue table with task payload, retry backoff (`run_after`), attempts, and execution timestamps.
+  - Performance indexes: `idx_photos_event_status`, `idx_photos_event_id`, `idx_photos_sha256`, `idx_jobs_status_run`, and `idx_jobs_event_id`.
+  - Row Level Security (RLS) policies on `photos` and `jobs`: owner-only access for photographers; guests are strictly blocked from direct table access (C-SEC-04).
+  - RPC `public.get_signed_upload_urls(event_id, filenames[])`: verifies authentication and event ownership, validates file extensions (`jpg`, `jpeg`, `png`, `webp`), limits batch size to 500, generates 10-minute expiry (600s) HMAC-SHA256 signed PUT URLs for bucket `originals`, and returns batch results.
+- Updated database interfaces in `apps/web/src/types/database.ts`: added `Photo`, `Job`, `JobPayload`, and `SignedUploadUrlResult`.
+- Built client upload library `apps/web/src/lib/upload.ts`:
+  - `getBatchSignedUploadUrls` RPC wrapper with extension pre-validation and URL normalization.
+  - `uploadToSignedUrl` using XHR PUT with upload progress tracking.
+  - `runUploadBatch` concurrency runner enforcing C-PERF-01 (concurrency cap of 4).
+- Authored pgTAP SQL test suite `supabase/tests/02_photos_jobs_test.sql` (10 tests covering RLS, deduplication constraint, guest access prevention, and RPC validation).
+- Authored unit test suite `apps/web/src/tests/photos_jobs.test.ts` (10 unit tests covering schema models, extension checks, batch RPC calls, error handling, and concurrency limiting).
+- Ran Quality Gate checks:
+  - TypeScript typecheck: PASS (0 errors)
+  - Vitest test suite: PASS (18/18 passed across 3 test suites)
+  - Vite production build: PASS (exit code 0)
+
+**What was not done:**
+- Drag-and-drop upload UI (scheduled for Day 10).
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 10.
+
 
 ---
 

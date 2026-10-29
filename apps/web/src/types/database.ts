@@ -72,3 +72,45 @@ export interface JoinAttempt {
   attempted_at: string;
   success: boolean;
 }
+
+export interface Photo {
+  id: string;
+  event_id: string;
+  storage_path: string;       // originals/{event_id}/{photo_id}.{ext}
+  thumbnail_path: string | null; // thumbs/{event_id}/{photo_id}.webp
+  sha256_hash: string;        // hex — used for deduplication
+  width: number | null;
+  height: number | null;
+  processing_status: PhotoProcStatus;
+  created_at: string;
+}
+
+export interface JobPayload {
+  photo_id?: string;
+  enrollment_id?: string;
+  user_id?: string;
+  event_id?: string;
+  [key: string]: unknown;
+}
+
+export interface Job {
+  id: string;
+  event_id: string;
+  type: JobType;
+  status: JobStatus;
+  payload: JobPayload;
+  attempts: number;
+  run_after: string;
+  started_at: string | null;
+  finished_at: string | null;
+  error: string | null;
+  created_at: string;
+}
+
+export interface SignedUploadUrlResult {
+  photo_id: string;
+  filename: string;
+  storage_path: string;
+  signed_url: string;
+}
+
