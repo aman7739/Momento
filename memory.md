@@ -33,6 +33,7 @@
 | 2026-10-28 | Week 1 complete — `git tag week-1` | W1 | All 7 days of Week 1 completed, certified with quality gates, tagged week-1 |
 | 2026-10-28 | Day 8 complete: Storage buckets & policies | W2 | Private buckets (originals, thumbs, selfies), ownership RLS policies, lib/storage.ts |
 | 2026-10-29 | Day 9 complete: Photos & jobs migration, signed upload RPC | W2 | Photos & jobs tables, dedup index, get_signed_upload_urls RPC, lib/upload.ts, 18/18 tests passing |
+| 2026-10-29 | Day 10 complete: Upload UI, Dropzone & Progress | W2 | Upload.tsx, UploadDropzone.tsx, ProgressBar.tsx, 4-concurrency upload cap, retry on failure, 27/27 tests passing |
 | — | Week 2 complete — `git tag week-2` | W2 | (Update when done) |
 
 ---
@@ -51,15 +52,15 @@
 | Event list | `pages/EventList.tsx` | ✅ Built | W1 | Photographer dashboard with active/closed event cards |
 | Create event | `pages/CreateEvent.tsx` | ✅ Built | W1 | Event creation form + one-time code modal with copy button |
 | Event detail | `pages/EventDetail.tsx` | ✅ Built | W1 | Event overview, stats tiles, and action bar |
-| Upload page | `pages/Upload.tsx` | 🔲 Planned | W2 | Bulk upload flow |
+| Upload page | `pages/Upload.tsx` | ✅ Built | W2 | Bulk upload queue, batch signed URLs, 4-concurrency cap, per-file retry |
 | Review queue | `pages/ReviewQueue.tsx` | 🔲 Planned | W5 | Photographer review |
 | Join event | `pages/JoinEvent.tsx` | ✅ Built | W1 | Guest join flow with code input & membership tracking |
 | Enrollment | `pages/Enroll.tsx` | 🔲 Planned | W4 | Consent + selfie upload |
 | My photos | `pages/MyPhotos.tsx` | 🔲 Planned | W4 | Guest gallery |
-| Upload dropzone | `components/UploadDropzone.tsx` | 🔲 Planned | W2 | Drag/drop + progress |
+| Upload dropzone | `components/UploadDropzone.tsx` | ✅ Built | W2 | Drag/drop, multi-file select, type & size pre-validation |
 | Photo grid | `components/PhotoGrid.tsx` | 🔲 Planned | W4 | Masonry thumbnail grid |
 | Consent notice | `components/ConsentNotice.tsx` | 🔲 Planned | W4 | DPDP consent modal |
-| Progress bar | `components/ProgressBar.tsx` | 🔲 Planned | W2 | Per-file + batch |
+| Progress bar | `components/ProgressBar.tsx` | ✅ Built | W2 | Per-file + batch progress with status variants & aria |
 | Review card | `components/ReviewCard.tsx` | 🔲 Planned | W5 | Face box + controls |
 | Selfie guide | `components/SelfieGuide.tsx` | 🔲 Planned | W4 | Upload guidance overlay |
 | Event card | `components/EventCard.tsx` | 🔲 Planned | W1 | Summary card |

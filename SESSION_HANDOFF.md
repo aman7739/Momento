@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 2 — Upload |
-| **Current Day** | Day 9 complete (Ready for Day 10) |
+| **Current Day** | Day 10 complete (Ready for Day 11) |
 | **Git Tag** | `week-1` |
-| **Last Completed Task** | Day 9: Photos & jobs migration (`20261006000000_photos_jobs.sql`), deduplication index `UNIQUE(event_id, sha256_hash)`, batch signed upload URLs RPC (`get_signed_upload_urls`), data models, and test suite |
-| **Next Action** | Day 10: Upload UI (`UploadDropzone.tsx`, `ProgressBar.tsx`, `Upload.tsx`, multi-file drag-drop with concurrency limit of 4) |
+| **Last Completed Task** | Day 10: Upload UI (`UploadDropzone.tsx`, `ProgressBar.tsx`, `Upload.tsx`, route `/events/:id/upload`, 4-concurrency cap, per-file & overall progress, retry on failure, and test suite) |
+| **Next Action** | Day 11: Validation and duplicates (Compute SHA-256 in browser, skip files whose hash already exists in the event, duplicates summary) |
 | **Blockers** | None |
 
 ---
@@ -23,7 +23,7 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (18/18 passed across 3 test suites) |
+| Web test suite | `npm run test` | ✅ PASS (27/27 passed across 4 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0) |
 | RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests) |
 | Worker tests | `pytest apps/worker/tests/` | ⏳ Week 3 milestone |
@@ -243,6 +243,35 @@
 
 **Blockers / Decisions needed:**
 - None. Ready for Day 10.
+
+### Day 10 — 2026-10-29
+**What was done:**
+- Built reusable progress bar `apps/web/src/components/ProgressBar.tsx` with clamped progress, status color variants (`idle`, `uploading`, `success`, `error`), and accessible ARIA attributes.
+- Built bulk upload dropzone `apps/web/src/components/UploadDropzone.tsx`:
+  - HTML5 drag-and-drop and multi-file browsing.
+  - Pre-validation for format (JPEG, PNG, WebP) and file size cap (50MB per C-SEC-04).
+  - Drag-over highlight state, rejected file warnings, and disabled state support.
+- Built bulk upload page `apps/web/src/pages/Upload.tsx`:
+  - Event ownership check and back navigation.
+  - Client queue state with deduplication by name + size.
+  - Batch signed upload URL acquisition via `getBatchSignedUploadUrls` RPC wrapper.
+  - 4-concurrency cap upload runner enforcing C-PERF-01.
+  - Per-file real-time percentage progress bar and overall batch progress bar.
+  - Per-item retry button and global "Retry Failed" action.
+  - Clear completed / clear all queue controls.
+- Registered protected photographer route `/events/:id/upload` in `apps/web/src/App.tsx`.
+- Authored component unit tests in `apps/web/src/tests/upload_ui.test.tsx` (9 tests covering ProgressBar clamping/aria/status, UploadDropzone file selection, invalid extension rejection, 50MB size limit enforcement, drag states, and disabled behavior).
+- Executed and verified Quality Gates:
+  - `npm run typecheck`: PASS (0 errors)
+  - `npm run test`: PASS (27/27 tests passed across 4 test suites)
+  - `npm run build`: PASS (clean production build, 1682 modules transformed)
+
+**What was not done:**
+- Browser-side SHA-256 calculation and server duplicate skipping (scheduled for Day 11).
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 11.
+
 
 
 ---
