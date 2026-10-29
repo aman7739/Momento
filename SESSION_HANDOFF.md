@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 2 — Upload |
-| **Current Day** | Day 10 complete (Ready for Day 11) |
+| **Current Day** | Day 11 complete (Ready for Day 12) |
 | **Git Tag** | `week-1` |
-| **Last Completed Task** | Day 10: Upload UI (`UploadDropzone.tsx`, `ProgressBar.tsx`, `Upload.tsx`, route `/events/:id/upload`, 4-concurrency cap, per-file & overall progress, retry on failure, and test suite) |
-| **Next Action** | Day 11: Validation and duplicates (Compute SHA-256 in browser, skip files whose hash already exists in the event, duplicates summary) |
+| **Last Completed Task** | Day 11: Validation & duplicates (Browser Web Crypto SHA-256 in `lib/hash.ts`, migration `20261007000000_check_existing_hashes.sql`, in-batch & server duplicate detection, duplicates summary UI in `Upload.tsx`, and test suite) |
+| **Next Action** | Day 12: Completion and jobs (Insert photo row and detect job on upload completion, photo counts by status on event page) |
 | **Blockers** | None |
 
 ---
@@ -23,7 +23,7 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (27/27 passed across 4 test suites) |
+| Web test suite | `npm run test` | ✅ PASS (36/36 passed across 5 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0) |
 | RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests) |
 | Worker tests | `pytest apps/worker/tests/` | ⏳ Week 3 milestone |
@@ -271,6 +271,34 @@
 
 **Blockers / Decisions needed:**
 - None. Ready for Day 11.
+
+### Day 11 — 2026-10-29
+**What was done:**
+- Authored migration `supabase/migrations/20261007000000_check_existing_hashes.sql`:
+  - RPC `public.check_existing_hashes(p_event_id, p_hashes)` with caller authentication and event ownership verification.
+  - Efficiently checks the `photos` table for existing hashes using index `idx_photos_sha256`.
+- Built browser-side SHA-256 hashing library `apps/web/src/lib/hash.ts`:
+  - `computeFileSHA256`: Computes 64-char lowercase hex digest using native Web Crypto API (`crypto.subtle.digest('SHA-256')`).
+  - `computeBatchSHA256`: Concurrent hashing runner with progress callback.
+  - `checkExistingEventHashes`: Verifies hashes against event photos via RPC and table query fallback.
+- Integrated duplicate detection into `apps/web/src/pages/Upload.tsx`:
+  - Pre-upload hashing phase updating queue item statuses to `hashing`.
+  - In-batch duplicate detection and server-side duplicate verification.
+  - Flagging duplicate photos with `status: 'duplicate'` and skipping them from upload batch.
+  - Duplicates summary banner (`data-testid="duplicates-summary-banner"`) with quick "Remove Duplicates" action.
+  - Dedicated metric pill showing duplicate count and overall progress calculation treating duplicates as resolved.
+- Authored unit test suite `apps/web/src/tests/hash_duplicates.test.ts` (9 tests covering known digest values, identical content matches, batch hashing, RPC queries, and fallback behavior).
+- Executed and verified Quality Gates:
+  - `npm run typecheck`: PASS (0 errors)
+  - `npm run test`: PASS (36/36 tests passed across 5 test suites)
+  - `npm run build`: PASS (clean production build, 1683 modules transformed)
+
+**What was not done:**
+- Photo row and detect job insertion on upload completion (scheduled for Day 12).
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 12.
+
 
 
 

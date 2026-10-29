@@ -9,7 +9,8 @@ import {
   AlertCircle,
   Clock,
   Trash2,
-  Calendar
+  Calendar,
+  Copy
 } from 'lucide-react'
 import { useEvent } from '../hooks/useEvent'
 import { UploadDropzone } from '../components/UploadDropzone'
@@ -19,17 +20,29 @@ import {
   uploadToSignedUrl,
   runUploadBatch
 } from '../lib/upload'
+import {
+  computeFileSHA256,
+  checkExistingEventHashes
+} from '../lib/hash'
 
 export interface UploadQueueItem {
   id: string
   file: File
   name: string
   size: number
-  status: 'pending' | 'requesting_url' | 'uploading' | 'done' | 'failed'
+  status:
+    | 'pending'
+    | 'hashing'
+    | 'duplicate'
+    | 'requesting_url'
+    | 'uploading'
+    | 'done'
+    | 'failed'
   progress: number
   error?: string
   signedUrl?: string
   photoId?: string
+  hash?: string
   retryCount: number
 }
 
@@ -56,17 +69,23 @@ export const Upload: React.FC = () => {
   const counts = useMemo(() => {
     const total = queue.length
     const done = queue.filter((i) => i.status === 'done').length
+    const duplicates = queue.filter((i) => i.status === 'duplicate').length
+    const hashing = queue.filter((i) => i.status === 'hashing').length
     const uploading = queue.filter(
       (i) => i.status === 'uploading' || i.status === 'requesting_url'
     ).length
     const failed = queue.filter((i) => i.status === 'failed').length
     const pending = queue.filter((i) => i.status === 'pending').length
-    return { total, done, uploading, failed, pending }
+    return { total, done, duplicates, hashing, uploading, failed, pending }
   }, [queue])
 
   const overallProgress = useMemo(() => {
     if (queue.length === 0) return 0
-    const totalProgress = queue.reduce((sum, item) => sum + item.progress, 0)
+    // Duplicates and done count as 100% processed for batch bar
+    const totalProgress = queue.reduce((sum, item) => {
+      if (item.status === 'duplicate' || item.status === 'done') return sum + 100
+      return sum + item.progress
+    }, 0)
     return Math.round(totalProgress / queue.length)
   }, [queue])
 
@@ -104,6 +123,10 @@ export const Upload: React.FC = () => {
     setQueue((prev) => prev.filter((i) => i.status !== 'done'))
   }, [])
 
+  const clearDuplicates = useCallback(() => {
+    setQueue((prev) => prev.filter((i) => i.status !== 'duplicate'))
+  }, [])
+
   const clearAll = useCallback(() => {
     if (!isUploading) {
       setQueue([])
@@ -118,14 +141,111 @@ export const Upload: React.FC = () => {
       setGlobalError(null)
 
       try {
-        // Step 1: Filter items needing signed URLs
-        const needUrls = itemsToProcess.filter((item) => !item.signedUrl)
+        // ================================================================
+        // PHASE 1: Compute SHA-256 for all unhashed items (Day 11)
+        // ================================================================
+        const itemsNeedingHash = itemsToProcess.filter((i) => !i.hash)
+        const computedHashMap = new Map<string, string>()
+
+        if (itemsNeedingHash.length > 0) {
+          const hashingIds = new Set(itemsNeedingHash.map((i) => i.id))
+          setQueue((prev) =>
+            prev.map((i) => (hashingIds.has(i.id) ? { ...i, status: 'hashing' } : i))
+          )
+
+          // Concurrently compute hashes (up to 4 at a time to keep UI responsive)
+          await runUploadBatch(
+            itemsNeedingHash,
+            async (item) => {
+              const hash = await computeFileSHA256(item.file)
+              computedHashMap.set(item.id, hash)
+              setQueue((prev) =>
+                prev.map((i) =>
+                  i.id === item.id ? { ...i, hash, status: 'pending' } : i
+                )
+              )
+            },
+            4
+          )
+        }
+
+        // ================================================================
+        // PHASE 2: Duplicate Detection (In-Batch & Server-Side per Day 11)
+        // ================================================================
+        // Collect latest items with their hashes
+        const itemsWithHashes = itemsToProcess.map((item) => ({
+          ...item,
+          hash: item.hash || computedHashMap.get(item.id) || ''
+        }))
+
+        // Collect unique hashes to check on server
+        const hashesToCheck = Array.from(
+          new Set(itemsWithHashes.map((i) => i.hash).filter((h) => h.length === 64))
+        )
+
+        const { existingHashes, error: checkErr } = await checkExistingEventHashes(
+          eventId,
+          hashesToCheck
+        )
+
+        if (checkErr) {
+          console.warn('Hash check fallback warning:', checkErr)
+        }
+
+        // Detect in-batch duplicates as well as server duplicates
+        const seenBatchHashes = new Set<string>()
+        const duplicateIds = new Set<string>()
+
+        for (const item of itemsWithHashes) {
+          if (!item.hash) continue
+
+          const isServerDuplicate = existingHashes.has(item.hash)
+          const isBatchDuplicate = seenBatchHashes.has(item.hash)
+
+          if (isServerDuplicate || isBatchDuplicate) {
+            duplicateIds.add(item.id)
+          } else {
+            seenBatchHashes.add(item.hash)
+          }
+        }
+
+        // Mark duplicates in the queue
+        if (duplicateIds.size > 0) {
+          setQueue((prev) =>
+            prev.map((i) =>
+              duplicateIds.has(i.id)
+                ? {
+                    ...i,
+                    status: 'duplicate',
+                    progress: 100,
+                    error: 'Duplicate photo: already exists in this event'
+                  }
+                : i
+            )
+          )
+        }
+
+        // ================================================================
+        // PHASE 3: Proceed with unique non-duplicate files
+        // ================================================================
+        const uniqueReadyItems = itemsWithHashes.filter(
+          (item) => !duplicateIds.has(item.id) && item.status !== 'done'
+        )
+
+        if (uniqueReadyItems.length === 0) {
+          // All items were duplicates
+          return
+        }
+
+        // Request signed URLs for unique items needing them
+        const needUrls = uniqueReadyItems.filter((item) => !item.signedUrl)
 
         if (needUrls.length > 0) {
-          // Update status to requesting_url
           const needIds = new Set(needUrls.map((i) => i.id))
           setQueue((prev) =>
-            prev.map((i) => (needIds.has(i.id) ? { ...i, status: 'requesting_url', error: undefined } : i))
+            prev.map((i) =>
+              needIds.has(i.id) ? { ...i, status: 'requesting_url', error: undefined } : i
+            )
           )
 
           const filenames = needUrls.map((i) => i.name)
@@ -142,7 +262,6 @@ export const Upload: React.FC = () => {
             throw rpcError
           }
 
-          // Map signed URLs back to queue items by filename order
           const urlMap = new Map<string, { photo_id: string; signed_url: string }>()
           urls.forEach((u) => {
             urlMap.set(u.filename, { photo_id: u.photo_id, signed_url: u.signed_url })
@@ -166,15 +285,14 @@ export const Upload: React.FC = () => {
           )
         }
 
-        // Step 2: Upload files concurrently with concurrency cap 4 (C-PERF-01)
-        const readyItems = itemsToProcess.map((item) => {
-          // Re-read current state in case URLs were just populated
+        // Upload files concurrently with concurrency cap 4 (C-PERF-01)
+        const finalUploadItems = uniqueReadyItems.map((item) => {
           const current = queue.find((q) => q.id === item.id) || item
           return current
         })
 
         await runUploadBatch(
-          readyItems,
+          finalUploadItems,
           async (item) => {
             if (!item.signedUrl) {
               setQueue((prev) =>
@@ -185,7 +303,6 @@ export const Upload: React.FC = () => {
               return
             }
 
-            // Set to uploading
             setQueue((prev) =>
               prev.map((i) => (i.id === item.id ? { ...i, status: 'uploading', progress: 0 } : i))
             )
@@ -224,7 +341,7 @@ export const Upload: React.FC = () => {
               )
             }
           },
-          4 // Enforce 4 concurrent uploads (C-PERF-01)
+          4
         )
       } catch (err: any) {
         setGlobalError(err.message || 'An error occurred during upload')
@@ -236,7 +353,9 @@ export const Upload: React.FC = () => {
   )
 
   const handleStartUpload = () => {
-    const pendingItems = queue.filter((i) => i.status === 'pending' || i.status === 'failed')
+    const pendingItems = queue.filter(
+      (i) => i.status === 'pending' || i.status === 'failed'
+    )
     if (pendingItems.length > 0) {
       processUploadQueue(pendingItems)
     }
@@ -245,7 +364,6 @@ export const Upload: React.FC = () => {
   const handleRetryFailed = () => {
     const failedItems = queue.filter((i) => i.status === 'failed')
     if (failedItems.length > 0) {
-      // Reset failed items
       const failedIds = new Set(failedItems.map((i) => i.id))
       setQueue((prev) =>
         prev.map((i) => (failedIds.has(i.id) ? { ...i, status: 'pending', progress: 0 } : i))
@@ -323,13 +441,18 @@ export const Upload: React.FC = () => {
           </div>
 
           {/* Quick Metrics */}
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <span className="text-xs text-text-muted font-mono bg-surface px-3 py-1.5 rounded-xl border border-border">
-              Queue: <strong className="text-text-primary">{counts.total}</strong>
+              Total: <strong className="text-text-primary">{counts.total}</strong>
             </span>
             {counts.done > 0 && (
               <span className="text-xs text-success font-mono bg-success/10 px-3 py-1.5 rounded-xl border border-success/30">
                 Uploaded: <strong>{counts.done}</strong>
+              </span>
+            )}
+            {counts.duplicates > 0 && (
+              <span className="text-xs text-warning font-mono bg-warning/10 px-3 py-1.5 rounded-xl border border-warning/30">
+                Duplicates: <strong>{counts.duplicates}</strong>
               </span>
             )}
             {counts.failed > 0 && (
@@ -357,6 +480,28 @@ export const Upload: React.FC = () => {
         </div>
       )}
 
+      {/* Duplicates Summary Banner (Day 11) */}
+      {counts.duplicates > 0 && (
+        <div
+          data-testid="duplicates-summary-banner"
+          className="mb-6 flex items-center justify-between gap-3 p-4 rounded-xl bg-warning/10 border border-warning/30 text-warning text-xs md:text-sm"
+        >
+          <div className="flex items-center gap-2.5">
+            <Copy className="w-4 h-4 shrink-0" />
+            <span>
+              <strong>{counts.duplicates} duplicate photo{counts.duplicates > 1 ? 's' : ''}</strong> skipped — already uploaded to this event.
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={clearDuplicates}
+            className="px-3 py-1.5 rounded-lg bg-warning/20 hover:bg-warning/30 text-warning font-semibold text-xs transition-colors shrink-0"
+          >
+            Remove Duplicates
+          </button>
+        </div>
+      )}
+
       {/* Dropzone */}
       <div className="mb-8">
         <UploadDropzone
@@ -376,7 +521,7 @@ export const Upload: React.FC = () => {
                 Upload Queue ({counts.total})
               </h2>
               <p className="text-xs text-text-muted mt-0.5">
-                {counts.done} of {counts.total} completed ({overallProgress}%)
+                {counts.done} uploaded, {counts.duplicates} duplicates, {counts.pending} pending ({overallProgress}%)
               </p>
             </div>
 
@@ -388,6 +533,16 @@ export const Upload: React.FC = () => {
                   className="px-3 py-1.5 rounded-xl text-xs font-medium text-text-muted hover:text-text-primary bg-surface-2 hover:bg-surface-2/80 transition-colors"
                 >
                   Clear Completed
+                </button>
+              )}
+
+              {counts.duplicates > 0 && !isUploading && (
+                <button
+                  type="button"
+                  onClick={clearDuplicates}
+                  className="px-3 py-1.5 rounded-xl text-xs font-medium text-warning bg-warning/10 hover:bg-warning/20 border border-warning/30 transition-colors"
+                >
+                  Clear Duplicates ({counts.duplicates})
                 </button>
               )}
 
@@ -427,7 +582,7 @@ export const Upload: React.FC = () => {
                 {isUploading ? (
                   <>
                     <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    Uploading ({counts.uploading})...
+                    Processing ({counts.uploading || counts.hashing})...
                   </>
                 ) : (
                   <>
@@ -447,7 +602,7 @@ export const Upload: React.FC = () => {
               status={
                 counts.failed > 0 && counts.uploading === 0
                   ? 'error'
-                  : counts.done === counts.total
+                  : counts.done + counts.duplicates === counts.total
                   ? 'success'
                   : 'uploading'
               }
@@ -470,6 +625,14 @@ export const Upload: React.FC = () => {
                     <span className="text-[11px] font-mono text-text-muted shrink-0">
                       {formatFileSize(item.size)}
                     </span>
+                    {item.hash && (
+                      <span
+                        className="text-[10px] font-mono text-text-muted/70 truncate max-w-[120px]"
+                        title={item.hash}
+                      >
+                        #{item.hash.substring(0, 8)}...
+                      </span>
+                    )}
                   </div>
 
                   <div className="w-full max-w-sm">
@@ -478,6 +641,8 @@ export const Upload: React.FC = () => {
                       status={
                         item.status === 'done'
                           ? 'success'
+                          : item.status === 'duplicate'
+                          ? 'idle'
                           : item.status === 'failed'
                           ? 'error'
                           : item.status === 'uploading'
@@ -490,7 +655,11 @@ export const Upload: React.FC = () => {
                   </div>
 
                   {item.error && (
-                    <p className="text-[11px] text-danger mt-1 truncate">
+                    <p
+                      className={`text-[11px] mt-1 truncate ${
+                        item.status === 'duplicate' ? 'text-warning' : 'text-danger'
+                      }`}
+                    >
                       {item.error}
                     </p>
                   )}
@@ -502,6 +671,18 @@ export const Upload: React.FC = () => {
                     <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-success bg-success/10 px-2.5 py-0.5 rounded-full border border-success/30 font-mono">
                       <CheckCircle2 className="w-3 h-3" />
                       Done
+                    </span>
+                  )}
+                  {item.status === 'duplicate' && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-warning bg-warning/10 px-2.5 py-0.5 rounded-full border border-warning/30 font-mono">
+                      <Copy className="w-3 h-3" />
+                      Duplicate
+                    </span>
+                  )}
+                  {item.status === 'hashing' && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-accent bg-accent/10 px-2.5 py-0.5 rounded-full border border-accent/30 font-mono">
+                      <div className="w-2.5 h-2.5 border-2 border-accent border-t-transparent rounded-full animate-spin" />
+                      Hashing...
                     </span>
                   )}
                   {item.status === 'uploading' && (
@@ -541,17 +722,20 @@ export const Upload: React.FC = () => {
                     </button>
                   )}
 
-                  {item.status !== 'uploading' && item.status !== 'requesting_url' && !isUploading && (
-                    <button
-                      type="button"
-                      onClick={() => removeQueueItem(item.id)}
-                      className="p-1 rounded-md text-text-muted hover:text-danger hover:bg-danger/10 transition-colors"
-                      title="Remove file"
-                      aria-label="Remove file"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  )}
+                  {item.status !== 'uploading' &&
+                    item.status !== 'requesting_url' &&
+                    item.status !== 'hashing' &&
+                    !isUploading && (
+                      <button
+                        type="button"
+                        onClick={() => removeQueueItem(item.id)}
+                        className="p-1 rounded-md text-text-muted hover:text-danger hover:bg-danger/10 transition-colors"
+                        title="Remove file"
+                        aria-label="Remove file"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
                 </div>
               </div>
             ))}

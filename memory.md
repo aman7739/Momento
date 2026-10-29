@@ -34,6 +34,7 @@
 | 2026-10-28 | Day 8 complete: Storage buckets & policies | W2 | Private buckets (originals, thumbs, selfies), ownership RLS policies, lib/storage.ts |
 | 2026-10-29 | Day 9 complete: Photos & jobs migration, signed upload RPC | W2 | Photos & jobs tables, dedup index, get_signed_upload_urls RPC, lib/upload.ts, 18/18 tests passing |
 | 2026-10-29 | Day 10 complete: Upload UI, Dropzone & Progress | W2 | Upload.tsx, UploadDropzone.tsx, ProgressBar.tsx, 4-concurrency upload cap, retry on failure, 27/27 tests passing |
+| 2026-10-29 | Day 11 complete: Browser SHA-256 Hashing & Deduplication | W2 | lib/hash.ts, check_existing_hashes RPC, in-batch & event duplicate detection, duplicates summary UI, 36/36 tests passing |
 | — | Week 2 complete — `git tag week-2` | W2 | (Update when done) |
 
 ---
@@ -67,7 +68,7 @@
 | Status badge | `components/StatusBadge.tsx` | 🔲 Planned | W1 | Colored status pill |
 | Empty state | `components/EmptyState.tsx` | 🔲 Planned | W4 | Empty gallery state |
 | Supabase client | `lib/supabase.ts` | ✅ Built | W1 | Initialized with session persistence |
-| SHA-256 hasher | `lib/hash.ts` | 🔲 Planned | W2 | Browser hashing |
+| SHA-256 hasher | `lib/hash.ts` | ✅ Built | W2 | Browser Web Crypto SHA-256, batch hashing, duplicate check |
 | Upload helpers | `lib/upload.ts` | ✅ Built | W2 | Batch signed upload URLs, XHR upload with progress, concurrency runner |
 | Auth hook | `hooks/useAuth.ts` | ✅ Built | W1 | Auth state & role selectors hook |
 | Event hook | `hooks/useEvent.ts` | ✅ Built | W1 | Event management hook (fetch/create/detail) |
@@ -97,6 +98,7 @@
 | Join flow & RLS | `20261004000000_join_flow_rls.sql` | ✅ Complete | W1 |
 | Storage buckets & policies | `20261005000000_storage_buckets.sql` | ✅ Complete | W2 |
 | Photos + jobs | `20261006000000_photos_jobs.sql` | ✅ Complete | W2 |
+| Check existing hashes RPC | `20261007000000_check_existing_hashes.sql` | ✅ Complete | W2 |
 | Enrollments + matches | `20261007_enrollments_matches.sql` | 🔲 Planned | W4 |
 | Audit log | `20261008_audit_log.sql` | 🔲 Planned | W5 |
 
