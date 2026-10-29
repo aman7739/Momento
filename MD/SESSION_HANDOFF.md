@@ -299,6 +299,41 @@
 **Blockers / Decisions needed:**
 - None. Ready for Day 12.
 
+### Whole Application UI Overhaul — 2026-10-29
+**What was done:**
+- Adopted distinct visual identity guided by `frontend-design` skill:
+  - **Aesthetic**: "Darkroom Precision & Warm Editorial" — Deep obsidian backdrops (`#0C0D12`, `#151720`, `#1D202D`), amber/citron flash-lens accents (`#F59E0B`), deep iris accent (`#6366F1`), and tabular monospace typography (`tabular-nums`) for codes and counters.
+  - Eliminated generic AI boilerplate (no generic card columns, no warm clay washes, no all-caps card eyebrows).
+- Authored shadcn component primitives in `apps/web/src/components/ui/`:
+  - `button.tsx` (variants: `default`, `amber`, `outline`, `secondary`, `ghost`, `destructive`; `asChild` support; accessible focus rings)
+  - `badge.tsx` (variants: `default`, `amber`, `secondary`, `success`, `warning`, `destructive`, `outline`)
+  - `card.tsx` (`Card`, `CardHeader`, `CardTitle`, `CardDescription`, `CardContent`, `CardFooter`)
+  - `input.tsx` (44px min touch target, text-base on mobile to eliminate iOS zoom, accessible focus rings)
+  - `alert.tsx` (`Alert`, `AlertTitle`, `AlertDescription` with `role="alert"` and `aria-live="polite"`)
+  - `dialog.tsx` (accessible modal dialog with backdrop blur and escape key listener)
+  - `tabs.tsx` (`Tabs`, `TabsList`, `TabsTrigger`, `TabsContent` with full keyboard ARIA semantics)
+- Elevated and rebuilt all platform views:
+  - `Landing.tsx`: Hero with darkroom lens ring, interactive Viewfinder comparison (Traditional Chaos vs FaceFind Privacy Protocol), 4-step sequence flow, dual guest/photographer tabs, and footer.
+  - `Navbar.tsx`: Camera focal brand mark, mobile drawer toggle, role badges, active route pills, and button primitives.
+  - `EventList.tsx`: Search input, active/closed status filter tabs, 3 top metric cards, event grid with direct "Upload" and "Manage" buttons, and contextual empty state.
+  - `CreateEvent.tsx`: Accessible form, one-time reveal code showcase with copy button, security alert notice, and direct upload link.
+  - `EventDetail.tsx`: Header with metadata, 4 metric tiles, and tabbed console (Guest Access member approvals table with Approve/Reject buttons, Photo Pipeline overview, and Privacy/Governance controls).
+  - `JoinEvent.tsx`: 8-character join code input with monospace letter-spacing, rate limit protection warning, and "Events I Have Joined" history list with status pills.
+  - `Enroll.tsx`: DPDP v1.0 consent agreement checkbox, 3-7 selfie reference uploader with preview cards, and post-enrollment vector summary.
+  - `MyPhotos.tsx`: Guest personal matched stream with photo grid, confidence match badges, high-res download action, "Not Me" false positive removal, and permanent consent withdrawal dialog.
+  - `Login.tsx` & `Signup.tsx`: Redesigned with accessible `htmlFor` labels, role selection pills, autocomplete, and dev quick-fill buttons.
+- Audited against `web-design-guidelines`:
+  - 44px minimum touch targets on interactive controls.
+  - Proper label associations via `htmlFor`.
+  - Accessible contrast ratios on obsidian backgrounds.
+  - `text-pretty` and `text-balance` on headings.
+  - Visible focus rings (`focus-visible:ring-2 focus-visible:ring-offset-2`).
+- Executed and verified Quality Gates:
+  - `npm run typecheck`: PASS (0 errors)
+  - `npm run test`: PASS (36/36 tests passed across 5 test suites)
+  - `npm run build`: PASS (1694 modules transformed, 0 errors)
+  - Dev server: Running live on `http://localhost:5173/`
+
 
 
 

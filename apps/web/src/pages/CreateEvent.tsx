@@ -11,10 +11,16 @@ import {
   ArrowRight,
   ArrowLeft,
   Camera,
-  AlertCircle
+  AlertCircle,
+  Upload
 } from 'lucide-react'
+import { Button } from '../components/ui/button'
+import { Card, CardHeader, CardTitle, CardDescription } from '../components/ui/card'
+import { Input } from '../components/ui/input'
+import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert'
+import { Badge } from '../components/ui/badge'
 
-export function CreateEvent() {
+export const CreateEvent: React.FC = () => {
   const [name, setName] = useState('')
   const [eventDate, setEventDate] = useState('')
   const [createdEvent, setCreatedEvent] = useState<CreateEventResult | null>(null)
@@ -43,166 +49,189 @@ export function CreateEvent() {
     }
   }
 
-  // If event created, show the One-Time Code Display
+  // One-time code reveal view after creation
   if (createdEvent) {
     return (
       <div className="max-w-xl mx-auto px-4 py-12">
-        <div className="bg-surface border border-border rounded-2xl p-8 shadow-2xl">
-          <div className="w-12 h-12 rounded-xl bg-success/20 border border-success/30 text-success flex items-center justify-center mx-auto mb-4">
+        <Card className="bg-surface border-border shadow-2xl p-6 sm:p-8">
+          <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto mb-4">
             <Sparkles className="w-6 h-6" />
           </div>
 
-          <h2 className="text-2xl font-bold tracking-tight text-center text-text-primary mb-1">
-            Event Created Successfully!
+          <h2 className="text-2xl font-extrabold tracking-tight text-center text-text-primary mb-1">
+            Event Created Successfully
           </h2>
-          <p className="text-sm text-text-muted text-center mb-6">
-            "{createdEvent.name}" is now ready. Share the join code with your guests.
+          <p className="text-xs sm:text-sm text-text-muted text-center mb-6 leading-relaxed">
+            &ldquo;{createdEvent.name}&rdquo; is now ready. Save and share the one-time invite code below.
           </p>
 
-          {/* One-time Code Box */}
-          <div className="my-6 p-6 rounded-2xl bg-surface-2 border border-accent/40 text-center relative overflow-hidden">
-            <div className="text-xs uppercase font-mono tracking-wider text-text-muted mb-2">
-              Guest Invitation Code
+          {/* One-time Code Display */}
+          <div className="my-6 p-6 rounded-2xl bg-surface-2 border border-amber-500/30 text-center relative overflow-hidden">
+            <div className="text-[11px] font-mono uppercase tracking-wider text-text-muted mb-2 font-semibold">
+              Guest Invitation Code (One-Time Reveal)
             </div>
-            <div className="text-4xl md:text-5xl font-mono font-bold tracking-[0.25em] text-accent select-all my-2">
+            <div className="text-4xl md:text-5xl font-mono font-black tracking-[0.2em] text-amber-400 select-all my-3 tabular-nums">
               {createdEvent.plain_code}
             </div>
 
-            <button
+            <Button
+              type="button"
+              variant={copied ? 'default' : 'amber'}
+              size="sm"
               onClick={handleCopyCode}
-              className={`mt-4 inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold transition-all ${
-                copied
-                  ? 'bg-success text-white'
-                  : 'bg-accent hover:bg-accent-hover text-white shadow-sm'
-              }`}
+              className="mt-2"
             >
               {copied ? (
                 <>
-                  <Check className="w-4 h-4" />
-                  <span>Code Copied to Clipboard</span>
+                  <Check className="w-4 h-4 mr-1.5" />
+                  Code Copied to Clipboard
                 </>
               ) : (
                 <>
-                  <Copy className="w-4 h-4" />
-                  <span>Copy Join Code</span>
+                  <Copy className="w-4 h-4 mr-1.5" />
+                  Copy Join Code
                 </>
               )}
-            </button>
+            </Button>
           </div>
 
           {/* Security Notice */}
-          <div className="p-4 rounded-xl bg-warning/10 border border-warning/20 flex items-start gap-3 text-xs text-warning leading-relaxed mb-6">
-            <ShieldAlert className="w-5 h-5 shrink-0 mt-0.5" />
-            <div>
-              <span className="font-semibold text-text-primary block mb-0.5">
-                Save this code now — shown only once!
-              </span>
-              Under FaceFind's structural privacy architecture, our database stores only an irreversible SHA-256 hash. 
-              Once you navigate away or refresh, this plain code cannot be retrieved again.
-            </div>
-          </div>
+          <Alert variant="warning" className="mb-6">
+            <ShieldAlert className="w-5 h-5" />
+            <AlertTitle>Save this code now &mdash; shown only once</AlertTitle>
+            <AlertDescription>
+              Under FaceFind&rsquo;s privacy architecture, our database stores only an irreversible SHA-256 hash. If lost, you will need to generate a new invite code from the event console.
+            </AlertDescription>
+          </Alert>
 
-          {/* Actions */}
-          <div className="flex flex-col sm:flex-row items-center gap-3">
-            <button
-              onClick={() => navigate(`/events/${createdEvent.id}`)}
-              className="w-full sm:flex-1 py-3 px-4 rounded-xl bg-accent hover:bg-accent-hover text-white font-medium text-sm transition-all flex items-center justify-center gap-2 shadow-sm"
-            >
-              <span>Go to Event Dashboard</span>
-              <ArrowRight className="w-4 h-4" />
-            </button>
-            <button
-              onClick={() => navigate('/events')}
-              className="w-full sm:w-auto py-3 px-4 rounded-xl bg-surface-2 hover:bg-border border border-border text-text-muted hover:text-text-primary text-sm font-medium transition-colors"
-            >
-              All Events
-            </button>
+          {/* Action Navigation */}
+          <div className="flex flex-col sm:flex-row items-center gap-3 pt-2">
+            <Button variant="amber" size="default" className="w-full sm:flex-1" asChild>
+              <Link to={`/events/${createdEvent.id}/upload`}>
+                <Upload className="w-4 h-4 mr-2" />
+                Upload Photos Now
+              </Link>
+            </Button>
+            <Button variant="outline" size="default" className="w-full sm:flex-1" asChild>
+              <Link to={`/events/${createdEvent.id}`}>
+                Event Dashboard
+                <ArrowRight className="w-4 h-4 ml-2" />
+              </Link>
+            </Button>
           </div>
-        </div>
+        </Card>
       </div>
     )
   }
 
-  // Creation Form
   return (
-    <div className="max-w-xl mx-auto px-4 py-12">
+    <div className="max-w-xl mx-auto px-4 py-10 md:py-14">
       <div className="mb-6">
         <Link
           to="/events"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-text-muted hover:text-text-primary transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-muted hover:text-text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-lg p-1"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to My Events</span>
         </Link>
       </div>
 
-      <div className="bg-surface border border-border rounded-2xl p-8 shadow-2xl">
-        <div className="text-center mb-8">
-          <div className="w-12 h-12 rounded-xl bg-accent/20 border border-accent/30 text-accent flex items-center justify-center mx-auto mb-4 font-bold text-xl">
-            <Camera className="w-6 h-6" />
+      <Card className="bg-surface border-border p-6 sm:p-8 shadow-xl">
+        <CardHeader className="p-0 mb-6">
+          <div className="flex items-center gap-2 mb-1">
+            <Badge variant="amber">NEW PHOTO SESSION</Badge>
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-text-primary">Create Photo Event</h1>
-          <p className="text-sm text-text-muted mt-1">
-            Setup a private event for guests to discover their photos
-          </p>
-        </div>
+          <CardTitle className="text-2xl font-extrabold text-text-primary">
+            Create a Private Event
+          </CardTitle>
+          <CardDescription>
+            Configure your event details. Once created, a cryptographically secure 8-character join code will be generated.
+          </CardDescription>
+        </CardHeader>
 
         {error && (
-          <div className="mb-6 p-3.5 rounded-xl bg-danger/10 border border-danger/20 text-danger text-sm flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
-            <span>{error}</span>
-          </div>
+          <Alert variant="destructive" className="mb-6">
+            <AlertCircle className="w-4 h-4" />
+            <AlertTitle>Creation Failed</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-5">
           <div>
-            <label className="block text-xs font-medium text-text-muted uppercase tracking-wider mb-1.5">
-              Event Name *
+            <label
+              htmlFor="event-name-input"
+              className="block text-xs font-bold text-text-primary uppercase tracking-wider mb-2 font-mono"
+            >
+              Event Name / Client Title <span className="text-danger">*</span>
             </label>
-            <input
-              type="text"
-              required
+            <Input
+              id="event-name-input"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Rohit & Priya Wedding Reception"
-              className="w-full px-4 py-2.5 rounded-xl bg-surface-2 border border-border text-text-primary placeholder:text-text-muted/60 text-sm focus:outline-none focus:border-accent transition-colors"
+              placeholder="e.g. Maya & Arjun Wedding Reception"
+              required
+              disabled={loading}
+              autoFocus
             />
-          </div>
-
-          <div>
-            <label className="block text-xs font-medium text-text-muted uppercase tracking-wider mb-1.5">
-              Event Date (Optional)
-            </label>
-            <div className="relative">
-              <Calendar className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                type="date"
-                value={eventDate}
-                onChange={(e) => setEventDate(e.target.value)}
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-2 border border-border text-text-primary placeholder:text-text-muted/60 text-sm focus:outline-none focus:border-accent transition-colors"
-              />
-            </div>
             <p className="text-[11px] text-text-muted mt-1.5">
-              Used to calculate default retention and expiry windows.
+              Identifies the event for you and your guests.
             </p>
           </div>
 
-          <button
-            type="submit"
-            disabled={loading || !name.trim()}
-            className="w-full py-3 px-4 rounded-xl bg-accent hover:bg-accent-hover text-white font-medium text-sm transition-all flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 mt-4"
-          >
-            {loading ? (
-              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-            ) : (
-              <>
-                <span>Create Event & Generate Join Code</span>
-                <ArrowRight className="w-4 h-4" />
-              </>
-            )}
-          </button>
+          <div>
+            <label
+              htmlFor="event-date-input"
+              className="block text-xs font-bold text-text-primary uppercase tracking-wider mb-2 font-mono"
+            >
+              Event Date <span className="text-text-muted font-normal">(Optional)</span>
+            </label>
+            <div className="relative">
+              <Input
+                id="event-date-input"
+                type="date"
+                value={eventDate}
+                onChange={(e) => setEventDate(e.target.value)}
+                disabled={loading}
+                className="pl-10"
+              />
+              <Calendar className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            </div>
+            <p className="text-[11px] text-text-muted mt-1.5">
+              Used to calculate default code validity (30 days from creation or event date + 7 days).
+            </p>
+          </div>
+
+          <div className="p-4 rounded-xl bg-surface-2 border border-border/80 text-xs text-text-muted leading-relaxed">
+            <div className="flex items-center gap-2 text-text-primary font-bold mb-1">
+              <Camera className="w-4 h-4 text-amber-400" />
+              <span>Structural Privacy Architecture</span>
+            </div>
+            When you create this event, FaceFind creates a private storage bucket namespace. No photos or face embeddings are accessible to the public internet or unmatched users.
+          </div>
+
+          <div className="pt-2 flex items-center gap-3">
+            <Button
+              type="submit"
+              variant="amber"
+              size="lg"
+              loading={loading}
+              className="flex-1"
+            >
+              Generate Event & Invite Code
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              onClick={() => navigate('/events')}
+              disabled={loading}
+            >
+              Cancel
+            </Button>
+          </div>
         </form>
-      </div>
+      </Card>
     </div>
   )
 }

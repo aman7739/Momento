@@ -3,8 +3,13 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import type { UserRole } from '../types/database'
 import { Camera, Lock, Mail, User, AlertCircle, ArrowRight, ShieldCheck, Users } from 'lucide-react'
+import { Button } from '../components/ui/button'
+import { Card } from '../components/ui/card'
+import { Input } from '../components/ui/input'
+import { Alert, AlertTitle, AlertDescription } from '../components/ui/alert'
+import { Badge } from '../components/ui/badge'
 
-export function Signup() {
+export const Signup: React.FC = () => {
   const [searchParams] = useSearchParams()
   const initialRole = (searchParams.get('role') as UserRole) || 'guest'
 
@@ -28,7 +33,7 @@ export function Signup() {
     setLoading(false)
 
     if (!signUpError) {
-      setSuccessMsg('Account created successfully! Redirecting...')
+      setSuccessMsg('Account created successfully. Redirecting to your workspace...')
       setTimeout(() => {
         navigate(role === 'photographer' ? '/events' : '/join', { replace: true })
       }, 1000)
@@ -36,150 +41,181 @@ export function Signup() {
   }
 
   return (
-    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4">
-      <div className="w-full max-w-md bg-surface border border-border rounded-2xl p-8 shadow-2xl">
-        <div className="text-center mb-6">
-          <div className="w-12 h-12 rounded-xl bg-accent/20 border border-accent/30 text-accent flex items-center justify-center mx-auto mb-4 font-bold text-xl">
+    <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 py-12">
+      <Card className="w-full max-w-md bg-surface border-border p-6 sm:p-8 shadow-2xl">
+        <div className="text-center mb-8">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-surface-2 to-surface border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto mb-4 font-bold shadow-inner">
             <Camera className="w-6 h-6" />
           </div>
-          <h2 className="text-2xl font-bold tracking-tight text-text-primary">Create an account</h2>
-          <p className="text-sm text-text-muted mt-1">Get started with FaceFind</p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-text-primary">
+            Create your account
+          </h1>
+          <p className="text-xs sm:text-sm text-text-muted mt-1">
+            Join FaceFind for private, consent-driven photo discovery
+          </p>
         </div>
 
         {error && (
-          <div className="mb-6 p-3.5 rounded-xl bg-danger/10 border border-danger/20 text-danger text-sm flex items-start gap-2.5">
-            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
-            <span>{error}</span>
-          </div>
+          <Alert variant="destructive" className="mb-6">
+            <AlertCircle className="w-4 h-4" />
+            <AlertTitle>Registration Failed</AlertTitle>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         )}
 
         {successMsg && (
-          <div className="mb-6 p-3.5 rounded-xl bg-success/10 border border-success/20 text-success text-sm flex items-start gap-2.5">
-            <ShieldCheck className="w-4 h-4 mt-0.5 shrink-0" />
-            <span>{successMsg}</span>
-          </div>
+          <Alert variant="success" className="mb-6">
+            <ShieldCheck className="w-4 h-4" />
+            <AlertTitle>Account Created</AlertTitle>
+            <AlertDescription>{successMsg}</AlertDescription>
+          </Alert>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {/* Role Selection */}
-          <div>
-            <label className="block text-xs font-medium text-text-muted uppercase tracking-wider mb-2">
+          <fieldset>
+            <legend className="block text-xs font-mono font-bold text-text-muted uppercase tracking-wider mb-2">
               Select Your Role
-            </label>
-            <div className="grid grid-cols-2 gap-3">
+            </legend>
+            <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Account Role">
               <button
                 type="button"
+                role="radio"
+                aria-checked={role === 'guest'}
                 onClick={() => setRole('guest')}
-                className={`p-3 rounded-xl border text-left flex flex-col gap-1 transition-all ${
+                className={`p-3.5 rounded-xl border text-left flex flex-col gap-1.5 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 min-h-[44px] ${
                   role === 'guest'
-                    ? 'bg-accent/15 border-accent text-text-primary shadow-sm'
-                    : 'bg-surface-2 border-border text-text-muted hover:border-text-muted/40'
+                    ? 'bg-amber-400/10 border-amber-500/60 text-text-primary shadow-sm'
+                    : 'bg-surface-2/60 border-border text-text-muted hover:border-text-muted/40'
                 }`}
               >
-                <div className="flex items-center gap-1.5 font-semibold text-sm">
-                  <Users className="w-4 h-4 text-accent" />
-                  <span>Guest</span>
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 font-bold text-xs text-text-primary">
+                    <Users className="w-4 h-4 text-amber-400" />
+                    Guest
+                  </span>
+                  {role === 'guest' && <Badge variant="amber" className="text-[10px] py-0 px-1.5">Active</Badge>}
                 </div>
-                <span className="text-[11px] leading-tight text-text-muted">
-                  Find my photos from events
+                <span className="text-[11px] leading-snug text-text-muted">
+                  Find my private photos from events
                 </span>
               </button>
 
               <button
                 type="button"
+                role="radio"
+                aria-checked={role === 'photographer'}
                 onClick={() => setRole('photographer')}
-                className={`p-3 rounded-xl border text-left flex flex-col gap-1 transition-all ${
+                className={`p-3.5 rounded-xl border text-left flex flex-col gap-1.5 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 min-h-[44px] ${
                   role === 'photographer'
-                    ? 'bg-accent/15 border-accent text-text-primary shadow-sm'
-                    : 'bg-surface-2 border-border text-text-muted hover:border-text-muted/40'
+                    ? 'bg-amber-400/10 border-amber-500/60 text-text-primary shadow-sm'
+                    : 'bg-surface-2/60 border-border text-text-muted hover:border-text-muted/40'
                 }`}
               >
-                <div className="flex items-center gap-1.5 font-semibold text-sm">
-                  <Camera className="w-4 h-4 text-accent" />
-                  <span>Photographer</span>
+                <div className="flex items-center justify-between">
+                  <span className="flex items-center gap-1.5 font-bold text-xs text-text-primary">
+                    <Camera className="w-4 h-4 text-amber-400" />
+                    Photographer
+                  </span>
+                  {role === 'photographer' && <Badge variant="amber" className="text-[10px] py-0 px-1.5">Active</Badge>}
                 </div>
-                <span className="text-[11px] leading-tight text-text-muted">
-                  Create events & upload photos
+                <span className="text-[11px] leading-snug text-text-muted">
+                  Host events & upload photo batches
                 </span>
               </button>
             </div>
-          </div>
+          </fieldset>
 
+          {/* Full Name */}
           <div>
-            <label className="block text-xs font-medium text-text-muted uppercase tracking-wider mb-1.5">
+            <label
+              htmlFor="signup-name"
+              className="block text-xs font-mono font-bold text-text-muted uppercase tracking-wider mb-2"
+            >
               Full Name
             </label>
             <div className="relative">
-              <User className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
+              <Input
+                id="signup-name"
                 type="text"
                 required
+                autoComplete="name"
                 value={displayName}
                 onChange={(e) => setDisplayName(e.target.value)}
                 placeholder="Aman Kumar"
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-2 border border-border text-text-primary placeholder:text-text-muted/60 text-sm focus:outline-none focus:border-accent transition-colors"
+                className="pl-10"
               />
+              <User className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
           </div>
 
+          {/* Email Address */}
           <div>
-            <label className="block text-xs font-medium text-text-muted uppercase tracking-wider mb-1.5">
+            <label
+              htmlFor="signup-email"
+              className="block text-xs font-mono font-bold text-text-muted uppercase tracking-wider mb-2"
+            >
               Email Address
             </label>
             <div className="relative">
-              <Mail className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
+              <Input
+                id="signup-email"
                 type="email"
                 required
+                autoComplete="email"
+                spellCheck={false}
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="you@example.com"
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-2 border border-border text-text-primary placeholder:text-text-muted/60 text-sm focus:outline-none focus:border-accent transition-colors"
+                className="pl-10"
               />
+              <Mail className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
           </div>
 
+          {/* Password */}
           <div>
-            <label className="block text-xs font-medium text-text-muted uppercase tracking-wider mb-1.5">
+            <label
+              htmlFor="signup-password"
+              className="block text-xs font-mono font-bold text-text-muted uppercase tracking-wider mb-2"
+            >
               Password
             </label>
             <div className="relative">
-              <Lock className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
+              <Input
+                id="signup-password"
                 type="password"
                 required
                 minLength={6}
+                autoComplete="new-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 placeholder="At least 6 characters"
-                className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-surface-2 border border-border text-text-primary placeholder:text-text-muted/60 text-sm focus:outline-none focus:border-accent transition-colors"
+                className="pl-10"
               />
+              <Lock className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             </div>
           </div>
 
-          <button
+          <Button
             type="submit"
-            disabled={loading}
-            className="w-full py-2.5 px-4 rounded-xl bg-accent hover:bg-accent-hover text-white font-medium text-sm transition-all flex items-center justify-center gap-2 shadow-sm disabled:opacity-50 mt-2"
+            variant="amber"
+            size="lg"
+            loading={loading}
+            className="w-full font-bold mt-2 text-sm"
           >
-            {loading ? (
-              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-            ) : (
-              <>
-                Create Account
-                <ArrowRight className="w-4 h-4" />
-              </>
-            )}
-          </button>
+            Create Account
+            <ArrowRight className="w-4 h-4 ml-2" />
+          </Button>
         </form>
 
         <p className="text-center text-xs text-text-muted mt-6">
           Already have an account?{' '}
-          <Link to="/login" className="text-accent hover:underline font-medium">
+          <Link to="/login" className="text-amber-400 font-bold hover:underline">
             Sign in
           </Link>
         </p>
-      </div>
+      </Card>
     </div>
   )
 }

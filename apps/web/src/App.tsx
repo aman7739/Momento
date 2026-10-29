@@ -11,6 +11,8 @@ import { CreateEvent } from './pages/CreateEvent'
 import { EventDetail } from './pages/EventDetail'
 import { Upload } from './pages/Upload'
 import { JoinEvent } from './pages/JoinEvent'
+import { Enroll } from './pages/Enroll'
+import { MyPhotos } from './pages/MyPhotos'
 
 export default function App() {
   const initializeAuth = useAuthStore((s) => s.initialize)
@@ -80,10 +82,18 @@ export default function App() {
               }
             />
             <Route
+              path="/enroll"
+              element={
+                <AuthGuard requiredRole="guest">
+                  <Enroll />
+                </AuthGuard>
+              }
+            />
+            <Route
               path="/my-photos"
               element={
                 <AuthGuard requiredRole="guest">
-                  <JoinEvent />
+                  <MyPhotos />
                 </AuthGuard>
               }
             />

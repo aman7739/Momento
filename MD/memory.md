@@ -35,6 +35,7 @@
 | 2026-10-29 | Day 9 complete: Photos & jobs migration, signed upload RPC | W2 | Photos & jobs tables, dedup index, get_signed_upload_urls RPC, lib/upload.ts, 18/18 tests passing |
 | 2026-10-29 | Day 10 complete: Upload UI, Dropzone & Progress | W2 | Upload.tsx, UploadDropzone.tsx, ProgressBar.tsx, 4-concurrency upload cap, retry on failure, 27/27 tests passing |
 | 2026-10-29 | Day 11 complete: Browser SHA-256 Hashing & Deduplication | W2 | lib/hash.ts, check_existing_hashes RPC, in-batch & event duplicate detection, duplicates summary UI, 36/36 tests passing |
+| 2026-10-29 | Whole Application UI Overhaul | UI | Full redesign with Darkroom Precision aesthetic, shadcn components, web-design-guidelines compliance, 36/36 tests passing |
 | — | Week 2 complete — `git tag week-2` | W2 | (Update when done) |
 
 ---
@@ -55,9 +56,16 @@
 | Event detail | `pages/EventDetail.tsx` | ✅ Built | W1 | Event overview, stats tiles, and action bar |
 | Upload page | `pages/Upload.tsx` | ✅ Built | W2 | Bulk upload queue, batch signed URLs, 4-concurrency cap, per-file retry |
 | Review queue | `pages/ReviewQueue.tsx` | 🔲 Planned | W5 | Photographer review |
-| Join event | `pages/JoinEvent.tsx` | ✅ Built | W1 | Guest join flow with code input & membership tracking |
-| Enrollment | `pages/Enroll.tsx` | 🔲 Planned | W4 | Consent + selfie upload |
-| My photos | `pages/MyPhotos.tsx` | 🔲 Planned | W4 | Guest gallery |
+| Join event | `pages/JoinEvent.tsx` | ✅ Built | W1/UI | Guest join flow with code input & membership tracking |
+| Enrollment | `pages/Enroll.tsx` | ✅ Built | UI | DPDP v1.0 consent agreement + 3-7 selfie reference uploader |
+| My photos | `pages/MyPhotos.tsx` | ✅ Built | UI | Guest gallery with match confidence & consent revocation dialog |
+| UI: Button | `components/ui/button.tsx` | ✅ Built | UI | Accessible button with asChild, loading, amber/ghost/outline variants |
+| UI: Badge | `components/ui/badge.tsx` | ✅ Built | UI | Amber, success, warning, destructive, secondary status badges |
+| UI: Card | `components/ui/card.tsx` | ✅ Built | UI | Card, CardHeader, CardTitle, CardDescription, CardContent, CardFooter |
+| UI: Input | `components/ui/input.tsx` | ✅ Built | UI | Accessible input, 44px min touch target, text-base mobile zoom prevention |
+| UI: Alert | `components/ui/alert.tsx` | ✅ Built | UI | Alert, AlertTitle, AlertDescription with role="alert" & aria-live |
+| UI: Dialog | `components/ui/dialog.tsx` | ✅ Built | UI | Accessible modal dialog with backdrop blur & Escape key listener |
+| UI: Tabs | `components/ui/tabs.tsx` | ✅ Built | UI | Tabs, TabsList, TabsTrigger, TabsContent with ARIA tab semantics |
 | Upload dropzone | `components/UploadDropzone.tsx` | ✅ Built | W2 | Drag/drop, multi-file select, type & size pre-validation |
 | Photo grid | `components/PhotoGrid.tsx` | 🔲 Planned | W4 | Masonry thumbnail grid |
 | Consent notice | `components/ConsentNotice.tsx` | 🔲 Planned | W4 | DPDP consent modal |

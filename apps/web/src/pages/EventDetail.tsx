@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import React, { useEffect, useState, useMemo } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useEvent } from '../hooks/useEvent'
 import { useMembership } from '../hooks/useMembership'
@@ -8,20 +8,25 @@ import {
   Camera,
   Users,
   Sparkles,
-  ShieldAlert,
+  ShieldCheck,
   Upload,
   Clock,
   Check,
   X,
-  UserCheck,
-  UserX
+  AlertCircle,
+  Lock
 } from 'lucide-react'
+import { Button } from '../components/ui/button'
+import { Card } from '../components/ui/card'
+import { Badge } from '../components/ui/badge'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs'
 
-export function EventDetail() {
+export const EventDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>()
   const { currentEvent, loading, error, fetchEvent } = useEvent()
   const { members, fetchEventMembers, approveMember, rejectMember } = useMembership()
   const [actionLoading, setActionLoading] = useState<string | null>(null)
+  const [activeTab, setActiveTab] = useState('members')
 
   useEffect(() => {
     if (id) {
@@ -42,11 +47,20 @@ export function EventDetail() {
     setActionLoading(null)
   }
 
+  const activeCount = useMemo(
+    () => members.filter((m) => m.status === 'active').length,
+    [members]
+  )
+  const pendingCount = useMemo(
+    () => members.filter((m) => m.status === 'pending').length,
+    [members]
+  )
+
   if (loading) {
     return (
-      <div className="py-20 flex flex-col items-center justify-center gap-3">
+      <div className="py-24 flex flex-col items-center justify-center gap-3">
         <div className="w-8 h-8 border-2 border-accent border-t-transparent rounded-full animate-spin" />
-        <p className="text-xs font-mono text-text-muted">Loading event details...</p>
+        <p className="text-xs font-mono text-text-muted">Loading event details…</p>
       </div>
     )
   }
@@ -54,233 +68,375 @@ export function EventDetail() {
   if (error || !currentEvent) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-12 text-center">
-        <div className="p-8 rounded-2xl bg-surface border border-border">
-          <p className="text-danger mb-4">{error || 'Event not found'}</p>
-          <Link
-            to="/events"
-            className="inline-flex items-center gap-2 text-xs font-semibold text-accent hover:underline"
-          >
-            <ArrowLeft className="w-4 h-4" />
-            Back to All Events
-          </Link>
-        </div>
+        <Card className="p-8 bg-surface border-border">
+          <AlertCircle className="w-12 h-12 text-danger mx-auto mb-3" />
+          <h2 className="text-lg font-bold text-text-primary mb-2">Event Not Found</h2>
+          <p className="text-xs text-text-muted mb-6">
+            {error || 'Unable to load event details or permission denied.'}
+          </p>
+          <Button variant="outline" size="sm" asChild>
+            <Link to="/events">
+              <ArrowLeft className="w-4 h-4 mr-1.5" />
+              Back to All Events
+            </Link>
+          </Button>
+        </Card>
       </div>
     )
   }
 
-  const activeCount = members.filter((m) => m.status === 'active').length
-  const pendingCount = members.filter((m) => m.status === 'pending').length
-
   return (
-    <div className="max-w-6xl mx-auto px-4 py-10">
+    <div className="max-w-6xl mx-auto px-4 py-8 md:py-12">
       {/* Navigation */}
       <div className="mb-6">
         <Link
           to="/events"
-          className="inline-flex items-center gap-1.5 text-xs font-medium text-text-muted hover:text-text-primary transition-colors"
+          className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-muted hover:text-text-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-lg p-1"
         >
           <ArrowLeft className="w-3.5 h-3.5" />
           <span>Back to My Events</span>
         </Link>
       </div>
 
-      {/* Header */}
-      <div className="bg-surface border border-border rounded-2xl p-6 md:p-8 mb-8 shadow-sm">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+      {/* Event Header Banner */}
+      <Card className="bg-surface/90 border-border p-6 md:p-8 mb-8 shadow-sm">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
           <div>
-            <div className="flex items-center gap-3 mb-2">
-              <span
-                className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono uppercase font-semibold border ${
+            <div className="flex flex-wrap items-center gap-3 mb-2">
+              <Badge
+                variant={
                   currentEvent.status === 'active'
-                    ? 'bg-success/15 border-success/30 text-success'
-                    : 'bg-warning/15 border-warning/30 text-warning'
-                }`}
+                    ? 'success'
+                    : currentEvent.status === 'closed'
+                    ? 'warning'
+                    : 'secondary'
+                }
               >
                 {currentEvent.status}
-              </span>
+              </Badge>
 
               <span className="text-xs text-text-muted font-mono flex items-center gap-1">
                 <Clock className="w-3.5 h-3.5" />
                 Created {new Date(currentEvent.created_at).toLocaleDateString()}
               </span>
+
+              {currentEvent.code_expires_at && (
+                <span className="text-xs text-text-muted font-mono flex items-center gap-1">
+                  Code expires: {new Date(currentEvent.code_expires_at).toLocaleDateString()}
+                </span>
+              )}
             </div>
 
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-text-primary mb-2">
+            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-text-primary mb-2 text-pretty">
               {currentEvent.name}
             </h1>
 
             <div className="flex flex-wrap items-center gap-4 text-xs text-text-muted">
-              <span className="flex items-center gap-1.5">
-                <Calendar className="w-4 h-4" />
+              <span className="flex items-center gap-1.5 font-medium">
+                <Calendar className="w-4 h-4 text-amber-400" />
                 {currentEvent.event_date
                   ? new Date(currentEvent.event_date).toLocaleDateString(undefined, {
                       dateStyle: 'medium'
                     })
                   : 'No event date set'}
               </span>
-
-              {currentEvent.code_expires_at && (
-                <span className="flex items-center gap-1.5 font-mono">
-                  Code expires: {new Date(currentEvent.code_expires_at).toLocaleDateString()}
-                </span>
-              )}
+              <span className="text-border">&bull;</span>
+              <span className="font-mono text-[11px] text-text-muted">
+                EVENT ID: {currentEvent.id.substring(0, 8)}…
+              </span>
             </div>
           </div>
 
           <div className="flex items-center gap-3 self-start md:self-auto">
-            <Link
-              to={`/events/${currentEvent.id}/upload`}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-accent hover:bg-accent-hover text-white text-sm font-semibold transition-colors shadow-sm"
-            >
-              <Upload className="w-4 h-4" />
-              Upload Photos
-            </Link>
+            <Button variant="amber" size="default" asChild>
+              <Link to={`/events/${currentEvent.id}/upload`}>
+                <Upload className="w-4 h-4 mr-2" />
+                Upload Photos
+              </Link>
+            </Button>
           </div>
         </div>
-      </div>
+      </Card>
 
-      {/* Metric Cards */}
+      {/* Metric Tiles */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
-        <div className="p-5 rounded-2xl bg-surface border border-border">
-          <div className="flex items-center justify-between text-text-muted mb-2">
-            <span className="text-xs font-medium uppercase tracking-wider">Event Photos</span>
-            <Camera className="w-4 h-4 text-accent" />
+        <Card className="p-5 bg-surface/80 border-border">
+          <div className="flex items-center justify-between text-xs text-text-muted mb-2 font-medium">
+            <span>Event Photos</span>
+            <Camera className="w-4 h-4 text-amber-400" />
           </div>
-          <div className="text-2xl font-bold font-mono text-text-primary">0</div>
-          <p className="text-[11px] text-text-muted mt-1">Week 2 photo upload</p>
-        </div>
+          <div className="text-2xl font-bold font-mono text-text-primary tabular-nums">
+            Active Bucket
+          </div>
+          <p className="text-[11px] text-text-muted mt-1">Week 2 bulk pipeline</p>
+        </Card>
 
-        <div className="p-5 rounded-2xl bg-surface border border-border">
-          <div className="flex items-center justify-between text-text-muted mb-2">
-            <span className="text-xs font-medium uppercase tracking-wider">Members</span>
+        <Card className="p-5 bg-surface/80 border-border">
+          <div className="flex items-center justify-between text-xs text-text-muted mb-2 font-medium">
+            <span>Guest Members</span>
             <Users className="w-4 h-4 text-accent" />
           </div>
-          <div className="text-2xl font-bold font-mono text-text-primary">
+          <div className="text-2xl font-bold font-mono text-text-primary tabular-nums">
             {activeCount}{' '}
             {pendingCount > 0 && (
               <span className="text-sm font-normal text-warning">({pendingCount} pending)</span>
             )}
           </div>
           <p className="text-[11px] text-text-muted mt-1">Approved & pending guests</p>
-        </div>
+        </Card>
 
-        <div className="p-5 rounded-2xl bg-surface border border-border">
-          <div className="flex items-center justify-between text-text-muted mb-2">
-            <span className="text-xs font-medium uppercase tracking-wider">Matched Faces</span>
+        <Card className="p-5 bg-surface/80 border-border">
+          <div className="flex items-center justify-between text-xs text-text-muted mb-2 font-medium">
+            <span>Matching Protocol</span>
             <Sparkles className="w-4 h-4 text-success" />
           </div>
-          <div className="text-2xl font-bold font-mono text-text-primary">0</div>
-          <p className="text-[11px] text-text-muted mt-1">Dual threshold &ge; 0.65</p>
-        </div>
-
-        <div className="p-5 rounded-2xl bg-surface border border-border">
-          <div className="flex items-center justify-between text-text-muted mb-2">
-            <span className="text-xs font-medium uppercase tracking-wider">Review Queue</span>
-            <ShieldAlert className="w-4 h-4 text-warning" />
+          <div className="text-2xl font-bold font-mono text-success tabular-nums">
+            512-D
           </div>
-          <div className="text-2xl font-bold font-mono text-text-primary">0</div>
-          <p className="text-[11px] text-text-muted mt-1">Similarity 0.50 - 0.64</p>
-        </div>
+          <p className="text-[11px] text-text-muted mt-1">Cosine vector similarity</p>
+        </Card>
+
+        <Card className="p-5 bg-surface/80 border-border">
+          <div className="flex items-center justify-between text-xs text-text-muted mb-2 font-medium">
+            <span>Retention Period</span>
+            <Lock className="w-4 h-4 text-amber-400" />
+          </div>
+          <div className="text-2xl font-bold font-mono text-text-primary tabular-nums">
+            90 Days
+          </div>
+          <p className="text-[11px] text-text-muted mt-1">Auto-purge on expiry</p>
+        </Card>
       </div>
 
-      {/* Member Management Section */}
-      <div className="bg-surface border border-border rounded-2xl p-6 md:p-8">
-        <div className="flex items-center justify-between mb-6">
-          <div>
-            <h2 className="text-lg font-bold text-text-primary">Guest Memberships</h2>
-            <p className="text-xs text-text-muted mt-0.5">
-              Review and approve guest requests to discover their photos
+      {/* Tabbed Management Console */}
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
+        <TabsList className="mb-6">
+          <TabsTrigger value="members">
+            <Users className="w-3.5 h-3.5 mr-1.5" />
+            Guest Access ({members.length})
+          </TabsTrigger>
+          <TabsTrigger value="photos">
+            <Upload className="w-3.5 h-3.5 mr-1.5" />
+            Photo Pipeline
+          </TabsTrigger>
+          <TabsTrigger value="privacy">
+            <ShieldCheck className="w-3.5 h-3.5 mr-1.5" />
+            Privacy & Governance
+          </TabsTrigger>
+        </TabsList>
+
+        {/* Tab 1: Guest Members Table */}
+        <TabsContent value="members">
+          <Card className="bg-surface border-border overflow-hidden">
+            <div className="p-6 border-b border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div>
+                <h3 className="text-base font-bold text-text-primary flex items-center gap-2">
+                  <Users className="w-4 h-4 text-accent" />
+                  Guest Member Directory
+                </h3>
+                <p className="text-xs text-text-muted mt-0.5">
+                  Review and grant access to guests who joined with this event&rsquo;s invitation code.
+                </p>
+              </div>
+
+              <div className="flex items-center gap-2 text-xs font-mono">
+                <span className="px-2.5 py-1 rounded-md bg-success/15 border border-success/30 text-success">
+                  {activeCount} Active
+                </span>
+                {pendingCount > 0 && (
+                  <span className="px-2.5 py-1 rounded-md bg-warning/15 border border-warning/30 text-warning animate-pulse">
+                    {pendingCount} Pending Review
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {members.length === 0 ? (
+              <div className="py-16 text-center text-text-muted text-xs">
+                <Users className="w-8 h-8 text-text-muted/60 mx-auto mb-2" />
+                <p className="font-semibold text-text-primary">No guests have requested to join yet</p>
+                <p className="text-[11px] text-text-muted mt-1 max-w-sm mx-auto">
+                  Share your event join code with guests. When they submit the code, their requests will appear here for verification.
+                </p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-surface-2 text-text-muted font-mono uppercase text-[10px] tracking-wider border-b border-border">
+                    <tr>
+                      <th className="py-3 px-6">Guest Profile</th>
+                      <th className="py-3 px-6">Joined Timestamp</th>
+                      <th className="py-3 px-6">Access Status</th>
+                      <th className="py-3 px-6 text-right">Moderation Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/60">
+                    {members.map((member) => (
+                      <tr key={member.id} className="hover:bg-surface-2/40 transition-colors">
+                        <td className="py-4 px-6 font-medium text-text-primary">
+                          <div className="flex items-center gap-2.5">
+                            <div className="w-7 h-7 rounded-full bg-accent/20 border border-accent/30 flex items-center justify-center text-accent text-xs font-bold font-mono">
+                              {(member.profiles?.display_name || 'G')[0]?.toUpperCase()}
+                            </div>
+                            <div>
+                              <div className="font-bold">
+                                {member.profiles?.display_name || 'Guest User'}
+                              </div>
+                              <div className="text-[10px] font-mono text-text-muted">
+                                ID: {member.user_id.substring(0, 8)}…
+                              </div>
+                            </div>
+                          </div>
+                        </td>
+
+                        <td className="py-4 px-6 font-mono text-text-muted">
+                          {new Date(member.joined_at).toLocaleString(undefined, {
+                            dateStyle: 'medium',
+                            timeStyle: 'short'
+                          })}
+                        </td>
+
+                        <td className="py-4 px-6">
+                          <Badge
+                            variant={
+                              member.status === 'active'
+                                ? 'success'
+                                : member.status === 'pending'
+                                ? 'warning'
+                                : 'destructive'
+                            }
+                          >
+                            {member.status}
+                          </Badge>
+                        </td>
+
+                        <td className="py-4 px-6 text-right">
+                          {member.status === 'pending' ? (
+                            <div className="flex items-center justify-end gap-2">
+                              <Button
+                                size="sm"
+                                variant="default"
+                                disabled={actionLoading === member.id}
+                                onClick={() => handleApprove(member.id)}
+                                className="h-8 text-xs bg-success hover:bg-emerald-600 text-white"
+                              >
+                                <Check className="w-3.5 h-3.5 mr-1" />
+                                Approve
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={actionLoading === member.id}
+                                onClick={() => handleReject(member.id)}
+                                className="h-8 text-xs text-danger hover:bg-danger/10"
+                              >
+                                <X className="w-3.5 h-3.5 mr-1" />
+                                Reject
+                              </Button>
+                            </div>
+                          ) : member.status === 'active' ? (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={actionLoading === member.id}
+                              onClick={() => handleReject(member.id)}
+                              className="h-8 text-xs text-text-muted hover:text-danger"
+                            >
+                              Revoke Access
+                            </Button>
+                          ) : (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              disabled={actionLoading === member.id}
+                              onClick={() => handleApprove(member.id)}
+                              className="h-8 text-xs text-text-muted hover:text-success"
+                            >
+                              Re-Approve
+                            </Button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </Card>
+        </TabsContent>
+
+        {/* Tab 2: Photo Pipeline */}
+        <TabsContent value="photos">
+          <Card className="bg-surface border-border p-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-6 border-b border-border/80">
+              <div>
+                <h3 className="text-base font-bold text-text-primary flex items-center gap-2">
+                  <Camera className="w-4 h-4 text-amber-400" />
+                  Bulk Photo Pipeline
+                </h3>
+                <p className="text-xs text-text-muted mt-0.5">
+                  High-speed upload queue with browser SHA-256 deduplication and 4-concurrency cap.
+                </p>
+              </div>
+
+              <Button variant="amber" size="default" asChild>
+                <Link to={`/events/${currentEvent.id}/upload`}>
+                  <Upload className="w-4 h-4 mr-2" />
+                  Open Upload Station
+                </Link>
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="p-4 rounded-xl bg-surface-2 border border-border">
+                <span className="text-[11px] font-mono text-text-muted block mb-1">STORAGE BUCKET</span>
+                <span className="text-sm font-bold font-mono text-text-primary">originals/{currentEvent.id}/</span>
+                <p className="text-[11px] text-text-muted mt-1">Private, signed PUT URLs only</p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-surface-2 border border-border">
+                <span className="text-[11px] font-mono text-text-muted block mb-1">DEDUPLICATION</span>
+                <span className="text-sm font-bold font-mono text-amber-400">SHA-256 Web Crypto</span>
+                <p className="text-[11px] text-text-muted mt-1">Automatic duplicate skipping</p>
+              </div>
+
+              <div className="p-4 rounded-xl bg-surface-2 border border-border">
+                <span className="text-[11px] font-mono text-text-muted block mb-1">PERFORMANCE CAP</span>
+                <span className="text-sm font-bold font-mono text-accent">Max 4 Concurrent</span>
+                <p className="text-[11px] text-text-muted mt-1">Enforced per C-PERF-01</p>
+              </div>
+            </div>
+          </Card>
+        </TabsContent>
+
+        {/* Tab 3: Privacy & Governance */}
+        <TabsContent value="privacy">
+          <Card className="bg-surface border-border p-6 space-y-4">
+            <h3 className="text-base font-bold text-text-primary flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-success" />
+              Privacy & Consent Controls (DPDP Compliant)
+            </h3>
+            <p className="text-xs text-text-muted leading-relaxed">
+              FaceFind enforces structural privacy: face embeddings and originals are decoupled from public access. Guests cannot access other guests&rsquo; photos, and consent can be withdrawn at any time.
             </p>
-          </div>
-          <div className="text-xs font-mono text-text-muted">
-            Total Requests: {members.length}
-          </div>
-        </div>
 
-        {members.length === 0 ? (
-          <div className="p-8 rounded-xl bg-surface-2/40 border border-border border-dashed text-center text-xs text-text-muted">
-            No guest join requests yet. Share the 8-character invitation code with guests to let them join.
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="border-b border-border text-xs text-text-muted uppercase tracking-wider font-mono">
-                  <th className="pb-3 font-semibold">Guest</th>
-                  <th className="pb-3 font-semibold">Status</th>
-                  <th className="pb-3 font-semibold">Requested At</th>
-                  <th className="pb-3 font-semibold text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/60">
-                {members.map((member) => (
-                  <tr key={member.id} className="hover:bg-surface-2/40 transition-colors">
-                    <td className="py-4">
-                      <div className="font-medium text-text-primary">
-                        {member.profiles?.display_name || 'Guest User'}
-                      </div>
-                      <div className="text-xs font-mono text-text-muted">
-                        ID: {member.user_id.slice(0, 8)}...
-                      </div>
-                    </td>
-
-                    <td className="py-4">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-[11px] font-mono uppercase font-semibold border ${
-                          member.status === 'active'
-                            ? 'bg-success/15 border-success/30 text-success'
-                            : member.status === 'pending'
-                            ? 'bg-warning/15 border-warning/30 text-warning'
-                            : 'bg-danger/15 border-danger/30 text-danger'
-                        }`}
-                      >
-                        {member.status}
-                      </span>
-                    </td>
-
-                    <td className="py-4 text-xs font-mono text-text-muted">
-                      {new Date(member.joined_at).toLocaleDateString()}
-                    </td>
-
-                    <td className="py-4 text-right">
-                      {member.status === 'pending' ? (
-                        <div className="inline-flex items-center gap-2">
-                          <button
-                            disabled={actionLoading === member.id}
-                            onClick={() => handleApprove(member.id)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-success/15 hover:bg-success/25 border border-success/30 text-success text-xs font-semibold transition-colors disabled:opacity-50"
-                          >
-                            <Check className="w-3.5 h-3.5" />
-                            <span>Approve</span>
-                          </button>
-                          <button
-                            disabled={actionLoading === member.id}
-                            onClick={() => handleReject(member.id)}
-                            className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-danger/15 hover:bg-danger/25 border border-danger/30 text-danger text-xs font-semibold transition-colors disabled:opacity-50"
-                          >
-                            <X className="w-3.5 h-3.5" />
-                            <span>Reject</span>
-                          </button>
-                        </div>
-                      ) : member.status === 'active' ? (
-                        <span className="inline-flex items-center gap-1 text-xs text-success font-medium">
-                          <UserCheck className="w-3.5 h-3.5" />
-                          <span>Approved</span>
-                        </span>
-                      ) : (
-                        <span className="inline-flex items-center gap-1 text-xs text-danger font-medium">
-                          <UserX className="w-3.5 h-3.5" />
-                          <span>Revoked</span>
-                        </span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+            <div className="p-4 rounded-xl bg-surface-2 border border-border/80 space-y-2 text-xs">
+              <div className="flex items-center justify-between">
+                <span className="text-text-muted">Database Row Level Security:</span>
+                <Badge variant="success">ACTIVE</Badge>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-text-muted">Storage Bucket Access:</span>
+                <Badge variant="secondary">PRIVATE (SIGNED ONLY)</Badge>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-text-muted">Signed URL Maximum Expiry:</span>
+                <span className="font-mono text-amber-400">10m upload / 15m download</span>
+              </div>
+            </div>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   )
 }
