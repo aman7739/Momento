@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 3 — Worker |
-| **Current Day** | Day 15 complete (Ready for Day 16) |
+| **Current Day** | Day 16 complete (Ready for Day 17) |
 | **Git Tag** | `week-2` |
-| **Last Completed Task** | Day 15: Worker scaffolding, containerization with OpenCV/InsightFace dependencies, Buffalo_L model initialization singleton, `/health` endpoint with model readiness probe, and worker unit tests |
-| **Next Action** | Day 16: Job claim engine (`FOR UPDATE SKIP LOCKED` per C-ENG-04) & job status lifecycle |
+| **Last Completed Task** | Day 16: Worker Job Claim Engine (Migration `20261009000000_worker_job_engine.sql` with `claim_jobs` using `FOR UPDATE SKIP LOCKED` per C-ENG-04, `complete_job`, `fail_job` with exponential backoff per FM-002, `reclaim_stale_jobs`, Python `JobEngine` class, 8/8 worker tests passing, and 8 pgTAP tests) |
+| **Next Action** | Day 17: Face detection pipeline (ONNX Runtime CPU, bounding box detection, quality scoring per C-ML-04) |
 | **Blockers** | None |
 
 ---
@@ -25,8 +25,8 @@
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
 | Web test suite | `npm run test` | ✅ PASS (62/62 passed across 7 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0) |
-| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (4/4 tests passed) |
+| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (8/8 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
@@ -435,6 +435,30 @@
 
 **Blockers / Decisions needed:**
 - None. Ready for Day 16.
+
+### Day 16 — 2026-10-30
+**What was done:**
+- Authored migration `supabase/migrations/20261009000000_worker_job_engine.sql`:
+  - `claim_jobs(p_batch_size, p_job_type)`: Concurrency-safe claim engine using `FOR UPDATE SKIP LOCKED` per C-ENG-04. Atomically transitions claimed jobs from `queued` -> `running`, sets `started_at = now()`, and increments `attempts`.
+  - `complete_job(p_job_id)`: Marks job status as `done` and updates associated photo's `processing_status` to `done`.
+  - `fail_job(p_job_id, p_error, p_max_attempts)`: Implements exponential backoff per `FAILURE.md` FM-002 (`30s * 2^(attempts-1)`). If attempts reach `p_max_attempts` (default 3), marks job and photo as `failed` terminally.
+  - `reclaim_stale_jobs(p_stale_interval_minutes)`: Self-healing stale job recovery resetting crashed worker jobs back to `queued` after timeout.
+- Built Python Job Engine service in `apps/worker/app/jobs.py`:
+  - `JobEngine` class wrapping RPC calls (`claim_jobs`, `complete_job`, `fail_job`, `reclaim_stale_jobs`) with in-memory dev/test simulation.
+- Integrated stale job reclamation into FastAPI lifespan startup in `apps/worker/app/main.py`.
+- Authored pgTAP SQL test suite `supabase/tests/04_job_engine_test.sql` (8 tests covering batch limits, `FOR UPDATE SKIP LOCKED` claim transitions, future job filtering, completion photo transitions, failure retry backoff, and stale job recovery).
+- Authored unit tests in `apps/worker/tests/run_tests.py` (8/8 tests passing).
+- Verified Quality Gates:
+  - TypeScript: 0 errors
+  - Vitest: 62/62 passing
+  - Worker tests: 8/8 passing
+
+**What was not done:**
+- Face detection processing pipeline and bounding box inference (scheduled for Day 17).
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 17.
+
 
 
 

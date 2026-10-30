@@ -1,6 +1,7 @@
 from contextlib import asynccontextmanager
 from typing import Optional
 from app.config import settings
+from app.jobs import job_engine
 from app.models import (
     initialize_model,
     is_model_initialized,
@@ -61,6 +62,13 @@ async def lifespan(app: FastAPI):
         )
     else:
         logger.info("model_ready_for_face_processing")
+
+    # Reclaim stale/crashed jobs on startup per FM-002
+    try:
+        reclaimed = job_engine.reclaim_stale_jobs(stale_minutes=10)
+        logger.info("startup_stale_jobs_check_complete", reclaimed=reclaimed)
+    except Exception as e:
+        logger.warning("stale_job_reclaim_failed_on_startup", error=str(e))
 
     yield
 

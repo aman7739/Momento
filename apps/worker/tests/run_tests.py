@@ -1,5 +1,5 @@
 """
-Standalone Unit Test Runner for FaceFind Worker (Day 15 / C-PERF-05 / VERSION_PIN.md)
+Standalone Unit Test Runner for FaceFind Worker (Days 15 & 16 / C-ENG-04 / C-PERF-05)
 Can be executed directly via: python apps/worker/tests/run_tests.py
 """
 import sys
@@ -15,11 +15,12 @@ from app.models import (
     get_face_app,
     MockFaceAnalysis
 )
+from app.jobs import JobEngine
 
 
 def run_tests():
     print("=" * 60)
-    print("Running FaceFind Worker Unit Tests (Day 15)")
+    print("Running FaceFind Worker Unit Tests (Days 15 & 16)")
     print("=" * 60)
 
     # Test 1: Worker settings constraints
@@ -60,8 +61,54 @@ def run_tests():
     assert "/" in routes, "App should register / root endpoint"
     print("  [PASS] Health check and root endpoints registered")
 
+    # Test 5: Job Claim Engine & Batch Cap (Day 16 / C-ENG-04)
+    print("Test 5: Verifying Job Engine claim mechanics and batch capping...")
+    engine = JobEngine()
+    for i in range(6):
+        engine.enqueue_mock_job({
+            "id": f"job-{i}",
+            "type": "detect",
+            "status": "queued",
+            "attempts": 0,
+            "payload": {"photo_id": f"photo-{i}"}
+        })
+
+    claimed = engine.claim_jobs(batch_size=4, job_type="detect")
+    assert len(claimed) == 4, f"Should claim exactly 4 jobs (C-PERF-01 cap), got {len(claimed)}"
+    for job in claimed:
+        assert job["status"] == "running", "Claimed job should transition to 'running'"
+        assert job["attempts"] == 1, "Attempts should increment to 1"
+    print("  [PASS] Job claim engine correctly limits batch size and updates state")
+
+    # Test 6: Job Completion Lifecycle
+    print("Test 6: Verifying complete_job transitions...")
+    completed = engine.complete_job("job-0")
+    assert completed is True
+    assert engine._mock_jobs_queue[0]["status"] == "done"
+    print("  [PASS] complete_job transitions job status to 'done'")
+
+    # Test 7: Job Failure and Retry / Backoff
+    print("Test 7: Verifying fail_job with retry vs terminal failure...")
+    # First failure -> retryable queued
+    res1 = engine.fail_job("job-1", "Transient memory warning", max_attempts=3)
+    assert res1["terminal"] is False
+    assert res1["status"] == "queued"
+
+    # Advance attempts to max attempts -> terminal failed
+    engine._mock_jobs_queue[1]["attempts"] = 3
+    res2 = engine.fail_job("job-1", "Repeated failure", max_attempts=3)
+    assert res2["terminal"] is True
+    assert res2["status"] == "failed"
+    print("  [PASS] fail_job handles retry and terminal failure correctly")
+
+    # Test 8: Stale Job Recovery (FM-002)
+    print("Test 8: Verifying stale job recovery mechanism...")
+    reclaimed = engine.reclaim_stale_jobs(stale_minutes=10)
+    assert reclaimed >= 1, "Should reclaim remaining running jobs"
+    print("  [PASS] reclaim_stale_jobs correctly resets abandoned jobs")
+
     print("\n" + "=" * 60)
-    print("ALL 4 WORKER TESTS PASSED (0 failures)")
+    print("ALL 8 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 
