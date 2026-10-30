@@ -26,6 +26,7 @@ from app.detection import (
 )
 from app.storage import StorageService
 from app.processor import PhotoDetectionProcessor
+from app.enrollment import GuestEnrollmentProcessor
 from app.daemon import WorkerDaemon
 from app.metrics import worker_metrics
 from app.imaging import (
@@ -38,7 +39,7 @@ from app.imaging import (
 
 def run_tests():
     print("=" * 60)
-    print("Running FaceFind Worker Unit Tests (Days 15, 16, 17, 18, 19 & 20)")
+    print("Running FaceFind Worker Unit Tests (Days 15, 16, 17, 18, 19, 20 & 23)")
     print("=" * 60)
 
     # Test 1: Worker settings constraints
@@ -580,10 +581,172 @@ def run_tests():
     assert summary["matchable_ratio"] >= 0.0
     print("  [PASS] Worker telemetry accurately benchmarked latency and quality ratios")
 
+    # =========================================================================
+    # Day 23 Tests: Guest Selfie Enrollment & Biometric Processing Pipeline
+    # =========================================================================
+
+    # Test 32: StorageService selfie upload, download, and deletion
+    print("Test 32: Verifying StorageService selfie download and deletion (C-PRIV-02)...")
+    s_storage = StorageService()
+    test_selfie_path = "selfies/event-test-1/user-test-1/1.jpg"
+    s_storage.put_mock_photo(test_selfie_path, dummy_jpeg, bucket="selfies")
+    assert s_storage.get_mock_file(test_selfie_path, bucket="selfies") is not None
+    downloaded = s_storage.download_selfie(test_selfie_path)
+    assert downloaded == dummy_jpeg
+
+    # Delete selfie and verify it no longer exists
+    deleted_c = s_storage.delete_selfies([test_selfie_path], bucket="selfies")
+    assert deleted_c == 1
+    assert s_storage.get_mock_file(test_selfie_path, bucket="selfies") is None
+    print("  [PASS] StorageService successfully downloads and purges selfie files per C-PRIV-02")
+
+    # Test 33: GuestEnrollmentProcessor extracting ArcFace 512-dim embeddings from selfies
+    print("Test 33: Verifying GuestEnrollmentProcessor selfie embedding extraction...")
+    enroll_storage = StorageService()
+    enroll_engine = JobEngine()
+    enroll_proc = GuestEnrollmentProcessor(engine=enroll_engine, storage=enroll_storage)
+
+    enr_event_id = "event-enr-2026"
+    enr_user_id = "user-enr-001"
+    enr_id = "enrollment-enr-001"
+    enr_job_id = "job-enr-001"
+
+    selfie_paths = [
+        f"selfies/{enr_event_id}/{enr_user_id}/1.jpg",
+        f"selfies/{enr_event_id}/{enr_user_id}/2.jpg",
+        f"selfies/{enr_event_id}/{enr_user_id}/3.jpg"
+    ]
+    for p in selfie_paths:
+        enroll_storage.put_mock_photo(p, dummy_jpeg, bucket="selfies")
+
+    mock_app.set_mock_faces([
+        MockFace(bbox=[50.0, 50.0, 150.0, 150.0], det_score=0.98)
+    ])
+
+    enroll_job = {
+        "id": enr_job_id,
+        "event_id": enr_event_id,
+        "type": "enroll",
+        "status": "running",
+        "attempts": 1,
+        "payload": {
+            "type": "enroll",
+            "event_id": enr_event_id,
+            "enrollment_id": enr_id,
+            "user_id": enr_user_id,
+            "selfie_paths": selfie_paths
+        }
+    }
+    enroll_engine.enqueue_mock_job(enroll_job)
+
+    result = enroll_proc.process_enroll_job(enroll_job)
+    assert result["success"] is True
+    assert result["embeddings_count"] == 3
+    assert result["status"] == "complete"
+    assert result["selfies_purged"] is True
+    print("  [PASS] GuestEnrollmentProcessor extracted 3 reference ArcFace 512-d embeddings")
+
+    # Test 34: C-PERF-02 Quality gate: Rejects enrollment with < 3 usable selfies
+    print("Test 34: Verifying C-PERF-02 quality gate (< 3 usable selfies rejected)...")
+    fail_enr_id = "enrollment-fail-002"
+    fail_job_id = "job-enr-fail-002"
+    fail_paths = [
+        f"selfies/{enr_event_id}/{enr_user_id}/f1.jpg",
+        f"selfies/{enr_event_id}/{enr_user_id}/f2.jpg",
+        f"selfies/{enr_event_id}/{enr_user_id}/f3.jpg"
+    ]
+    for p in fail_paths:
+        enroll_storage.put_mock_photo(p, dummy_jpeg, bucket="selfies")
+
+    # Mock detection returns 0 faces for all selfies
+    mock_app.set_mock_faces([])
+
+    fail_job = {
+        "id": fail_job_id,
+        "event_id": enr_event_id,
+        "type": "enroll",
+        "status": "running",
+        "attempts": 1,
+        "payload": {
+            "type": "enroll",
+            "event_id": enr_event_id,
+            "enrollment_id": fail_enr_id,
+            "user_id": enr_user_id,
+            "selfie_paths": fail_paths
+        }
+    }
+    enroll_engine.enqueue_mock_job(fail_job)
+
+    fail_res = enroll_proc.process_enroll_job(fail_job)
+    assert fail_res["success"] is False
+    assert fail_res["status"] == "failed"
+    assert "Insufficient usable reference selfies" in fail_res["error"]
+    print("  [PASS] C-PERF-02: Enrollment with < 3 usable selfies marked 'failed'")
+
+    # Test 35: C-PRIV-02 & ADR-007 Verification: Raw selfies deleted from storage
+    print("Test 35: Verifying C-PRIV-02 & ADR-007 raw selfie purge verification...")
+    # Both successful and failed enrollment must purge all selfie files
+    for p in selfie_paths:
+        assert enroll_storage.get_mock_file(p, bucket="selfies") is None, f"Selfie {p} should be purged"
+    for p in fail_paths:
+        assert enroll_storage.get_mock_file(p, bucket="selfies") is None, f"Failed selfie {p} should still be purged"
+    print("  [PASS] C-PRIV-02 & ADR-007: Zero raw selfie files remain in storage after processing")
+
+    # Test 36: Downstream 'match' job enqueuing
+    print("Test 36: Verifying downstream 'match' job creation upon enrollment completion...")
+    queued_match_jobs = [j for j in enroll_engine._mock_jobs_queue if j.get("type") == "match"]
+    assert len(queued_match_jobs) >= 1
+    match_job = queued_match_jobs[-1]
+    assert match_job["payload"]["enrollment_id"] == enr_id
+    assert match_job["payload"]["event_id"] == enr_event_id
+    assert match_job["status"] == "queued"
+    print("  [PASS] 'match' job automatically enqueued in queue upon enrollment completion")
+
+    # Test 37: Reprocessing idempotency (C-ENG-03)
+    print("Test 37: Verifying C-ENG-03 enrollment reprocessing idempotency...")
+    # Check stored embeddings before and after reprocess
+    stored_before = [e for e in enroll_engine._mock_enrollment_embeddings if e["enrollment_id"] == enr_id]
+    assert len(stored_before) == 3
+
+    # Re-run enrollment for the same enrollment_id with 4 selfies
+    re_paths = [
+        f"selfies/{enr_event_id}/{enr_user_id}/r1.jpg",
+        f"selfies/{enr_event_id}/{enr_user_id}/r2.jpg",
+        f"selfies/{enr_event_id}/{enr_user_id}/r3.jpg",
+        f"selfies/{enr_event_id}/{enr_user_id}/r4.jpg"
+    ]
+    for p in re_paths:
+        enroll_storage.put_mock_photo(p, dummy_jpeg, bucket="selfies")
+
+    mock_app.set_mock_faces([
+        MockFace(bbox=[50.0, 50.0, 150.0, 150.0], det_score=0.99)
+    ])
+
+    re_job = {
+        "id": "job-enr-reprocess",
+        "event_id": enr_event_id,
+        "type": "enroll",
+        "status": "running",
+        "attempts": 1,
+        "payload": {
+            "type": "enroll",
+            "event_id": enr_event_id,
+            "enrollment_id": enr_id,
+            "user_id": enr_user_id,
+            "selfie_paths": re_paths
+        }
+    }
+    enroll_engine.enqueue_mock_job(re_job)
+    enroll_proc.process_enroll_job(re_job)
+
+    stored_after = [e for e in enroll_engine._mock_enrollment_embeddings if e["enrollment_id"] == enr_id]
+    assert len(stored_after) == 4, f"Expected 4 embeddings after reprocess, got {len(stored_after)}"
+    print("  [PASS] C-ENG-03 Idempotency: Prior enrollment embeddings purged before saving new ones")
+
     mock_app.reset_mock_faces()
 
     print("\n" + "=" * 60)
-    print("ALL 31 WORKER TESTS PASSED (0 failures)")
+    print("ALL 37 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 

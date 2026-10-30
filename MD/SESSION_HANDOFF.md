@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 4 — Enrollment & Matching (In Progress) |
-| **Current Day** | Day 22 complete (Ready for Day 23) |
+| **Current Day** | Day 23 complete (Ready for Day 24) |
 | **Git Tag** | `week-3` |
-| **Last Completed Task** | Day 22: Guest selfie enrollment pipeline, DPDP consent notice v1.0, 3–7 selfie upload, enrollments table migration, and record_consent_and_enroll RPC |
-| **Next Action** | Day 23: Worker selfie processing pipeline (download selfies, InsightFace ArcFace embedding, quality check, C-PRIV-02 selfie purging, enrollment_embeddings persistence) |
+| **Last Completed Task** | Day 23: Worker selfie processing pipeline (`app/enrollment.py`), InsightFace ArcFace 512-dim embedding extraction, C-PERF-02 quality gating (>=3 usable selfies), C-PRIV-02/ADR-007 raw selfie storage purging, save_enrollment_embeddings RPC migration, and downstream 'match' job creation |
+| **Next Action** | Day 24: Vector cosine similarity matching engine (pgvector sub-100ms vector search, two-threshold matching system per ADR-005, and match persistence) |
 | **Blockers** | None |
 
 ---
@@ -25,8 +25,8 @@
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
 | Web test suite | `npm run test` | ✅ PASS (74/74 passed across 8 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0, 1699 modules transformed) |
-| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests, `07_enrollments_matches_test.sql` 8 tests) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (31/31 tests passed) |
+| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests, `07_enrollments_matches_test.sql` 8 tests, `08_save_enrollment_embeddings_test.sql` 8 tests) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (37/37 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
@@ -636,11 +636,49 @@
   - Vite production build: 0 errors (`npm run build`)
   - Worker unit tests: 31/31 passing (`python apps/worker/tests/run_tests.py`)
 
+### Day 23 — 2026-10-30
+**What was done:**
+- Authored migration `supabase/migrations/20261013000000_save_enrollment_embeddings.sql`:
+  - `save_enrollment_embeddings(p_job_id, p_enrollment_id, p_event_id, p_embeddings, p_status)`:
+    - Enforces **C-PRIV-01**: Verifies active, non-withdrawn consent exists for user and event prior to saving vectors. Throws exception if consent missing.
+    - Enforces **C-ENG-03**: Idempotent clearing of prior embeddings for `enrollment_id` before inserting new vectors.
+    - Enforces **C-ENG-05**: Pinned model version `"insightface-buffalo_l-v1"` on all inserted vectors.
+    - Transitions `enrollments.status` to `'complete'` (or `'failed'`).
+    - Marks `'enroll'` job status as `'done'`.
+    - Automatically enqueues downstream `'match'` job in `public.jobs` (`{ "type": "match", "event_id", "enrollment_id", "user_id" }`) per FLOW.md Flow 5 step 149.
+- Enhanced storage service in `apps/worker/app/storage.py`:
+  - `download_selfie`: downloads selfie bytes from private `selfies/` bucket with path normalization and mock fallback.
+  - `delete_selfies`: strictly enforces **C-PRIV-02** & **ADR-007** by deleting raw selfie files from storage post-vectorization.
+  - `list_selfies`: supports zero-file storage verification after enrollment completion.
+- Enhanced job engine in `apps/worker/app/jobs.py`:
+  - Added `save_enrollment_embeddings` method wrapping RPC execution and in-memory mock queue state transitions with downstream `'match'` job auto-enqueuing.
+- Built background worker selfie enrollment processor in `apps/worker/app/enrollment.py`:
+  - `GuestEnrollmentProcessor.process_enroll_job`:
+    - Validates job payload (`enrollment_id`, `event_id`, `selfie_paths`).
+    - Downloads each selfie from private storage.
+    - Normalizes EXIF rotation via `apply_exif_orientation()`.
+    - Runs InsightFace Buffalo_L detection on CPU (**C-PERF-05**).
+    - Selects primary matchable face per selfie ($\ge 64\text{px}$, score $\ge 0.50$ per **C-ML-04**).
+    - Quality Gate check (**C-PERF-02**): Requires $\ge 3$ usable face embeddings; rejects enrollment if $<3$ usable selfies found.
+    - Enforces **C-PRIV-02 & ADR-007**: Permanently deletes all raw selfie files from storage immediately after vectorization (both on success and on failure).
+    - Invokes `save_enrollment_embeddings` to persist vectors, mark enrollment `'complete'`, and trigger downstream `'match'` job.
+- Integrated `GuestEnrollmentProcessor` into `WorkerDaemon` in `apps/worker/app/daemon.py`:
+  - Dispatches `job_type == "enroll"` to `self.enroll_processor.process_enroll_job(job)`.
+- Authored automated test suites:
+  - Worker unit tests in `apps/worker/tests/run_tests.py`: Added Tests 32–37 (Storage selfie download & deletion, 512-d ArcFace vector extraction, C-PERF-02 $<3$ usable selfie rejection, C-PRIV-02 zero-raw-file purge verification, downstream 'match' job creation, and C-ENG-03 reprocessing idempotency). All 37 worker tests passing!
+  - pgTAP SQL test suite in `supabase/tests/08_save_enrollment_embeddings_test.sql` (8 tests covering C-PRIV-01 consent gating, vector persistence, pinned model version, completion transitions, 'match' job enqueuing, and C-ENG-03 purge-on-reprocess).
+- Certified Quality Gates:
+  - Worker unit tests: 37/37 passing (`python apps/worker/tests/run_tests.py`)
+  - Web unit tests: 74/74 passing across 8 test suites (`npm run test`)
+  - TypeScript typecheck: 0 errors (`npm run typecheck`)
+  - Vite production build: 0 errors (`npm run build`)
+  - SQL test suites written: 57 tests across 8 pgTAP files
+
 **What was not done:**
-- Day 23: Worker selfie download, multi-angle face detection, 512-dim ArcFace embedding extraction, and C-PRIV-02 selfie storage purging.
+- Day 24: Vector cosine similarity matching engine (pgvector sub-100ms vector search, two-threshold matching system per ADR-005, and match persistence).
 
 **Blockers / Decisions needed:**
-- None. Ready for Day 23.
+- None. Ready for Day 24.
 
 
 

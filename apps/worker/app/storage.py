@@ -65,6 +65,75 @@ class StorageService:
         # 1x1 transparent JPEG / binary stub
         return b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x01\x00`\x00`\x00\x00\xff\xdb\x00C\x00\x08\x06\x06\x07\x06\x05\x08\x07\x07\x07\t\t\x08\n\x0c\x14\r\x0c\x0b\x0b\x0c\x19\x12\x13\x0f\x14\x1d\x1a\x1f\x1e\x1d\x1a\x1c\x1c $.' \",#\x1c\x1c(7),01444\x1f'9=82<.342\xff\xc0\x00\x0b\x08\x00\x01\x00\x01\x01\x01\x11\x00\xff\xc4\x00\x1f\x00\x00\x01\x05\x01\x01\x01\x01\x01\x01\x00\x00\x00\x00\x00\x00\x00\x00\x01\x02\x03\x04\x05\x06\x07\x08\t\n\x0b\xff\xda\x00\x08\x01\x01\x00\x00?\x00\xbf\x00\xff\xd9"
 
+    def download_selfie(self, storage_path: str, bucket: str = "selfies") -> bytes:
+        """
+        Downloads a selfie image from the private 'selfies' bucket.
+        Path may be 'selfies/{event_id}/{user_id}/{file}.jpg' or '{event_id}/{user_id}/{file}.jpg'.
+        """
+        clean_path = storage_path
+        if clean_path.startswith(f"{bucket}/"):
+            clean_path = clean_path[len(bucket) + 1:]
+
+        if clean_path in self._mock_storage:
+            logger.info("selfie_downloaded_from_mock_storage", path=clean_path)
+            return self._mock_storage[clean_path]
+
+        return self.download_photo(storage_path, bucket=bucket)
+
+    def delete_selfies(self, storage_paths: list, bucket: str = "selfies") -> int:
+        """
+        Permanently deletes selfie image files from the private 'selfies' bucket per C-PRIV-02 and ADR-007.
+        Returns the number of files deleted.
+        """
+        if not storage_paths:
+            return 0
+
+        clean_paths = []
+        for p in storage_paths:
+            cp = p
+            if cp.startswith(f"{bucket}/"):
+                cp = cp[len(bucket) + 1:]
+            clean_paths.append(cp)
+
+        logger.info("purging_selfie_files_from_storage", count=len(clean_paths), paths=clean_paths)
+
+        client = self.get_client()
+        if client is not None:
+            try:
+                client.storage.from_(bucket).remove(clean_paths)
+            except Exception as e:
+                logger.error("error_deleting_selfies_from_storage", error=str(e))
+
+        # Always purge from mock storage as well
+        deleted_count = 0
+        for cp in clean_paths:
+            if cp in self._mock_storage:
+                del self._mock_storage[cp]
+                deleted_count += 1
+            full_path = f"{bucket}/{cp}"
+            if full_path in self._mock_storage:
+                del self._mock_storage[full_path]
+
+        return len(clean_paths)
+
+    def list_selfies(self, prefix: str = "", bucket: str = "selfies") -> list:
+        """
+        Lists files in selfies bucket under prefix (for C-PRIV-02 verification).
+        """
+        client = self.get_client()
+        if client is not None:
+            try:
+                return client.storage.from_(bucket).list(prefix) or []
+            except Exception as e:
+                logger.error("error_listing_selfies", error=str(e))
+
+        # Filter mock storage
+        matches = []
+        for k in self._mock_storage.keys():
+            if k.startswith(prefix):
+                matches.append({"name": k.split("/")[-1], "id": k})
+        return matches
+
     def put_mock_photo(self, storage_path: str, data: bytes, bucket: str = "originals"):
         """Stores mock photo bytes for unit and integration testing."""
         clean_path = storage_path

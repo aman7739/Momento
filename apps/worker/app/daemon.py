@@ -10,6 +10,7 @@ from typing import Dict, Any, Optional
 from app.config import settings
 from app.jobs import job_engine, JobEngine
 from app.processor import detection_processor, PhotoDetectionProcessor
+from app.enrollment import enrollment_processor, GuestEnrollmentProcessor
 from app.metrics import worker_metrics
 from app.logger import get_logger
 
@@ -20,10 +21,12 @@ class WorkerDaemon:
     def __init__(
         self,
         engine: Optional[JobEngine] = None,
-        detect_proc: Optional[PhotoDetectionProcessor] = None
+        detect_proc: Optional[PhotoDetectionProcessor] = None,
+        enroll_proc: Optional[GuestEnrollmentProcessor] = None
     ):
         self.engine = engine or job_engine
         self.detect_processor = detect_proc or detection_processor
+        self.enroll_processor = enroll_proc or enrollment_processor
 
         self.is_running: bool = False
         self._stop_event = asyncio.Event()
@@ -58,7 +61,9 @@ class WorkerDaemon:
             try:
                 if job_type == "detect":
                     self.detect_processor.process_detect_job(job)
-                elif job_type in ("enroll", "match", "cleanup"):
+                elif job_type == "enroll":
+                    self.enroll_processor.process_enroll_job(job)
+                elif job_type in ("match", "cleanup"):
                     # Reserved for subsequent milestones; placeholder acknowledgment
                     logger.info("job_type_queued_for_future_milestone", job_id=job_id, job_type=job_type)
                     self.engine.complete_job(job_id)

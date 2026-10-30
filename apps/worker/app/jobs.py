@@ -19,6 +19,7 @@ class JobEngine:
         self.supabase = supabase_client
         self._mock_jobs_queue: List[Dict[str, Any]] = []
         self._mock_faces: List[Dict[str, Any]] = []
+        self._mock_enrollment_embeddings: List[Dict[str, Any]] = []
 
     def get_client(self) -> Any:
         if self.supabase is not None:
@@ -152,6 +153,103 @@ class JobEngine:
             "faces_saved": len(faces),
             "thumbnail_path": thumbnail_path
         }
+
+    def save_enrollment_embeddings(
+        self,
+        job_id: str,
+        enrollment_id: str,
+        event_id: str,
+        embeddings: List[Dict[str, Any]],
+        status: str = "complete"
+    ) -> Dict[str, Any]:
+        """
+        Atomically saves guest enrollment ArcFace embeddings, updates enrollment status,
+        completes the 'enroll' job, and enqueues a downstream 'match' job (C-PRIV-01, C-PRIV-02, C-ENG-03, C-ENG-05).
+        """
+        client = self.get_client()
+
+        if client is not None:
+            try:
+                rpc_payload = {
+                    "p_job_id": job_id,
+                    "p_enrollment_id": enrollment_id,
+                    "p_event_id": event_id,
+                    "p_embeddings": embeddings,
+                    "p_status": status
+                }
+                response = client.rpc("save_enrollment_embeddings", rpc_payload).execute()
+                logger.info(
+                    "enrollment_embeddings_saved",
+                    job_id=job_id,
+                    enrollment_id=enrollment_id,
+                    embeddings_count=len(embeddings),
+                    status=status
+                )
+                return response.data or {
+                    "success": True,
+                    "enrollment_id": enrollment_id,
+                    "embeddings_saved": len(embeddings),
+                    "status": status
+                }
+            except Exception as e:
+                logger.error("error_saving_enrollment_embeddings_rpc", job_id=job_id, error=str(e))
+                raise
+
+        # In-memory mock storage for tests
+        # C-ENG-03: clear existing embeddings for enrollment_id
+        self._mock_enrollment_embeddings = [
+            e for e in self._mock_enrollment_embeddings if e.get("enrollment_id") != enrollment_id
+        ]
+
+        if status == "complete":
+            for emb in embeddings:
+                self._mock_enrollment_embeddings.append({
+                    "enrollment_id": enrollment_id,
+                    "event_id": event_id,
+                    **emb
+                })
+
+            # Complete enroll job in mock queue
+            for job in self._mock_jobs_queue:
+                if job.get("id") == job_id:
+                    job["status"] = "done"
+
+            # Auto-enqueue downstream 'match' job per FLOW.md Flow 5 step 149
+            match_job_id = f"job-match-{len(self._mock_jobs_queue) + 1}"
+            self._mock_jobs_queue.append({
+                "id": match_job_id,
+                "event_id": event_id,
+                "type": "match",
+                "status": "queued",
+                "payload": {
+                    "type": "match",
+                    "event_id": event_id,
+                    "enrollment_id": enrollment_id
+                },
+                "attempts": 0
+            })
+
+            return {
+                "success": True,
+                "enrollment_id": enrollment_id,
+                "status": "complete",
+                "embeddings_saved": len(embeddings),
+                "match_job_id": match_job_id
+            }
+        else:
+            # Mark failed in mock queue
+            for job in self._mock_jobs_queue:
+                if job.get("id") == job_id:
+                    job["status"] = "failed"
+                    job["error"] = "Insufficient usable selfies (< 3)"
+
+            return {
+                "success": False,
+                "enrollment_id": enrollment_id,
+                "status": "failed",
+                "embeddings_saved": 0,
+                "error": "Insufficient usable selfies (< 3)"
+            }
 
     def fail_job(
         self,
