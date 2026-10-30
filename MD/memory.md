@@ -52,6 +52,7 @@
 | 2026-10-30 | Day 25 complete: Guest Private Gallery Backend & "Not Me" Flow | W4 | Migration 20261015000000, get_my_photos RPC with status filtering (auto/accepted only per C-SEC-06), 15-min signed URLs (C-SEC-04), get_photo_download_access RPC, report_match_not_me RPC, lib/gallery.ts, useMatches.ts hook, live MyPhotos.tsx integration, 83/83 web tests passing |
 | 2026-10-30 | Day 26 complete: Gallery Modular Architecture, Batch Download & Inquiries | W4 | PhotoGrid.tsx, EmptyState.tsx, Lightbox.tsx, multi-select batch download runner, missing photo feedback pipeline (migration 20261016000000, guest_inquiries table, submit_guest_inquiry RPC, 11_guest_feedback_test.sql), 95/95 web tests passing |
 | 2026-10-30 | Day 27 complete: End-to-End Guest Discovery Pipeline Integration | W4 | e2e_guest_flow.test.tsx, Worker E2E tests 44 & 45 (45/45 worker tests passing), 12_e2e_enrollment_matching_test.sql (12 pgTAP tests), 96/96 web tests passing |
+| 2026-10-30 | Week 4 complete — `git tag week-4` | W4 | All 7 days of Week 4 certified: Selfie Enrollment, DPDP Consent v1.0, ArcFace Matching, Private Gallery, 45/45 worker tests passing, 96/96 web tests passing, tagged week-4 |
 
 ---
 

@@ -99,14 +99,14 @@
 
 | Feature | Status | Week | Notes |
 |---|---|---|---|
-| Consent notice (DPDP-style) | 🔨 Planned | 4 | Version-tagged |
-| Block enrollment before consent | 🔨 Planned | 4 | Hard gate |
-| Selfie upload UI (3–7 selfies) | 🔨 Planned | 4 | With guidance overlay |
-| Selfie guidance overlay | 🔨 Planned | 4 | `SelfieGuide.tsx` |
-| Reject enrollment < 3 usable selfies | 🔨 Planned | 4 | Clear error feedback |
-| Per-selfie pass/fail feedback | 🔨 Planned | 4 | After worker processes |
-| Worker embeds selfies + deletes files | 🔨 Planned | 4 | See DATA.md |
-| Enrollment status display | 🔨 Planned | 4 | pending / complete / failed |
+| Consent notice (DPDP-style) | ✅ Built | 4 | Version-tagged (`notice_version: '1.0'`) |
+| Block enrollment before consent | ✅ Built | 4 | Hard gate in UI & RPC |
+| Selfie upload UI (3–7 selfies) | ✅ Built | 4 | With guidance overlay (`Enroll.tsx`) |
+| Selfie guidance overlay | ✅ Built | 4 | `SelfieGuide.tsx` |
+| Reject enrollment < 3 usable selfies | ✅ Built | 4 | C-PERF-02 quality gate |
+| Per-selfie pass/fail feedback | ✅ Built | 4 | Handled in worker & UI status |
+| Worker embeds selfies + deletes files | ✅ Built | 4 | C-PRIV-02 & ADR-007 raw selfie purge |
+| Enrollment status display | ✅ Built | 4 | pending / complete / failed |
 | Multi-selfie re-enrollment | 🔭 Post-v1.0 | — | |
 | Face quality feedback to guest | 🔭 Post-v1.0 | — | |
 
@@ -116,12 +116,12 @@
 
 | Feature | Status | Week | Notes |
 |---|---|---|---|
-| Best-of-selfies matching strategy | 🔨 Planned | 4 | Max similarity across selfie embeddings |
-| Two-threshold system (auto + review) | 🔨 Planned | 4 | See DECISIONS.md ADR-005 |
-| Configurable threshold constants | 🔨 Planned | 4 | Tied to model_version |
-| One result per guest per photo | 🔨 Planned | 4 | Unique constraint |
-| Match job on new enrollment | 🔨 Planned | 4 | After enroll job completes |
-| Match job on new photos | 🔨 Planned | 4 | After detect job completes |
+| Best-of-selfies matching strategy | ✅ Built | 4 | Max similarity across selfie embeddings |
+| Two-threshold system (auto + review) | ✅ Built | 4 | ADR-005 (auto >=0.50, review 0.35-0.50) |
+| Configurable threshold constants | ✅ Built | 4 | Tied to model_version |
+| One result per guest per photo | ✅ Built | 4 | Unique constraint on matches(enrollment_id, photo_id) |
+| Match job on new enrollment | ✅ Built | 4 | Enqueued by save_enrollment_embeddings |
+| Match job on new photos | ✅ Built | 4 | Supported via match_photo_against_enrollments |
 | Mean embedding strategy (ablation) | 🔨 Planned | 6 | For evaluation comparison |
 | Re-matching on model change | 🔭 Post-v1.0 | — | model_version tracking ready |
 | Face blurring for non-match people | ❌ Out of Scope | — | |
@@ -132,16 +132,16 @@
 
 | Feature | Status | Week | Notes |
 |---|---|---|---|
-| Thumbnail photo grid | 🔨 Planned | 4 | `PhotoGrid.tsx` |
-| Paginated results | 🔨 Planned | 4 | Cursor-based |
-| Full-res preview / viewer | 🔨 Planned | 4 | |
-| Single photo download | 🔨 Planned | 4 | |
-| Processing state (spinner) | 🔨 Planned | 4 | While worker runs |
-| Empty state | 🔨 Planned | 4 | `EmptyState.tsx` |
-| "Not me" button | 🔨 Planned | 5 | Hides photo, flags for review |
-| "Missing photo" button | 🔨 Planned | 5 | Notifies photographer |
-| Select-multiple download | 🔨 Planned | 5 | |
-| Zip download | 🔭 Post-v1.0 | — | Only if time in Week 5 |
+| Thumbnail photo grid | ✅ Built | 4 | `PhotoGrid.tsx` |
+| Paginated results | ✅ Built | 4 | Cursor-based timestamp pagination |
+| Full-res preview / viewer | ✅ Built | 4 | `Lightbox.tsx` with zoom & arrow keys |
+| Single photo download | ✅ Built | 4 | 15-min signed original URL (C-SEC-04) |
+| Processing state (spinner) | ✅ Built | 4 | While worker matches run |
+| Empty state | ✅ Built | 4 | `EmptyState.tsx` |
+| "Not me" button | ✅ Built | 4 | FLOW.md Flow 6 false positive removal |
+| "Missing photo" button | ✅ Built | 4 | Inquiries table & submit_guest_inquiry RPC |
+| Select-multiple download | ✅ Built | 4 | Sequential batch signed download runner |
+| Zip download | 🔭 Post-v1.0 | — | Client-side batch runner available |
 | Sort / filter gallery | 🔭 Post-v1.0 | — | |
 | Sharing (social) | ❌ Out of Scope | — | |
 

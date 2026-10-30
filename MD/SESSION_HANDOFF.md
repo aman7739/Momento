@@ -9,11 +9,11 @@
 
 | Field | Value |
 |---|---|
-| **Current Week** | Week 4 — Enrollment & Matching (In Progress) |
-| **Current Day** | Day 27 complete (Ready for Day 28) |
-| **Git Tag** | `week-3` |
-| **Last Completed Task** | Day 27: Full End-to-End Guest Enrollment & Discovery Flow integration test suite across frontend (`e2e_guest_flow.test.tsx`), backend worker pipeline (Tests 44 & 45 in `run_tests.py`), and database RLS/RPC lifecycle (`12_e2e_enrollment_matching_test.sql`) |
-| **Next Action** | Day 28: Week 4 Quality Gate Certification, Performance Audit, and Git Tag `week-4` |
+| **Current Week** | Week 5 — Review & Deletion (Ready to Start) |
+| **Current Day** | Day 28 complete (Week 4 100% Certified & Tagged) |
+| **Git Tag** | `week-4` |
+| **Last Completed Task** | Week 4 Complete: Guest Selfie Enrollment, DPDP Consent Notice v1.0, 512-dim ArcFace embedding extraction, C-PRIV-02 raw selfie storage purge, pgvector two-threshold cosine matching engine (ADR-005), private discovery gallery with 15-min signed URLs (C-SEC-04/C-SEC-06), "Not Me" false positive removal, and missing photo inquiries |
+| **Next Action** | Week 5 (Day 29): Photographer review queue UI & match moderation backend |
 | **Blockers** | None |
 
 ---
@@ -40,7 +40,7 @@
 | Week 1 — Foundation | ✅ Complete | `week-1` | PASS | Scaffolding, Core tables, Auth UI, Events, Join Flow & RLS, Tests, ADRs |
 | Week 2 — Upload | ✅ Complete | `week-2` | PASS | Storage buckets, photo upload pipeline, deduplication, jobs queue, full UI overhaul |
 | Week 3 — Worker | ✅ Complete | `week-3` | PASS | Worker containerization, Buffalo_L model setup, health probes, job engine, detection pipeline, daemon, E2E certified |
-| Week 4 — Enrollment | 🔄 In Progress | — | PASS (Day 22) | Guest selfie enrollment, DPDP notice v1.0, 3-7 selfies upload, ArcFace matching pipeline |
+| Week 4 — Enrollment | ✅ Complete | `week-4` | PASS | Guest selfie enrollment, DPDP notice v1.0, 3-7 selfies upload, ArcFace matching, private gallery, batch download, 100% certified |
 | Week 5 — Review & Deletion | 🔲 Not started | — | — | |
 | Week 6 — Evaluation | 🔲 Not started | — | — | |
 | Week 7 — Security | 🔲 Not started | — | — | |

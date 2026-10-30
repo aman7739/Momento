@@ -24,13 +24,13 @@
 | Photographer auth & event creation | ✅ Planned (Week 1) |
 | Join codes (hashed, rate-limited, expiring) | ✅ Planned (Week 1) |
 | Bulk photo upload with deduplication | ✅ Planned (Week 2) |
-| Face detection & 512-dim embedding pipeline | ✅ Planned (Week 3) |
-| Consent screen (DPDP-compliant) | ✅ Planned (Week 4) |
-| Selfie enrollment (3–7 selfies) | ✅ Planned (Week 4) |
-| Two-threshold matching engine | ✅ Planned (Week 4) |
-| Personal photo gallery (My Photos) | ✅ Planned (Week 4) |
-| Photographer review queue | ✅ Planned (Week 5) |
-| Guest feedback ("Not me" / "Missing photo") | ✅ Planned (Week 5) |
+| Face detection & 512-dim embedding pipeline | ✅ Complete (Week 3) |
+| Consent screen (DPDP-compliant) | ✅ Complete (Week 4) |
+| Selfie enrollment (3–7 selfies) | ✅ Complete (Week 4) |
+| Two-threshold matching engine | ✅ Complete (Week 4) |
+| Personal photo gallery (My Photos) | ✅ Complete (Week 4) |
+| Photographer review queue | 🔨 Planned (Week 5) |
+| Guest feedback ("Not me" / "Missing photo") | ✅ Complete (Week 4) |
 | Consent withdrawal & data deletion | ✅ Planned (Week 5) |
 | Event lifecycle (close, revoke, expiry, cleanup) | ✅ Planned (Week 5) |
 | Evaluation framework (precision/recall) | ✅ Planned (Week 6) |
