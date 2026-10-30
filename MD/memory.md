@@ -49,6 +49,7 @@
 | 2026-10-30 | Day 22 complete: Guest Selfie Enrollment & DPDP Consent Pipeline | W4 | Migration 20261012000000, enrollments/embeddings/matches schema, record_consent_and_enroll RPC, ConsentNotice v1.0, SelfieGuide, lib/enrollment.ts, useEnrollment hook, 74/74 web tests passing |
 | 2026-10-30 | Day 23 complete: Worker Selfie Processing & Vector Pipeline | W4 | app/enrollment.py GuestEnrollmentProcessor, 512-dim ArcFace extraction, C-PERF-02 quality gate, C-PRIV-02/ADR-007 raw selfie purge, save_enrollment_embeddings RPC, 37/37 worker tests passing |
 | 2026-10-30 | Day 24 complete: Vector Cosine Matching Engine & Classification | W4 | Migration 20261014000000, match_enrollment_against_photos RPC, match_photo_against_enrollments RPC, app/matching.py MatchingEngine, ADR-005 two-threshold classification, 43/43 worker tests passing |
+| 2026-10-30 | Day 25 complete: Guest Private Gallery Backend & "Not Me" Flow | W4 | Migration 20261015000000, get_my_photos RPC with status filtering (auto/accepted only per C-SEC-06), 15-min signed URLs (C-SEC-04), get_photo_download_access RPC, report_match_not_me RPC, lib/gallery.ts, useMatches.ts hook, live MyPhotos.tsx integration, 83/83 web tests passing |
 
 ---
 
@@ -91,11 +92,12 @@
 | SHA-256 hasher | `lib/hash.ts` | ✅ Built | W2 | Browser Web Crypto SHA-256, batch hashing, duplicate check |
 | Upload helpers | `lib/upload.ts` | ✅ Built | W2 | Batch signed upload URLs, XHR upload with progress, concurrency runner |
 | Enrollment helpers | `lib/enrollment.ts` | ✅ Built | W4 | Selfie validation, storage upload to selfies/, record_consent_and_enroll RPC |
+| Gallery helpers | `lib/gallery.ts` | ✅ Built | W4 | fetchMyPhotos with 15-min signed URLs, getPhotoDownloadUrl, reportMatchNotMe |
 | Auth hook | `hooks/useAuth.ts` | ✅ Built | W1 | Auth state & role selectors hook |
 | Event hook | `hooks/useEvent.ts` | ✅ Built | W1 | Event management hook (fetch/create/detail) |
 | Membership hook | `hooks/useMembership.ts` | ✅ Built | W1 | Join event, list members, approve/reject |
 | Enrollment hook | `hooks/useEnrollment.ts` | ✅ Built | W4 | Guest selfie enrollment state, upload progress, RPC execution |
-| Matches hook | `hooks/useMatches.ts` | 🔲 Planned | W4 | Match results hook |
+| Matches hook | `hooks/useMatches.ts` | ✅ Built | W4 | Match results stream, cursor pagination, optimistic "Not Me", high-res download |
 | Auth store | `store/authStore.ts` | ✅ Built | W1 | Zustand auth store |
 
 ### Worker Modules (apps/worker/app/)

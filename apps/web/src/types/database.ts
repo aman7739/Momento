@@ -250,6 +250,45 @@ export interface MatchEnrollmentResult {
   review_threshold: number;
 }
 
+export interface MyPhotoItem {
+  match_id: string;
+  photo_id: string;
+  storage_path: string;
+  thumbnail_path: string;
+  thumbnail_url?: string;
+  thumbnail_expires_at?: string;
+  status: 'auto' | 'accepted';
+  created_at: string;
+  photo_created_at?: string;
+  width?: number | null;
+  height?: number | null;
+}
 
+export interface GetMyPhotosResult {
+  photos: MyPhotoItem[];
+  next_cursor: string | null;
+  has_more: boolean;
+  total_count: number;
+  error?: string;
+}
 
+export interface PhotoDownloadAccessResult {
+  photo_id: string;
+  event_id?: string;
+  storage_path: string | null;
+  allowed: boolean;
+  error?: string;
+}
+
+export interface PhotoDownloadUrlResult {
+  photo_id: string;
+  original_url: string;
+  expires_at: string;
+}
+
+export interface ReportNotMeResult {
+  success: boolean;
+  match_id: string;
+  status: 'rejected';
+}
 
