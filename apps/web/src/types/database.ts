@@ -154,4 +154,30 @@ export interface PhotoStats {
   failed: number;
 }
 
+export interface BoundingBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface Face {
+  id: string;
+  event_id: string;
+  photo_id: string;
+  embedding: number[];      // float32[512]
+  bbox: BoundingBox | null;
+  quality_score: number | null; // 0.0 - 1.0
+  matchable: boolean;       // false = low quality / profile angle
+  model_version: string;    // "insightface-buffalo_l-v1"
+  created_at: string;
+}
+
+export interface SavePhotoFacesResult {
+  success: boolean;
+  photo_id: string;
+  job_id: string;
+  faces_saved: number;
+}
+
 

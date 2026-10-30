@@ -1,0 +1,121 @@
+"""
+Photo Detection Job Processor for FaceFind Worker (Day 17 / C-ML-04 / FM-004 / FM-002)
+Orchestrates photo retrieval from storage, InsightFace detection, quality gating,
+and atomic database persistence.
+"""
+from typing import Dict, Any, Optional
+from app.config import settings
+from app.detection import detect_and_embed
+from app.storage import storage_service, StorageService
+from app.jobs import job_engine, JobEngine
+
+try:
+    import structlog
+    logger = structlog.get_logger(__name__)
+except ImportError:
+    import logging
+    logger = logging.getLogger(__name__)
+
+
+class PhotoDetectionProcessor:
+    def __init__(
+        self,
+        engine: Optional[JobEngine] = None,
+        storage: Optional[StorageService] = None
+    ):
+        self.engine = engine or job_engine
+        self.storage = storage or storage_service
+
+    def process_detect_job(self, job: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Executes a single 'detect' job:
+        1. Validates job payload
+        2. Retrieves photo bytes from private originals storage
+        3. Runs Buffalo_L face detection and ArcFace 512-d embeddings
+        4. Applies C-ML-04 quality gates (>=64px, >=0.50 score)
+        5. Saves faces via atomic idempotent RPC (C-ENG-03)
+        6. Marks job & photo as 'done' (including 0 faces per FM-004)
+        """
+        job_id = job.get("id")
+        event_id = job.get("event_id")
+        payload = job.get("payload", {})
+        photo_id = payload.get("photo_id")
+
+        if not job_id or not photo_id or not event_id:
+            error_msg = f"Invalid job payload missing required fields: {job}"
+            logger.error("invalid_detect_job_payload", job=job)
+            if job_id:
+                self.engine.fail_job(job_id, error_msg)
+            return {"success": False, "error": error_msg}
+
+        # Resolve storage path
+        storage_path = payload.get("storage_path") or f"originals/{event_id}/{photo_id}.jpg"
+
+        logger.info(
+            "processing_detect_job_started",
+            job_id=job_id,
+            photo_id=photo_id,
+            event_id=event_id,
+            storage_path=storage_path
+        )
+
+        try:
+            # 1. Download image bytes from Storage
+            image_bytes = self.storage.download_photo(storage_path)
+
+            # 2. Run face detection and embedding pipeline
+            detected_faces = detect_and_embed(image_bytes)
+
+            # 3. Format faces into records matching faces table schema
+            faces_payload = [face.to_dict() for face in detected_faces]
+
+            # 4. Save faces atomically and complete job (handles 0 faces per FM-004 & idempotency C-ENG-03)
+            save_result = self.engine.save_photo_faces(
+                job_id=job_id,
+                photo_id=photo_id,
+                event_id=event_id,
+                faces=faces_payload
+            )
+
+            matchable_count = sum(1 for f in detected_faces if f.matchable)
+            unmatchable_count = len(detected_faces) - matchable_count
+
+            logger.info(
+                "detect_job_processed_successfully",
+                job_id=job_id,
+                photo_id=photo_id,
+                total_faces=len(detected_faces),
+                matchable_faces=matchable_count,
+                unmatchable_faces=unmatchable_count
+            )
+
+            return {
+                "success": True,
+                "job_id": job_id,
+                "photo_id": photo_id,
+                "total_faces": len(detected_faces),
+                "matchable_faces": matchable_count,
+                "unmatchable_faces": unmatchable_count,
+                "db_result": save_result
+            }
+
+        except Exception as e:
+            error_msg = f"Face detection failed: {str(e)}"
+            logger.error(
+                "detect_job_failed",
+                job_id=job_id,
+                photo_id=photo_id,
+                error=str(e)
+            )
+            # Record failure with retry/backoff per FM-002
+            self.engine.fail_job(job_id, error_msg)
+            return {
+                "success": False,
+                "job_id": job_id,
+                "photo_id": photo_id,
+                "error": error_msg
+            }
+
+
+# Global processor singleton
+detection_processor = PhotoDetectionProcessor()

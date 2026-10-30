@@ -25,8 +25,8 @@
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
 | Web test suite | `npm run test` | ✅ PASS (62/62 passed across 7 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0) |
-| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (8/8 tests passed) |
+| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (16/16 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
@@ -458,6 +458,41 @@
 
 **Blockers / Decisions needed:**
 - None. Ready for Day 17.
+
+### Day 17 — 2026-10-30
+**What was done:**
+- Authored migration `supabase/migrations/20261010000000_faces_table.sql`:
+  - `public.faces` table with `id`, `event_id`, `photo_id`, `embedding vector(512)`, `bbox jsonb`, `quality_score float`, `matchable boolean`, `model_version text`, and `created_at`.
+  - HNSW index `idx_faces_embedding` using `vector_cosine_ops` for sub-100ms vector lookups.
+  - Relational indexes on `event_id`, `photo_id`, and `matchable`.
+  - RLS policy: event owners have full access, never directly exposed to guests (C-SEC-06).
+  - Atomic RPC `save_photo_faces(p_job_id, p_photo_id, p_event_id, p_faces)`:
+    - Enforces C-ENG-03 idempotency by deleting prior faces for `photo_id` before inserting.
+    - Stores 512-d normalized embeddings, bounding boxes, quality scores, and pinned model_version ("insightface-buffalo_l-v1").
+    - Enforces FM-004 zero-face handling: marks photo and job as 'done' even when 0 faces are detected (does not mark failed).
+- Built Python detection pipeline in `apps/worker/app/detection.py`:
+  - `convert_bbox`: Converts raw `[x1, y1, x2, y2]` to `{x, y, w, h}`.
+  - `evaluate_quality`: Quality gate per C-ML-04 (minimum dimension >= 64px, detection score >= 0.50). Low quality / extreme angles marked `matchable = False` without dropping.
+  - `normalize_l2`: Normalizes 512-d ArcFace embeddings to unit length.
+  - `detect_and_embed`: Full inference pipeline invoking Buffalo_L on CPU (C-PERF-05). Returns empty list on 0 faces (FM-004).
+- Built Storage service in `apps/worker/app/storage.py` (`download_photo` from private `originals` bucket with test mock support).
+- Built Photo detection processor in `apps/worker/app/processor.py` (`PhotoDetectionProcessor.process_detect_job`).
+- Updated `JobEngine` in `apps/worker/app/jobs.py` to support `save_photo_faces` RPC.
+- Added `/jobs/process-batch` route to FastAPI in `apps/worker/app/main.py`.
+- Authored pgTAP SQL test suite `supabase/tests/05_faces_detection_test.sql` (8 tests covering schema, HNSW index, RPC saving, C-ENG-03 idempotency, and FM-004 zero faces).
+- Authored comprehensive worker test suite in `apps/worker/tests/run_tests.py` with 16/16 tests passing (Tests 9-16 covering bbox conversion, quality gates, vector normalization, zero faces, processor flow, and idempotency).
+- Updated TypeScript types in `apps/web/src/types/database.ts` (`BoundingBox`, `Face`, `SavePhotoFacesResult`).
+- Verified Quality Gates:
+  - TypeScript: 0 errors
+  - Vitest: 62/62 passing
+  - Worker tests: 16/16 passing
+  - Vite production build: 0 errors
+
+**What was not done:**
+- Multi-face clustering / embedding extraction batching and thumbnail crop generation (scheduled for Day 18).
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 18.
 
 
 

@@ -123,10 +123,19 @@ class MockFaceAnalysis:
     """
     def __init__(self, name: str = settings.MODEL_NAME):
         self.name = name
+        self._mock_faces: Optional[list] = None
 
     def prepare(self, ctx_id: int = -1, det_size: tuple = (640, 640)):
         pass
 
+    def set_mock_faces(self, faces: list):
+        self._mock_faces = faces
+
+    def reset_mock_faces(self):
+        self._mock_faces = None
+
     def get(self, img_numpy: Any) -> list:
+        if self._mock_faces is not None:
+            return self._mock_faces
         # Return 1 detected face by default for mock testing
         return [MockFace()]

@@ -22,6 +22,7 @@ class JobEngine:
     def __init__(self, supabase_client: Optional[Any] = None):
         self.supabase = supabase_client
         self._mock_jobs_queue: List[Dict[str, Any]] = []
+        self._mock_faces: List[Dict[str, Any]] = []
 
     def get_client(self) -> Any:
         if self.supabase is not None:
@@ -99,6 +100,54 @@ class JobEngine:
                 job["status"] = "done"
                 return True
         return True
+
+    def save_photo_faces(
+        self,
+        job_id: str,
+        photo_id: str,
+        event_id: str,
+        faces: List[Dict[str, Any]]
+    ) -> Dict[str, Any]:
+        """
+        Atomically saves detected faces to public.faces and completes job per C-ENG-03, C-ENG-05, and FM-004.
+        """
+        client = self.get_client()
+
+        if client is not None:
+            try:
+                response = client.rpc("save_photo_faces", {
+                    "p_job_id": job_id,
+                    "p_photo_id": photo_id,
+                    "p_event_id": event_id,
+                    "p_faces": faces
+                }).execute()
+                logger.info("faces_saved_and_job_completed", job_id=job_id, faces_count=len(faces))
+                return response.data or {"success": True, "faces_saved": len(faces)}
+            except Exception as e:
+                logger.error("error_saving_faces_rpc", job_id=job_id, error=str(e))
+                raise
+
+        # In-memory mock storage for tests
+        # C-ENG-03: clear existing faces for photo_id before adding new ones
+        self._mock_faces = [f for f in self._mock_faces if f.get("photo_id") != photo_id]
+        for f in faces:
+            self._mock_faces.append({
+                "photo_id": photo_id,
+                "event_id": event_id,
+                **f
+            })
+
+        # Complete job in mock queue
+        for job in self._mock_jobs_queue:
+            if job.get("id") == job_id:
+                job["status"] = "done"
+
+        return {
+            "success": True,
+            "photo_id": photo_id,
+            "job_id": job_id,
+            "faces_saved": len(faces)
+        }
 
     def fail_job(
         self,

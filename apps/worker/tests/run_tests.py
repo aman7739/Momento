@@ -13,14 +13,24 @@ from app.models import (
     initialize_model,
     is_model_initialized,
     get_face_app,
-    MockFaceAnalysis
+    MockFaceAnalysis,
+    MockFace
 )
 from app.jobs import JobEngine
+from app.detection import (
+    convert_bbox,
+    evaluate_quality,
+    normalize_l2,
+    detect_and_embed,
+    DetectedFace
+)
+from app.storage import StorageService
+from app.processor import PhotoDetectionProcessor
 
 
 def run_tests():
     print("=" * 60)
-    print("Running FaceFind Worker Unit Tests (Days 15 & 16)")
+    print("Running FaceFind Worker Unit Tests (Days 15, 16 & 17)")
     print("=" * 60)
 
     # Test 1: Worker settings constraints
@@ -107,8 +117,156 @@ def run_tests():
     assert reclaimed >= 1, "Should reclaim remaining running jobs"
     print("  [PASS] reclaim_stale_jobs correctly resets abandoned jobs")
 
+    # =========================================================================
+    # Day 17 Tests: Face Detection Pipeline (C-ML-04, C-ENG-03, C-ENG-05, FM-004)
+    # =========================================================================
+
+    # Test 9: Bounding box coordinate conversion
+    print("Test 9: Verifying bounding box [x1, y1, x2, y2] to {x, y, w, h} conversion...")
+    raw_coords = [50.2, 40.7, 150.8, 180.1]
+    converted = convert_bbox(raw_coords)
+    assert converted == {"x": 50, "y": 41, "w": 101, "h": 139}, f"Unexpected bbox: {converted}"
+    assert convert_bbox({"x": 10, "y": 20, "w": 30, "h": 40}) == {"x": 10, "y": 20, "w": 30, "h": 40}
+    print("  [PASS] Bounding box converter correctly computes x, y, w, h")
+
+    # Test 10: Quality Gate scoring and matchable evaluation (C-ML-04)
+    print("Test 10: Verifying C-ML-04 quality gate (>=64px dimensions, >=0.50 score)...")
+    # Case A: Good quality face (80x80px, score 0.92)
+    q_score_a, matchable_a = evaluate_quality({"x": 10, "y": 10, "w": 80, "h": 80}, det_score=0.92)
+    assert matchable_a is True, "Face meeting all thresholds should be matchable"
+    assert q_score_a == 0.92
+
+    # Case B: Tiny face (< 64px, e.g. 48x48px)
+    q_score_b, matchable_b = evaluate_quality({"x": 10, "y": 10, "w": 48, "h": 48}, det_score=0.95)
+    assert matchable_b is False, "Face below 64px dimension MUST be matchable=False per C-ML-04"
+
+    # Case C: Low detection confidence (< 0.50, e.g. 0.38)
+    q_score_c, matchable_c = evaluate_quality({"x": 10, "y": 10, "w": 100, "h": 100}, det_score=0.38)
+    assert matchable_c is False, "Face with score < 0.50 MUST be matchable=False per C-ML-04"
+
+    # Case D: Both dimensions must be >= 64px
+    _, matchable_d = evaluate_quality({"x": 0, "y": 0, "w": 100, "h": 50}, det_score=0.88)
+    assert matchable_d is False, "Face with height < 64px must not be matchable"
+    print("  [PASS] C-ML-04 Quality gate strictly marks low-quality/small faces matchable=False without dropping")
+
+    # Test 11: 512-d ArcFace vector normalization
+    print("Test 11: Verifying 512-d ArcFace vector L2 normalization...")
+    sample_vec = [1.0] * 512
+    normalized = normalize_l2(sample_vec)
+    assert len(normalized) == 512
+    norm_mag = sum(v * v for v in normalized)
+    assert abs(norm_mag - 1.0) < 1e-3, f"Normalized vector magnitude should be 1.0, got {norm_mag}"
+    print("  [PASS] Embeddings correctly normalized to unit length in Euclidean space")
+
+    # Test 12: Zero-faces handling per FM-004
+    print("Test 12: Verifying FM-004 zero-face photo handling...")
+    mock_app = get_face_app()
+    assert isinstance(mock_app, MockFaceAnalysis)
+    mock_app.set_mock_faces([])  # Simulate photo with no faces (landscape/object)
+
+    empty_faces = detect_and_embed(b"dummy_bytes")
+    assert empty_faces == [], "Zero-face image must return empty list"
+    mock_app.reset_mock_faces()
+    print("  [PASS] FM-004 zero-face condition returns empty list cleanly without throwing errors")
+
+    # Test 13: End-to-end PhotoDetectionProcessor with valid face
+    print("Test 13: Verifying full detection processor pipeline with detected faces...")
+    custom_storage = StorageService()
+    custom_engine = JobEngine()
+    processor = PhotoDetectionProcessor(engine=custom_engine, storage=custom_storage)
+
+    # Put mock photo in storage
+    test_photo_id = "photo-100"
+    test_event_id = "event-100"
+    test_job_id = "job-detect-100"
+    custom_storage.put_mock_photo(f"originals/{test_event_id}/{test_photo_id}.jpg", b"fake_image_bytes")
+
+    custom_engine.enqueue_mock_job({
+        "id": test_job_id,
+        "event_id": test_event_id,
+        "type": "detect",
+        "status": "running",
+        "payload": {
+            "photo_id": test_photo_id,
+            "storage_path": f"originals/{test_event_id}/{test_photo_id}.jpg"
+        }
+    })
+
+    # Mock 2 faces: 1 matchable (100x120px, 0.95), 1 unmatchable (40x40px, 0.85)
+    mock_app.set_mock_faces([
+        MockFace(bbox=[50.0, 50.0, 150.0, 170.0], det_score=0.95),  # 100x120 -> matchable
+        MockFace(bbox=[10.0, 10.0, 50.0, 50.0], det_score=0.85)     # 40x40 -> unmatchable (<64px)
+    ])
+
+    job_dict = custom_engine._mock_jobs_queue[-1]
+    proc_result = processor.process_detect_job(job_dict)
+
+    assert proc_result["success"] is True
+    assert proc_result["total_faces"] == 2
+    assert proc_result["matchable_faces"] == 1
+    assert proc_result["unmatchable_faces"] == 1
+    assert job_dict["status"] == "done", "Job status must transition to 'done'"
+
+    # Verify saved faces in engine
+    saved_faces = [f for f in custom_engine._mock_faces if f["photo_id"] == test_photo_id]
+    assert len(saved_faces) == 2
+    assert saved_faces[0]["matchable"] is True
+    assert saved_faces[1]["matchable"] is False
+    assert saved_faces[0]["model_version"] == "insightface-buffalo_l-v1"
+    print("  [PASS] Detection pipeline processed faces, applied quality gates, and saved records")
+
+    # Test 14: End-to-end PhotoDetectionProcessor with zero faces (FM-004)
+    print("Test 14: Verifying processor handling of zero detected faces (FM-004)...")
+    mock_app.set_mock_faces([])
+    zero_photo_id = "photo-zero-faces"
+    zero_job_id = "job-detect-zero"
+    custom_storage.put_mock_photo(f"originals/{test_event_id}/{zero_photo_id}.jpg", b"landscape_bytes")
+
+    custom_engine.enqueue_mock_job({
+        "id": zero_job_id,
+        "event_id": test_event_id,
+        "type": "detect",
+        "status": "running",
+        "payload": {
+            "photo_id": zero_photo_id,
+            "storage_path": f"originals/{test_event_id}/{zero_photo_id}.jpg"
+        }
+    })
+
+    zero_job = custom_engine._mock_jobs_queue[-1]
+    zero_result = processor.process_detect_job(zero_job)
+
+    assert zero_result["success"] is True
+    assert zero_result["total_faces"] == 0
+    assert zero_result["matchable_faces"] == 0
+    assert zero_job["status"] == "done", "Zero-face job must be marked 'done' per FM-004 (not failed)"
+
+    zero_saved_faces = [f for f in custom_engine._mock_faces if f["photo_id"] == zero_photo_id]
+    assert len(zero_saved_faces) == 0, "0 face records stored for photo with no faces"
+    print("  [PASS] FM-004 zero-face photo marked done with 0 face rows created")
+
+    # Test 15: Reprocessing Idempotency (C-ENG-03)
+    print("Test 15: Verifying C-ENG-03 reprocessing idempotency...")
+    # Re-run detection on test_photo_id with 1 face
+    mock_app.set_mock_faces([
+        MockFace(bbox=[20.0, 20.0, 120.0, 120.0], det_score=0.98)
+    ])
+    job_dict["status"] = "running"
+    processor.process_detect_job(job_dict)
+
+    reprocessed_faces = [f for f in custom_engine._mock_faces if f["photo_id"] == test_photo_id]
+    assert len(reprocessed_faces) == 1, f"Expected 1 face after reprocess (old deleted), got {len(reprocessed_faces)}"
+    print("  [PASS] C-ENG-03 Idempotency: old faces removed before saving new detection results")
+
+    # Test 16: Pinned Model Version on all faces (C-ENG-05 / VERSION_PIN.md)
+    print("Test 16: Verifying C-ENG-05 pinned model version...")
+    for f in custom_engine._mock_faces:
+        assert f["model_version"] == "insightface-buffalo_l-v1", f"Wrong model version: {f.get('model_version')}"
+    mock_app.reset_mock_faces()
+    print("  [PASS] C-ENG-05: Pinned model_version 'insightface-buffalo_l-v1' present on all face rows")
+
     print("\n" + "=" * 60)
-    print("ALL 8 WORKER TESTS PASSED (0 failures)")
+    print("ALL 16 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 

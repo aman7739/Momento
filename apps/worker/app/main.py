@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 from typing import Optional
 from app.config import settings
 from app.jobs import job_engine
+from app.processor import detection_processor
 from app.models import (
     initialize_model,
     is_model_initialized,
@@ -30,6 +31,15 @@ except ImportError:
             self.routes = []
 
         def get(self, path: str):
+            def decorator(func):
+                class RouteMock:
+                    def __init__(self, p):
+                        self.path = p
+                self.routes.append(RouteMock(path))
+                return func
+            return decorator
+
+        def post(self, path: str):
             def decorator(func):
                 class RouteMock:
                     def __init__(self, p):
@@ -126,4 +136,21 @@ def root():
         "name": "FaceFind Worker API",
         "status": "online",
         "documentation": "/docs"
+    }
+
+
+@app.post("/jobs/process-batch")
+def process_batch(batch_size: Optional[int] = None):
+    """
+    Manually triggers one processing cycle for up to batch_size ready detect jobs.
+    Useful for testing or webhook-driven invocations.
+    """
+    claimed = job_engine.claim_jobs(batch_size=batch_size, job_type="detect")
+    results = []
+    for job in claimed:
+        res = detection_processor.process_detect_job(job)
+        results.append(res)
+    return {
+        "processed_count": len(results),
+        "results": results
     }
