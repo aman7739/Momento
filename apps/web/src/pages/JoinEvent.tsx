@@ -167,12 +167,20 @@ export const JoinEvent: React.FC = () => {
 
                 <div className="flex items-center gap-2 self-end sm:self-center">
                   {membership.status === 'active' ? (
-                    <Button variant="amber" size="sm" asChild>
-                      <Link to="/my-photos">
-                        <Sparkles className="w-3.5 h-3.5 mr-1" />
-                        View Photos
-                      </Link>
-                    </Button>
+                    <>
+                      <Button variant="outline" size="sm" asChild>
+                        <Link to={`/enroll?event_id=${membership.event_id}`}>
+                          <Camera className="w-3.5 h-3.5 mr-1 text-accent" />
+                          Enroll
+                        </Link>
+                      </Button>
+                      <Button variant="amber" size="sm" asChild>
+                        <Link to={`/my-photos?event_id=${membership.event_id}`}>
+                          <Sparkles className="w-3.5 h-3.5 mr-1" />
+                          Photos
+                        </Link>
+                      </Button>
+                    </>
                   ) : (
                     <Button variant="outline" size="sm" disabled>
                       <Clock className="w-3.5 h-3.5 mr-1 text-warning" />

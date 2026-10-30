@@ -9,11 +9,11 @@
 
 | Field | Value |
 |---|---|
-| **Current Week** | Week 3 — Worker (Complete) |
-| **Current Day** | Day 21 complete (Week 3 Certified, Ready for Day 22 / Week 4) |
+| **Current Week** | Week 4 — Enrollment & Matching (In Progress) |
+| **Current Day** | Day 22 complete (Ready for Day 23) |
 | **Git Tag** | `week-3` |
-| **Last Completed Task** | Day 21: Week 3 wrap-up, comprehensive audit against constraints and failure modes, quality gates certified, tagged `week-3` |
-| **Next Action** | Day 22: Guest selfie enrollment pipeline, DPDP consent notice, and selfie storage upload (Week 4) |
+| **Last Completed Task** | Day 22: Guest selfie enrollment pipeline, DPDP consent notice v1.0, 3–7 selfie upload, enrollments table migration, and record_consent_and_enroll RPC |
+| **Next Action** | Day 23: Worker selfie processing pipeline (download selfies, InsightFace ArcFace embedding, quality check, C-PRIV-02 selfie purging, enrollment_embeddings persistence) |
 | **Blockers** | None |
 
 ---
@@ -23,9 +23,9 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (62/62 passed across 7 test suites) |
-| Vite production build | `npm run build` | ✅ PASS (exit code 0, 1694 modules transformed) |
-| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests) |
+| Web test suite | `npm run test` | ✅ PASS (74/74 passed across 8 test suites) |
+| Vite production build | `npm run build` | ✅ PASS (exit code 0, 1699 modules transformed) |
+| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests, `07_enrollments_matches_test.sql` 8 tests) |
 | Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (31/31 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
@@ -40,7 +40,7 @@
 | Week 1 — Foundation | ✅ Complete | `week-1` | PASS | Scaffolding, Core tables, Auth UI, Events, Join Flow & RLS, Tests, ADRs |
 | Week 2 — Upload | ✅ Complete | `week-2` | PASS | Storage buckets, photo upload pipeline, deduplication, jobs queue, full UI overhaul |
 | Week 3 — Worker | ✅ Complete | `week-3` | PASS | Worker containerization, Buffalo_L model setup, health probes, job engine, detection pipeline, daemon, E2E certified |
-| Week 4 — Enrollment | 🔲 Not started | — | — | Guest selfie enrollment, DPDP notice, ArcFace matching |
+| Week 4 — Enrollment | 🔄 In Progress | — | PASS (Day 22) | Guest selfie enrollment, DPDP notice v1.0, 3-7 selfies upload, ArcFace matching pipeline |
 | Week 5 — Review & Deletion | 🔲 Not started | — | — | |
 | Week 6 — Evaluation | 🔲 Not started | — | — | |
 | Week 7 — Security | 🔲 Not started | — | — | |
@@ -594,11 +594,53 @@
   - SQL test suites written: 41 tests across 5 pgTAP files (`01_rls_test.sql`, `02_photos_jobs_test.sql`, `03_complete_upload_test.sql`, `04_job_engine_test.sql`, `05_faces_detection_test.sql`, `06_thumbnail_faces_test.sql`)
 - Created official git release tag: `git tag week-3`.
 
+### Day 22 — 2026-10-30
+**What was done:**
+- Authored migration `supabase/migrations/20261012000000_enrollments_matches.sql`:
+  - Enums: `enrollment_status` (`pending`, `complete`, `failed`, `withdrawn`).
+  - Tables: `enrollments` (`user_id`, `event_id`, `status`), `enrollment_embeddings` (vector(512), quality_score, model_version), and `matches` (`enrollment_id`, `photo_id`, `face_id`, `event_id`, `similarity`, `status`, `source`, `model_version`).
+  - HNSW index on `enrollment_embeddings.embedding` and relational indexes on `enrollments` and `matches`.
+  - Row Level Security:
+    - `enrollments`: Guests manage own enrollments; photographers view event enrollments.
+    - `enrollment_embeddings`: RLS enabled, server-only access (C-SEC-06: embeddings never leave server).
+    - `matches`: Guests can only query own `auto` or `accepted` matches; photographers have full event access for review queue.
+  - Security Definer RPC `record_consent_and_enroll(p_event_id, p_notice_version, p_selfie_paths)`:
+    - Enforces authentication and active event membership.
+    - Enforces C-PERF-02: requires between 3 and 7 selfies.
+    - Enforces C-PRIV-01 & C-PRIV-04: inserts/updates `public.consents` with semantic `notice_version` (default "1.0").
+    - Atomically registers enrollment (`status: 'pending'`) and enqueues `enroll` job in `public.jobs` with full payload.
+  - RPC `get_guest_enrollment_status(p_event_id)`: returns guest's current consent and enrollment state.
+- Updated database interfaces in `apps/web/src/types/database.ts`: added `EnrollmentStatus`, `Enrollment`, `EnrollmentEmbedding`, `Match`, `ConsentAndEnrollParams`, `ConsentAndEnrollResult`, and `GuestEnrollmentStatusResult`.
+- Built client enrollment library `apps/web/src/lib/enrollment.ts`:
+  - `validateSelfieFile` and `validateSelfieBatch`: format filtering (JPEG, PNG, WebP), 15MB size limit (bucket cap), zero-byte file rejection, and 3-7 selfie bounds (C-PERF-02, C-PERF-03).
+  - `uploadSelfieFiles`: uploads selfies to private `selfies/` bucket following path convention `{event_id}/{user_id}/{index}.{ext}` with progress tracking.
+  - `recordConsentAndEnroll` & `getGuestEnrollmentStatus`: RPC wrappers with dev mock support.
+- Built React enrollment hook `apps/web/src/hooks/useEnrollment.ts`:
+  - Manages `submitting`, `loading`, `enrollmentStatus`, `statusDetails`, `uploadProgress`, and actions `enroll` and `checkStatus`.
+- Built dedicated UI components:
+  - `apps/web/src/components/ConsentNotice.tsx`: DPDP consent notice v1.0 covering purpose, private distribution, selfie purge guarantee (C-PRIV-02, ADR-007), right to withdraw, and explicit checkbox affirmation.
+  - `apps/web/src/components/SelfieGuide.tsx`: Guidance cards for optimal lighting, multi-angle variety (front, left, right), and unobstructed facial view (no sunglasses/masks).
+- Rebuilt `apps/web/src/pages/Enroll.tsx`:
+  - Approved event membership selector supporting URL params (`?event_id=...`) and auto-selection.
+  - Embedded `ConsentNotice` and `SelfieGuide`.
+  - Multi-selfie file picker and drag-and-drop dropzone with preview grid and removal buttons.
+  - Real-time `ProgressBar` tracking upload progress during submission.
+  - Success confirmation card detailing enrollment ID, event ID, DPDP notice version, model version, and link to photo stream.
+- Updated `apps/web/src/pages/JoinEvent.tsx` with direct "Enroll" button for active members.
+- Authored test suites:
+  - Vitest: `apps/web/src/tests/enrollment.test.ts` (12 unit tests covering file validation, bounds, storage paths, RPC calls, and error flows).
+  - pgTAP: `supabase/tests/07_enrollments_matches_test.sql` (8 SQL tests covering schemas, RLS, membership checks, 3-7 bounds, and atomic consent/job persistence).
+- Certified Quality Gates:
+  - Web unit tests: 74/74 passing across 8 test suites (`npm run test`)
+  - TypeScript: 0 errors (`npm run typecheck`)
+  - Vite production build: 0 errors (`npm run build`)
+  - Worker unit tests: 31/31 passing (`python apps/worker/tests/run_tests.py`)
+
 **What was not done:**
-- Week 4: Guest Selfie Enrollment & Biometric Matching Pipeline (scheduled for Day 22).
+- Day 23: Worker selfie download, multi-angle face detection, 512-dim ArcFace embedding extraction, and C-PRIV-02 selfie storage purging.
 
 **Blockers / Decisions needed:**
-- None. Ready for Day 22 / Week 4.
+- None. Ready for Day 23.
 
 
 

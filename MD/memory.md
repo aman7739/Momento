@@ -46,6 +46,7 @@
 | 2026-10-30 | Day 19 complete: Background Polling Daemon & Lifespan Loop | W3 | app/daemon.py WorkerDaemon, FastAPI background task integration, /worker/status, adaptive polling & backoff, periodic stale job recovery, 26/26 worker tests passing |
 | 2026-10-30 | Day 20 complete: End-to-End Worker Integration & Telemetry | W3 | app/metrics.py WorkerMetrics, latency benchmarking, full E2E pipeline verification (upload -> daemon -> detect -> embed -> thumbnail -> DB), real-time photo processing polling in EventDetail, 31/31 worker tests passing |
 | 2026-10-30 | Week 3 complete — `git tag week-3` | W3 | All 7 days of Week 3 certified, 31/31 worker tests passing, 62/62 web tests passing, tagged week-3 |
+| 2026-10-30 | Day 22 complete: Guest Selfie Enrollment & DPDP Consent Pipeline | W4 | Migration 20261012000000, enrollments/embeddings/matches schema, record_consent_and_enroll RPC, ConsentNotice v1.0, SelfieGuide, lib/enrollment.ts, useEnrollment hook, 74/74 web tests passing |
 
 ---
 
@@ -77,19 +78,21 @@
 | UI: Tabs | `components/ui/tabs.tsx` | ✅ Built | UI | Tabs, TabsList, TabsTrigger, TabsContent with ARIA tab semantics |
 | Upload dropzone | `components/UploadDropzone.tsx` | ✅ Built | W2 | Drag/drop, multi-file select, type & size pre-validation |
 | Photo grid | `components/PhotoGrid.tsx` | 🔲 Planned | W4 | Masonry thumbnail grid |
-| Consent notice | `components/ConsentNotice.tsx` | 🔲 Planned | W4 | DPDP consent modal |
+| Consent notice | `components/ConsentNotice.tsx` | ✅ Built | W4 | DPDP biometric processing notice v1.0 |
 | Progress bar | `components/ProgressBar.tsx` | ✅ Built | W2 | Per-file + batch progress with status variants & aria |
 | Review card | `components/ReviewCard.tsx` | 🔲 Planned | W5 | Face box + controls |
-| Selfie guide | `components/SelfieGuide.tsx` | 🔲 Planned | W4 | Upload guidance overlay |
+| Selfie guide | `components/SelfieGuide.tsx` | ✅ Built | W4 | Multi-angle & lighting guidance overlay |
 | Event card | `components/EventCard.tsx` | 🔲 Planned | W1 | Summary card |
 | Status badge | `components/StatusBadge.tsx` | 🔲 Planned | W1 | Colored status pill |
 | Empty state | `components/EmptyState.tsx` | 🔲 Planned | W4 | Empty gallery state |
 | Supabase client | `lib/supabase.ts` | ✅ Built | W1 | Initialized with session persistence |
 | SHA-256 hasher | `lib/hash.ts` | ✅ Built | W2 | Browser Web Crypto SHA-256, batch hashing, duplicate check |
 | Upload helpers | `lib/upload.ts` | ✅ Built | W2 | Batch signed upload URLs, XHR upload with progress, concurrency runner |
+| Enrollment helpers | `lib/enrollment.ts` | ✅ Built | W4 | Selfie validation, storage upload to selfies/, record_consent_and_enroll RPC |
 | Auth hook | `hooks/useAuth.ts` | ✅ Built | W1 | Auth state & role selectors hook |
 | Event hook | `hooks/useEvent.ts` | ✅ Built | W1 | Event management hook (fetch/create/detail) |
 | Membership hook | `hooks/useMembership.ts` | ✅ Built | W1 | Join event, list members, approve/reject |
+| Enrollment hook | `hooks/useEnrollment.ts` | ✅ Built | W4 | Guest selfie enrollment state, upload progress, RPC execution |
 | Matches hook | `hooks/useMatches.ts` | 🔲 Planned | W4 | Match results hook |
 | Auth store | `store/authStore.ts` | ✅ Built | W1 | Zustand auth store |
 
@@ -116,8 +119,12 @@
 | Storage buckets & policies | `20261005000000_storage_buckets.sql` | ✅ Complete | W2 |
 | Photos + jobs | `20261006000000_photos_jobs.sql` | ✅ Complete | W2 |
 | Check existing hashes RPC | `20261007000000_check_existing_hashes.sql` | ✅ Complete | W2 |
-| Enrollments + matches | `20261007_enrollments_matches.sql` | 🔲 Planned | W4 |
-| Audit log | `20261008_audit_log.sql` | 🔲 Planned | W5 |
+| Complete upload & jobs | `20261008000000_complete_upload_jobs.sql` | ✅ Complete | W2 |
+| Worker job engine | `20261009000000_worker_job_engine.sql` | ✅ Complete | W3 |
+| Faces detection table | `20261010000000_faces_table.sql` | ✅ Complete | W3 |
+| Save faces thumbnail | `20261011000000_save_faces_thumbnail.sql` | ✅ Complete | W3 |
+| Enrollments + matches | `20261012000000_enrollments_matches.sql` | ✅ Complete | W4 |
+| Audit log | `20261013000000_audit_log.sql` | 🔲 Planned | W5 |
 
 ---
 

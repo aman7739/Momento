@@ -1,36 +1,123 @@
-import React, { useState } from 'react'
-import { Link } from 'react-router-dom'
+import React, { useState, useEffect } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   Camera,
-  ShieldCheck,
   CheckCircle2,
   AlertCircle,
   ArrowRight,
   UploadCloud,
   X,
-  Sparkles
+  Sparkles,
+  Calendar,
+  Layers,
+  Clock,
+  ShieldCheck
 } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Card, CardHeader, CardTitle, CardDescription } from '../components/ui/card'
 import { Alert, AlertTitle, AlertDescription } from '../components/ui/alert'
 import { Badge } from '../components/ui/badge'
+import { ProgressBar } from '../components/ProgressBar'
+import { ConsentNotice } from '../components/ConsentNotice'
+import { SelfieGuide } from '../components/SelfieGuide'
+import { useMembership } from '../hooks/useMembership'
+import { useEnrollment } from '../hooks/useEnrollment'
+import {
+  validateSelfieFile,
+  MIN_SELFIES,
+  MAX_SELFIES,
+  DEFAULT_NOTICE_VERSION
+} from '../lib/enrollment'
 
 export const Enroll: React.FC = () => {
+  const [searchParams, setSearchParams] = useSearchParams()
+  const urlEventId = searchParams.get('event_id') || searchParams.get('eventId') || ''
+
+  const { myMemberships, fetchMyMemberships, loading: loadingMemberships } = useMembership()
+  const {
+    enroll,
+    checkStatus,
+    submitting,
+    uploadProgress,
+    error: enrollmentError
+  } = useEnrollment()
+
+  const [selectedEventId, setSelectedEventId] = useState<string>(urlEventId)
   const [consented, setConsented] = useState(false)
   const [selfies, setSelfies] = useState<File[]>([])
-  const [isSubmitting, setIsSubmitting] = useState(false)
-  const [submitted, setSubmitted] = useState(false)
-  const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [fileValidationErrors, setFileValidationErrors] = useState<string[]>([])
+  const [submittedResult, setSubmittedResult] = useState<{
+    enrollmentId: string
+    eventId: string
+    selfieCount: number
+    noticeVersion: string
+  } | null>(null)
+
+  // Fetch guest's joined events on mount
+  useEffect(() => {
+    fetchMyMemberships()
+  }, [fetchMyMemberships])
+
+  // Active event memberships
+  const activeMemberships = myMemberships.filter((m) => m.status === 'active')
+
+  // Auto-select event if not specified in URL or if only 1 active event exists
+  useEffect(() => {
+    if (urlEventId) {
+      setSelectedEventId(urlEventId)
+    } else if (activeMemberships.length === 1 && activeMemberships[0]?.event_id) {
+      setSelectedEventId(activeMemberships[0].event_id)
+    }
+  }, [urlEventId, activeMemberships])
+
+  // Check enrollment status when selectedEventId changes
+  useEffect(() => {
+    if (selectedEventId) {
+      checkStatus(selectedEventId).then((data) => {
+        if (data?.has_consent) {
+          setConsented(true)
+        }
+      })
+    }
+  }, [selectedEventId, checkStatus])
+
+  const handleEventChange = (eventId: string) => {
+    setSelectedEventId(eventId)
+    setSearchParams(eventId ? { event_id: eventId } : {})
+    setSubmittedResult(null)
+  }
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files.length > 0) {
-      const selected = Array.from(e.target.files)
-      const valid = selected.filter((f) =>
-        ['image/jpeg', 'image/png', 'image/webp'].includes(f.type)
-      )
-      setSelfies((prev) => [...prev, ...valid].slice(0, 7))
-      e.target.value = ''
+    if (!e.target.files || e.target.files.length === 0) return
+
+    const incoming = Array.from(e.target.files)
+    const validFiles: File[] = []
+    const newErrors: string[] = []
+
+    for (const file of incoming) {
+      const validation = validateSelfieFile(file)
+      if (validation.valid) {
+        validFiles.push(file)
+      } else if (validation.error) {
+        newErrors.push(validation.error)
+      }
     }
+
+    if (newErrors.length > 0) {
+      setFileValidationErrors(newErrors)
+    } else {
+      setFileValidationErrors([])
+    }
+
+    setSelfies((prev) => {
+      const combined = [...prev, ...validFiles]
+      if (combined.length > MAX_SELFIES) {
+        return combined.slice(0, MAX_SELFIES)
+      }
+      return combined
+    })
+
+    e.target.value = ''
   }
 
   const removeSelfie = (index: number) => {
@@ -39,61 +126,116 @@ export const Enroll: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
+
+    if (!selectedEventId) {
+      setFileValidationErrors(['Please select an event for selfie enrollment.'])
+      return
+    }
+
     if (!consented) {
-      setErrorMessage('Explicit consent is required to proceed with biometric matching.')
-      return
-    }
-    if (selfies.length < 3) {
-      setErrorMessage('Please upload at least 3 selfies for accurate facial vector matching.')
+      setFileValidationErrors([
+        'Explicit DPDP consent is legally required before biometric processing can begin (C-PRIV-01).'
+      ])
       return
     }
 
-    setErrorMessage(null)
-    setIsSubmitting(true)
+    if (selfies.length < MIN_SELFIES) {
+      setFileValidationErrors([
+        `Please upload at least ${MIN_SELFIES} reference selfies (currently ${selfies.length}) for accurate ArcFace vector generation.`
+      ])
+      return
+    }
 
-    // Simulate enrollment pipeline processing
-    setTimeout(() => {
-      setIsSubmitting(false)
-      setSubmitted(true)
-    }, 1200)
+    setFileValidationErrors([])
+
+    const { result, error } = await enroll(
+      selectedEventId,
+      selfies,
+      DEFAULT_NOTICE_VERSION
+    )
+
+    if (result && !error) {
+      setSubmittedResult({
+        enrollmentId: result.enrollment_id,
+        eventId: result.event_id,
+        selfieCount: result.selfie_count,
+        noticeVersion: result.notice_version
+      })
+    }
   }
 
-  if (submitted) {
+  // Submitted / Success Confirmation View
+  if (submittedResult) {
     return (
       <div className="max-w-xl mx-auto px-4 py-16">
-        <Card className="bg-surface border-border p-8 text-center shadow-2xl">
-          <div className="w-14 h-14 rounded-2xl bg-success/15 border border-success/30 text-success flex items-center justify-center mx-auto mb-4">
-            <CheckCircle2 className="w-8 h-8" />
+        <Card className="bg-surface border-border p-8 text-center shadow-2xl relative overflow-hidden">
+          <div className="w-16 h-16 rounded-2xl bg-success/15 border border-success/30 text-success flex items-center justify-center mx-auto mb-5 shadow-inner">
+            <CheckCircle2 className="w-9 h-9" />
           </div>
+
+          <Badge variant="success" className="mb-3 font-mono text-[11px]">
+            ENROLLMENT JOB QUEUED
+          </Badge>
 
           <h2 className="text-2xl font-extrabold text-text-primary mb-2">
-            Enrollment Complete!
+            Selfie Enrollment Registered!
           </h2>
-          <p className="text-xs sm:text-sm text-text-muted mb-6 leading-relaxed max-w-sm mx-auto">
-            Your 512-dimensional facial embedding has been registered. Source selfies have been securely deleted per DPDP data protection rules.
+          <p className="text-xs sm:text-sm text-text-muted mb-6 leading-relaxed max-w-md mx-auto">
+            Your {submittedResult.selfieCount} reference selfies have been received. The background worker is generating 512-dimensional ArcFace embeddings and matching your face against event photos.
           </p>
 
-          <div className="p-4 rounded-xl bg-surface-2 border border-border/80 text-xs text-text-muted mb-8 text-left space-y-2">
+          <div className="p-4 rounded-xl bg-surface-2 border border-border/80 text-xs text-text-muted mb-8 text-left space-y-2.5">
             <div className="flex items-center justify-between">
-              <span>Embedding model:</span>
-              <span className="font-mono text-amber-400 font-bold">InsightFace buffalo_l</span>
+              <span>Enrollment ID:</span>
+              <span className="font-mono text-text-primary font-bold">
+                {submittedResult.enrollmentId.substring(0, 13)}…
+              </span>
             </div>
             <div className="flex items-center justify-between">
-              <span>Biometric storage:</span>
-              <span className="font-mono text-success font-bold">Encrypted Vector Space</span>
+              <span>Event reference:</span>
+              <span className="font-mono text-text-primary font-bold">
+                {submittedResult.eventId.substring(0, 13)}…
+              </span>
             </div>
             <div className="flex items-center justify-between">
-              <span>Raw selfie status:</span>
-              <span className="font-mono text-text-primary font-bold">Purged from disk</span>
+              <span>DPDP Notice Version:</span>
+              <span className="font-mono text-amber-400 font-bold">
+                v{submittedResult.noticeVersion}
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>Biometric Model:</span>
+              <span className="font-mono text-accent font-bold">
+                InsightFace buffalo_l (512-dim)
+              </span>
+            </div>
+            <div className="flex items-center justify-between">
+              <span>Raw selfie storage:</span>
+              <span className="font-mono text-success font-bold">
+                Purged post-vectorization (ADR-007)
+              </span>
             </div>
           </div>
 
-          <Button variant="amber" size="lg" className="w-full font-bold" asChild>
-            <Link to="/my-photos">
-              <Sparkles className="w-4 h-4 mr-2" />
-              Open My Private Photo Stream
-            </Link>
-          </Button>
+          <div className="flex flex-col sm:flex-row items-center gap-3">
+            <Button variant="amber" size="lg" className="w-full font-bold" asChild>
+              <Link to={`/my-photos?event_id=${submittedResult.eventId}`}>
+                <Sparkles className="w-4 h-4 mr-2" />
+                Go to My Photo Stream
+              </Link>
+            </Button>
+            <Button
+              variant="outline"
+              size="lg"
+              className="w-full sm:w-auto text-xs"
+              onClick={() => {
+                setSubmittedResult(null)
+                setSelfies([])
+              }}
+            >
+              Enroll Another Event
+            </Button>
+          </div>
         </Card>
       </div>
     )
@@ -101,100 +243,155 @@ export const Enroll: React.FC = () => {
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-10 md:py-14">
+      {/* Header */}
       <div className="mb-8">
-        <div className="flex items-center gap-2 mb-1">
+        <div className="flex items-center gap-2 mb-2">
           <Badge variant="amber">DPDP COMPLIANT ONBOARDING</Badge>
+          <span className="text-xs text-text-muted">&bull; Flow 5: Biometric Enrollment</span>
         </div>
         <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-text-primary">
           Selfie Enrollment & Matching Consent
         </h1>
-        <p className="text-xs sm:text-sm text-text-muted mt-1 leading-relaxed">
-          To find only the event photos you appear in, FaceFind generates a temporary mathematical representation of your facial landmarks.
+        <p className="text-xs sm:text-sm text-text-muted mt-1.5 leading-relaxed">
+          To find only the event photos you appear in, FaceFind generates a temporary mathematical representation of your facial landmarks using 512-dimensional vector embeddings.
         </p>
       </div>
 
-      {errorMessage && (
+      {/* Global / Validation Errors */}
+      {(enrollmentError || fileValidationErrors.length > 0) && (
         <Alert variant="destructive" className="mb-6">
           <AlertCircle className="w-4 h-4" />
           <AlertTitle>Validation Notice</AlertTitle>
-          <AlertDescription>{errorMessage}</AlertDescription>
+          <AlertDescription className="space-y-1">
+            {enrollmentError && <p>{enrollmentError}</p>}
+            {fileValidationErrors.map((msg, idx) => (
+              <p key={idx}>{msg}</p>
+            ))}
+          </AlertDescription>
         </Alert>
       )}
 
-      <form onSubmit={handleSubmit} className="space-y-8">
-        {/* Consent Section */}
-        <Card className="bg-surface border-border p-6 sm:p-8">
-          <CardHeader className="p-0 mb-4">
+      {/* Event Membership Selection */}
+      <Card className="bg-surface border-border p-6 mb-8">
+        <CardHeader className="p-0 mb-4">
+          <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <ShieldCheck className="w-5 h-5 text-success" />
-              <CardTitle className="text-base sm:text-lg">
-                Notice & Consent Agreement (v1.0)
+              <Calendar className="w-4 h-4 text-accent" />
+              <CardTitle className="text-sm sm:text-base">
+                1. Select Approved Event
               </CardTitle>
             </div>
-            <CardDescription>
-              In accordance with Digital Personal Data Protection standards, we collect biometric data solely with your explicit consent.
-            </CardDescription>
-          </CardHeader>
-
-          <div className="p-4 rounded-xl bg-surface-2 border border-border/80 text-xs text-text-muted space-y-2 mb-6 leading-relaxed">
-            <p>
-              &bull; <strong>Purpose:</strong> Your selfies are used exclusively to match you in photos from the approved event.
-            </p>
-            <p>
-              &bull; <strong>Storage & Deletion:</strong> Your original selfie images are deleted immediately after generating 512-dimensional vector embeddings.
-            </p>
-            <p>
-              &bull; <strong>Right to Withdraw:</strong> You may revoke consent at any time, which permanently purges your vector embeddings and matched associations.
-            </p>
+            {activeMemberships.length > 0 && (
+              <Badge variant="secondary" className="text-[10px]">
+                {activeMemberships.length} active {activeMemberships.length === 1 ? 'event' : 'events'}
+              </Badge>
+            )}
           </div>
+          <CardDescription className="text-xs">
+            Choose the event you wish to enroll for. Only events where your membership has been approved by the host are eligible.
+          </CardDescription>
+        </CardHeader>
 
-          <label className="flex items-start gap-3 cursor-pointer select-none">
-            <input
-              type="checkbox"
-              checked={consented}
-              onChange={(e) => setConsented(e.target.checked)}
-              className="mt-1 w-4 h-4 rounded border-border text-accent focus:ring-accent accent-accent cursor-pointer"
-            />
-            <span className="text-xs text-text-primary leading-normal font-medium">
-              I give explicit, informed consent for FaceFind to process my selfies for automated event photo discovery. I understand my raw photos are not stored.
+        {loadingMemberships ? (
+          <div className="flex items-center gap-2 py-4 text-xs text-text-muted">
+            <Clock className="w-4 h-4 animate-spin text-accent" />
+            Loading your approved event memberships…
+          </div>
+        ) : activeMemberships.length === 0 ? (
+          <div className="p-4 rounded-xl bg-surface-2 border border-border/80 text-xs text-text-muted space-y-3">
+            <p className="leading-relaxed">
+              You do not have any approved event memberships yet. If you recently requested to join an event, please wait for the photographer to approve your access.
+            </p>
+            <Button variant="outline" size="sm" asChild>
+              <Link to="/join">
+                <ArrowRight className="w-3.5 h-3.5 mr-1" />
+                Join an Event
+              </Link>
+            </Button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {activeMemberships.map((m) => {
+              const isSelected = selectedEventId === m.event_id
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => handleEventChange(m.event_id)}
+                  className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                    isSelected
+                      ? 'bg-accent/10 border-accent text-text-primary shadow-sm'
+                      : 'bg-surface-2 border-border/80 text-text-muted hover:border-border hover:text-text-primary'
+                  }`}
+                >
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="font-mono text-[11px] font-bold text-amber-400">
+                      #{m.event_id.substring(0, 8)}…
+                    </span>
+                    <Badge variant={isSelected ? 'amber' : 'outline'} className="text-[9px]">
+                      {isSelected ? 'Selected' : 'Active'}
+                    </Badge>
+                  </div>
+                  <div className="text-xs font-semibold text-text-primary truncate">
+                    {m.events?.name || `Event ${m.event_id.substring(0, 8)}`}
+                  </div>
+                  <div className="text-[10px] text-text-muted mt-0.5">
+                    Approved access &bull; Ready for enrollment
+                  </div>
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </Card>
+
+      <form onSubmit={handleSubmit} className="space-y-8">
+        {/* Step 2: DPDP Consent Notice */}
+        <div>
+          <div className="flex items-center gap-2 mb-3">
+            <ShieldCheck className="w-4 h-4 text-success" />
+            <span className="text-sm font-bold text-text-primary">
+              2. Privacy & Biometric Consent (C-PRIV-01 & C-PRIV-04)
             </span>
-          </label>
-        </Card>
+          </div>
+          <ConsentNotice
+            consented={consented}
+            onConsentChange={setConsented}
+            noticeVersion={DEFAULT_NOTICE_VERSION}
+            disabled={submitting}
+          />
+        </div>
 
-        {/* Selfie Upload Section */}
+        {/* Step 3: Selfie Upload Section */}
         <Card className="bg-surface border-border p-6 sm:p-8">
           <CardHeader className="p-0 mb-4">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Camera className="w-5 h-5 text-amber-400" />
                 <CardTitle className="text-base sm:text-lg">
-                  Upload 3 to 7 Reference Selfies
+                  3. Upload 3 to 7 Reference Selfies
                 </CardTitle>
               </div>
-              <Badge variant={selfies.length >= 3 ? 'success' : 'warning'}>
-                {selfies.length} / 7 uploaded
+              <Badge
+                variant={
+                  selfies.length >= MIN_SELFIES
+                    ? 'success'
+                    : selfies.length > 0
+                    ? 'warning'
+                    : 'secondary'
+                }
+                className="font-mono"
+              >
+                {selfies.length} / {MAX_SELFIES} uploaded
               </Badge>
             </div>
-            <CardDescription>
-              Different angles, lighting, and expressions increase matching confidence. Avoid sunglasses and hats.
+            <CardDescription className="text-xs">
+              Per C-PERF-02, at least 3 selfies are required to ensure high-confidence matching and eliminate false positives.
             </CardDescription>
           </CardHeader>
 
-          {/* Guidelines Box */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6 text-xs text-text-muted">
-            <div className="p-3 rounded-xl bg-surface-2 border border-border/60">
-              <span className="font-bold text-text-primary block mb-0.5">Good Lighting</span>
-              Evenly lit face without strong backlights or deep shadows.
-            </div>
-            <div className="p-3 rounded-xl bg-surface-2 border border-border/60">
-              <span className="font-bold text-text-primary block mb-0.5">Clear Facial View</span>
-              No sunglasses, medical masks, or heavy obstruction.
-            </div>
-            <div className="p-3 rounded-xl bg-surface-2 border border-border/60">
-              <span className="font-bold text-text-primary block mb-0.5">Subtle Angles</span>
-              Front-facing, slight left tilt, slight right tilt.
-            </div>
-          </div>
+          {/* Guidance Cards */}
+          <SelfieGuide />
 
           {/* Previews Grid */}
           {selfies.length > 0 && (
@@ -202,21 +399,23 @@ export const Enroll: React.FC = () => {
               {selfies.map((file, idx) => (
                 <div
                   key={idx}
-                  className="relative aspect-square rounded-xl overflow-hidden border border-border group bg-surface-2"
+                  className="relative aspect-square rounded-xl overflow-hidden border border-border group bg-surface-2 shadow-sm"
                 >
                   <img
                     src={URL.createObjectURL(file)}
                     alt={`Selfie preview ${idx + 1}`}
                     className="w-full h-full object-cover"
                   />
-                  <button
-                    type="button"
-                    onClick={() => removeSelfie(idx)}
-                    className="absolute top-1 right-1 p-1 rounded-full bg-black/70 text-white hover:bg-danger transition-colors"
-                    aria-label={`Remove selfie ${idx + 1}`}
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
+                  {!submitting && (
+                    <button
+                      type="button"
+                      onClick={() => removeSelfie(idx)}
+                      className="absolute top-1 right-1 p-1 rounded-full bg-black/70 text-white hover:bg-danger transition-colors"
+                      aria-label={`Remove selfie ${idx + 1}`}
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  )}
                   <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/60 font-mono text-[9px] text-white">
                     #{idx + 1}
                   </span>
@@ -226,13 +425,14 @@ export const Enroll: React.FC = () => {
           )}
 
           {/* Add Selfies Button */}
-          {selfies.length < 7 && (
+          {selfies.length < MAX_SELFIES && (
             <label className="flex flex-col items-center justify-center p-6 rounded-2xl border-2 border-dashed border-border hover:border-accent/60 bg-surface-2/40 hover:bg-surface-2/70 transition-colors cursor-pointer">
               <input
                 type="file"
                 multiple
                 accept="image/jpeg,image/png,image/webp"
                 onChange={handleFileChange}
+                disabled={submitting}
                 className="hidden"
               />
               <UploadCloud className="w-6 h-6 text-accent mb-2" />
@@ -240,21 +440,72 @@ export const Enroll: React.FC = () => {
                 Add Selfie Photos
               </span>
               <span className="text-[11px] text-text-muted mt-0.5">
-                PNG, JPEG, WebP &bull; Click or tap to browse
+                JPEG, PNG, WebP &bull; Max 15 MB each &bull; Click to select files
               </span>
             </label>
           )}
+
+          {/* File Bounds Status Bar */}
+          <div className="mt-4 flex items-center justify-between text-[11px] text-text-muted">
+            <span className="flex items-center gap-1">
+              <Layers className="w-3.5 h-3.5 text-accent" />
+              Minimum: {MIN_SELFIES} &bull; Maximum: {MAX_SELFIES}
+            </span>
+            <span>
+              {selfies.length < MIN_SELFIES
+                ? `Need ${MIN_SELFIES - selfies.length} more`
+                : 'Requirements met'}
+            </span>
+          </div>
         </Card>
 
-        {/* Submit Button */}
-        <div className="flex items-center justify-end gap-3 pt-2">
+        {/* Upload Progress Bar (during submission) */}
+        {submitting && (
+          <div className="p-4 rounded-xl bg-surface border border-border space-y-2">
+            <div className="flex items-center justify-between text-xs text-text-muted">
+              <span className="font-medium text-text-primary">
+                Uploading selfies to private vault & enqueuing job…
+              </span>
+              <span className="font-mono">
+                {uploadProgress.current} / {uploadProgress.total} files ({uploadProgress.percentage}%)
+              </span>
+            </div>
+            <ProgressBar
+              progress={uploadProgress.percentage}
+              status="uploading"
+              size="md"
+            />
+          </div>
+        )}
+
+        {/* Submit Action */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
+          <div className="text-xs text-text-muted">
+            {!selectedEventId && 'Please select an event above.'}
+            {selectedEventId && !consented && 'Consent agreement required to proceed.'}
+            {selectedEventId && consented && selfies.length < MIN_SELFIES && (
+              `Upload at least ${MIN_SELFIES} selfies (${selfies.length}/${MIN_SELFIES}).`
+            )}
+            {selectedEventId && consented && selfies.length >= MIN_SELFIES && (
+              <span className="text-success flex items-center gap-1 font-medium">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Ready to submit enrollment
+              </span>
+            )}
+          </div>
+
           <Button
             type="submit"
             variant="amber"
             size="lg"
-            loading={isSubmitting}
-            disabled={!consented || selfies.length < 3}
-            className="w-full sm:w-auto font-bold px-8"
+            loading={submitting}
+            disabled={
+              submitting ||
+              !selectedEventId ||
+              !consented ||
+              selfies.length < MIN_SELFIES
+            }
+            className="w-full sm:w-auto font-bold px-8 shadow-md"
           >
             Submit Consent & Enroll
             <ArrowRight className="w-4 h-4 ml-2" />

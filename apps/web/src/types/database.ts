@@ -7,6 +7,7 @@ export type MatchStatus = 'auto' | 'review' | 'accepted' | 'rejected';
 export type MatchSource = 'automatic' | 'photographer' | 'guest_report';
 export type JobType = 'detect' | 'enroll' | 'match' | 'cleanup';
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed';
+export type EnrollmentStatus = 'pending' | 'complete' | 'failed' | 'withdrawn';
 
 export interface Profile {
   id: string; // matches auth.users.id
@@ -179,5 +180,64 @@ export interface SavePhotoFacesResult {
   job_id: string;
   faces_saved: number;
 }
+
+export interface Enrollment {
+  id: string;
+  user_id: string;
+  event_id: string;
+  status: EnrollmentStatus;
+  created_at: string;
+}
+
+export interface EnrollmentEmbedding {
+  id: string;
+  enrollment_id: string;
+  embedding: number[];
+  quality_score: number | null;
+  model_version: string;
+  created_at: string;
+}
+
+export interface Match {
+  id: string;
+  enrollment_id: string;
+  photo_id: string;
+  face_id: string;
+  event_id: string;
+  similarity: number;
+  status: MatchStatus;
+  source: MatchSource;
+  model_version: string;
+  created_at: string;
+}
+
+export interface ConsentAndEnrollParams {
+  eventId: string;
+  noticeVersion?: string;
+  selfiePaths: string[];
+}
+
+export interface ConsentAndEnrollResult {
+  enrollment_id: string;
+  event_id: string;
+  user_id: string;
+  job_id: string;
+  status: EnrollmentStatus;
+  selfie_count: number;
+  notice_version: string;
+}
+
+export interface GuestEnrollmentStatusResult {
+  event_id: string;
+  user_id: string;
+  has_consent: boolean;
+  notice_version: string | null;
+  consented_at: string | null;
+  withdrawn_at: string | null;
+  enrollment_id: string | null;
+  status: EnrollmentStatus | 'none';
+  created_at: string | null;
+}
+
 
 
