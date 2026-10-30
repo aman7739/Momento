@@ -26,6 +26,7 @@ from app.detection import (
 )
 from app.storage import StorageService
 from app.processor import PhotoDetectionProcessor
+from app.daemon import WorkerDaemon
 from app.imaging import (
     apply_exif_orientation,
     generate_thumbnail,
@@ -36,7 +37,7 @@ from app.imaging import (
 
 def run_tests():
     print("=" * 60)
-    print("Running FaceFind Worker Unit Tests (Days 15, 16, 17 & 18)")
+    print("Running FaceFind Worker Unit Tests (Days 15, 16, 17, 18 & 19)")
     print("=" * 60)
 
     # Test 1: Worker settings constraints
@@ -356,8 +357,94 @@ def run_tests():
 
     mock_app.reset_mock_faces()
 
+    # =========================================================================
+    # Day 19 Tests: Worker Background Polling Daemon (C-ENG-04 / FM-002)
+    # =========================================================================
+
+    # Test 22: WorkerDaemon.run_once() batch execution
+    print("Test 22: Verifying WorkerDaemon.run_once() batch job processing...")
+    daemon_engine = JobEngine()
+    daemon_storage = StorageService()
+    daemon_proc = PhotoDetectionProcessor(engine=daemon_engine, storage=daemon_storage)
+    daemon = WorkerDaemon(engine=daemon_engine, detect_proc=daemon_proc)
+
+    # Queue 3 detect jobs
+    d_event_id = "event-daemon-1"
+    for i in range(3):
+        pid = f"photo-d-{i}"
+        daemon_storage.put_mock_photo(f"originals/{d_event_id}/{pid}.jpg", dummy_jpeg)
+        daemon_engine.enqueue_mock_job({
+            "id": f"job-d-{i}",
+            "event_id": d_event_id,
+            "type": "detect",
+            "status": "queued",
+            "payload": {
+                "photo_id": pid,
+                "storage_path": f"originals/{d_event_id}/{pid}.jpg"
+            }
+        })
+
+    processed = daemon.run_once(batch_size=4)
+    assert processed == 3, f"Expected 3 jobs processed, got {processed}"
+    assert daemon.total_jobs_processed == 3
+    assert daemon.total_batches_processed == 1
+    # Verify all 3 jobs are done
+    for job in daemon_engine._mock_jobs_queue:
+        assert job["status"] == "done", f"Job {job['id']} should be done, got {job['status']}"
+    print("  [PASS] WorkerDaemon.run_once() claimed and processed entire batch")
+
+    # Test 23: WorkerDaemon.run_once() on empty queue
+    print("Test 23: Verifying WorkerDaemon handling of empty job queue...")
+    processed_empty = daemon.run_once()
+    assert processed_empty == 0, "Empty queue should return 0 jobs processed"
+    assert daemon.total_jobs_processed == 3, "Total processed should remain unchanged"
+    print("  [PASS] WorkerDaemon cleanly returns 0 on empty queue without throwing errors")
+
+    # Test 24: Job routing and unknown job handling
+    print("Test 24: Verifying job type routing and graceful error handling...")
+    daemon_engine.enqueue_mock_job({
+        "id": "job-unknown-99",
+        "event_id": d_event_id,
+        "type": "unsupported_type",
+        "status": "queued",
+        "payload": {}
+    })
+    daemon.run_once(batch_size=1)
+    unknown_job = daemon_engine._mock_jobs_queue[-1]
+    assert unknown_job["error"] is not None
+    assert "Unsupported job type" in unknown_job["error"]
+    print("  [PASS] Daemon correctly routes jobs and marks unsupported types with errors")
+
+    # Test 25: WorkerDaemon status inspection
+    print("Test 25: Verifying WorkerDaemon.get_status() metrics...")
+    status = daemon.get_status()
+    assert "is_running" in status
+    assert status["total_jobs_processed"] == 4  # 3 detect + 1 unsupported
+    assert status["total_batches_processed"] == 2  # 2 active batches with jobs
+    assert status["batch_size"] == settings.WORKER_BATCH_SIZE
+    assert status["last_poll_at"] is not None
+    assert status["last_job_at"] is not None
+    print("  [PASS] WorkerDaemon exposes live operational metrics and timestamps")
+
+    # Test 26: Periodic stale job recovery invocation
+    print("Test 26: Verifying stale job recovery check in daemon...")
+    # Queue an abandoned job in 'running' state
+    daemon_engine.enqueue_mock_job({
+        "id": "job-abandoned-1",
+        "event_id": d_event_id,
+        "type": "detect",
+        "status": "running",
+        "payload": {}
+    })
+    # Force stale recovery due
+    daemon.last_stale_reclaim_time = 0.0
+    daemon.check_stale_jobs_if_due()
+    abandoned_job = daemon_engine._mock_jobs_queue[-1]
+    assert abandoned_job["status"] == "queued", "Stale job should be reset to 'queued' by daemon check"
+    print("  [PASS] Daemon periodic check detects and reclaims stale abandoned jobs per FM-002")
+
     print("\n" + "=" * 60)
-    print("ALL 21 WORKER TESTS PASSED (0 failures)")
+    print("ALL 26 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 

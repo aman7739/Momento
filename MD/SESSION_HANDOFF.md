@@ -26,7 +26,7 @@
 | Web test suite | `npm run test` | ✅ PASS (62/62 passed across 7 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0) |
 | RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (21/21 tests passed) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (26/26 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
@@ -522,6 +522,35 @@
 
 **Blockers / Decisions needed:**
 - None. Ready for Day 19.
+
+### Day 19 — 2026-10-30
+**What was done:**
+- Built structured logging adapter in `apps/worker/app/logger.py` with seamless structlog/logging fallback across worker modules.
+- Built background worker polling daemon in `apps/worker/app/daemon.py`:
+  - `WorkerDaemon.run_once(batch_size)`: Claims ready jobs via `FOR UPDATE SKIP LOCKED` and dispatches to task-specific processors (`detect`, `enroll`, `match`, `cleanup`).
+  - `WorkerDaemon.run_loop()`: Asynchronous polling loop with adaptive backoff (sleeps `WORKER_POLL_INTERVAL_SECONDS` when empty, yields immediately if full batch claimed).
+  - Graceful shutdown mechanics with `asyncio.Event` (`stop()`), allowing current in-flight batch to conclude cleanly without leaving jobs stuck in `'running'`.
+  - Periodic self-healing stale job recovery (`check_stale_jobs_if_due`) resetting crashed worker jobs per FM-002.
+  - Operational metrics tracking (`is_running`, `total_jobs_processed`, `total_batches_processed`, `last_poll_at`, `last_job_at`).
+- Integrated daemon lifecycle into FastAPI in `apps/worker/app/main.py`:
+  - Starts background worker loop task on startup in `lifespan` when `WORKER_AUTO_START_POLLING` is active.
+  - Graceful cancellation and cleanup on process shutdown.
+  - Added `/worker/status` endpoint and included live worker metrics in `/health`.
+  - Updated `/jobs/process-batch` to trigger `run_once()` via the daemon.
+- Configured settings in `apps/worker/app/config.py`:
+  - `WORKER_STALE_JOB_CHECK_INTERVAL_SECONDS = 300.0`
+  - `WORKER_AUTO_START_POLLING = True`
+- Authored comprehensive worker unit tests in `apps/worker/tests/run_tests.py` with 26/26 tests passing (Tests 22–26 covering batch execution, empty queue handling, job dispatch routing, status inspection, and periodic stale job recovery).
+- Verified Quality Gates:
+  - TypeScript: 0 errors
+  - Vitest: 62/62 passing
+  - Worker tests: 26/26 passing
+
+**What was not done:**
+- End-to-end integration test of worker daemon with full photo upload -> detect queue -> face persistence cycle (scheduled for Day 20).
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 20.
 
 
 

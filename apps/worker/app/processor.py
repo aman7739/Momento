@@ -9,13 +9,9 @@ from app.detection import detect_and_embed
 from app.imaging import apply_exif_orientation, generate_thumbnail
 from app.storage import storage_service, StorageService
 from app.jobs import job_engine, JobEngine
+from app.logger import get_logger
 
-try:
-    import structlog
-    logger = structlog.get_logger(__name__)
-except ImportError:
-    import logging
-    logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 
 class PhotoDetectionProcessor:

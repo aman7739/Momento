@@ -4,13 +4,9 @@ Uses FOR UPDATE SKIP LOCKED via Postgres RPCs for concurrency-safe background pr
 """
 from typing import List, Dict, Any, Optional
 from app.config import settings
+from app.logger import get_logger
 
-try:
-    import structlog
-    logger = structlog.get_logger(__name__)
-except ImportError:
-    import logging
-    logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
 
 try:
     from supabase import create_client, Client

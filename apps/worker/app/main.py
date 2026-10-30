@@ -1,8 +1,10 @@
+import asyncio
 from contextlib import asynccontextmanager
 from typing import Optional
 from app.config import settings
 from app.jobs import job_engine
 from app.processor import detection_processor
+from app.daemon import worker_daemon
 from app.models import (
     initialize_model,
     is_model_initialized,
@@ -80,9 +82,25 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         logger.warning("stale_job_reclaim_failed_on_startup", error=str(e))
 
+    # Start background polling daemon (Day 19 / C-ENG-04)
+    daemon_task = None
+    if settings.WORKER_AUTO_START_POLLING and settings.ENVIRONMENT != "test":
+        try:
+            daemon_task = asyncio.create_task(worker_daemon.run_loop())
+            logger.info("background_worker_daemon_task_started")
+        except Exception as e:
+            logger.warning("failed_to_start_background_worker_daemon", error=str(e))
+
     yield
 
     logger.info("worker_shutting_down")
+    worker_daemon.stop()
+    if daemon_task is not None:
+        try:
+            daemon_task.cancel()
+            await asyncio.gather(daemon_task, return_exceptions=True)
+        except Exception as e:
+            logger.warning("daemon_shutdown_exception", error=str(e))
 
 
 app = FastAPI(
@@ -126,8 +144,17 @@ def health(response: Response):
             "version": settings.MODEL_VERSION,
             "initialized": model_ready,
             "embedding_dim": settings.EMBEDDING_DIM
-        }
+        },
+        "worker": worker_daemon.get_status()
     }
+
+
+@app.get("/worker/status")
+def get_worker_status():
+    """
+    Returns live metrics and operational state of the background worker daemon.
+    """
+    return worker_daemon.get_status()
 
 
 @app.get("/")
@@ -143,14 +170,10 @@ def root():
 def process_batch(batch_size: Optional[int] = None):
     """
     Manually triggers one processing cycle for up to batch_size ready detect jobs.
-    Useful for testing or webhook-driven invocations.
+    Useful for testing, debugging, or webhook-driven invocations.
     """
-    claimed = job_engine.claim_jobs(batch_size=batch_size, job_type="detect")
-    results = []
-    for job in claimed:
-        res = detection_processor.process_detect_job(job)
-        results.append(res)
+    processed = worker_daemon.run_once(batch_size=batch_size)
     return {
-        "processed_count": len(results),
-        "results": results
+        "processed_count": processed,
+        "worker_status": worker_daemon.get_status()
     }

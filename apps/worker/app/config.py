@@ -22,6 +22,8 @@ try:
         WORKER_POLL_INTERVAL_SECONDS: float = 2.0
         WORKER_BATCH_SIZE: int = 4
         WORKER_MAX_JOB_ATTEMPTS: int = 3
+        WORKER_STALE_JOB_CHECK_INTERVAL_SECONDS: float = 300.0
+        WORKER_AUTO_START_POLLING: bool = True
 
         model_config = SettingsConfigDict(
             env_file=".env",
@@ -51,6 +53,8 @@ except ImportError:
         WORKER_POLL_INTERVAL_SECONDS: float = float(os.getenv("WORKER_POLL_INTERVAL_SECONDS", "2.0"))
         WORKER_BATCH_SIZE: int = int(os.getenv("WORKER_BATCH_SIZE", "4"))
         WORKER_MAX_JOB_ATTEMPTS: int = int(os.getenv("WORKER_MAX_JOB_ATTEMPTS", "3"))
+        WORKER_STALE_JOB_CHECK_INTERVAL_SECONDS: float = float(os.getenv("WORKER_STALE_JOB_CHECK_INTERVAL_SECONDS", "300.0"))
+        WORKER_AUTO_START_POLLING: bool = os.getenv("WORKER_AUTO_START_POLLING", "true").lower() in ("true", "1", "yes")
 
     settings = FallbackSettings()  # type: ignore
 
