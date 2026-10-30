@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 4 — Enrollment & Matching (In Progress) |
-| **Current Day** | Day 26 complete (Ready for Day 27) |
+| **Current Day** | Day 27 complete (Ready for Day 28) |
 | **Git Tag** | `week-3` |
-| **Last Completed Task** | Day 26: Gallery modular architecture (`PhotoGrid.tsx`, `EmptyState.tsx`, `Lightbox.tsx`), multi-select batch download runner (`downloadBatchPhotos`), guest missing photo feedback pipeline (`guest_inquiries` table, RLS, `submit_guest_inquiry` RPC, `11_guest_feedback_test.sql`) |
-| **Next Action** | Day 27: End-to-end integration testing of full Guest Enrollment & Discovery Flow |
+| **Last Completed Task** | Day 27: Full End-to-End Guest Enrollment & Discovery Flow integration test suite across frontend (`e2e_guest_flow.test.tsx`), backend worker pipeline (Tests 44 & 45 in `run_tests.py`), and database RLS/RPC lifecycle (`12_e2e_enrollment_matching_test.sql`) |
+| **Next Action** | Day 28: Week 4 Quality Gate Certification, Performance Audit, and Git Tag `week-4` |
 | **Blockers** | None |
 
 ---
@@ -23,10 +23,10 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (95/95 passed across 10 test suites) |
+| Web test suite | `npm run test` | ✅ PASS (96/96 passed across 11 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0, 1704 modules transformed) |
-| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests, `07_enrollments_matches_test.sql` 8 tests, `08_save_enrollment_embeddings_test.sql` 8 tests, `09_vector_matching_test.sql` 8 tests, `10_get_my_photos_test.sql` 9 tests, `11_guest_feedback_test.sql` 7 tests) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (43/43 tests passed) |
+| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests, `07_enrollments_matches_test.sql` 8 tests, `08_save_enrollment_embeddings_test.sql` 8 tests, `09_vector_matching_test.sql` 8 tests, `10_get_my_photos_test.sql` 9 tests, `11_guest_feedback_test.sql` 7 tests, `12_e2e_enrollment_matching_test.sql` 12 tests) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (45/45 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.

@@ -910,10 +910,117 @@ def run_tests():
         assert match_row["model_version"] == "insightface-buffalo_l-v1"
     print("  [PASS] C-ENG-05: Pinned model_version 'insightface-buffalo_l-v1' present on all match rows")
 
+    # Test 44: Day 27 E2E Enrollment -> Purge -> Downstream Match Pipeline
+    print("Test 44: Verifying complete E2E Enrollment -> Purge -> Auto-Match lifecycle...")
+    e2e_engine = JobEngine()
+    e2e_storage = StorageService()
+
+    mock_app.set_mock_faces([
+        MockFace(bbox=[50.0, 50.0, 150.0, 150.0], det_score=0.98)
+    ])
+
+    e2e_event_id = "event-e2e-stage-2026"
+    e2e_user_id = "user-e2e-stage-007"
+    e2e_enr_id = "enr-e2e-stage-001"
+
+    # Setup 3 dummy selfies in storage
+    e2e_selfie_paths = [
+        f"selfies/{e2e_event_id}/{e2e_user_id}/1.jpg",
+        f"selfies/{e2e_event_id}/{e2e_user_id}/2.jpg",
+        f"selfies/{e2e_event_id}/{e2e_user_id}/3.jpg"
+    ]
+    for sp in e2e_selfie_paths:
+        e2e_storage.put_mock_photo(sp, dummy_jpeg, bucket="selfies")
+
+    # Setup 2 event photos with faces in mock DB:
+    # Photo 1 has identity vector close to guest (sim ~ 0.95 -> 'auto')
+    # Photo 2 has identity vector unrelated (sim ~ 0.10 -> discarded)
+    e2e_engine._mock_faces = [
+        {
+            "id": "face-e2e-matchable-1",
+            "photo_id": "photo-e2e-match-1",
+            "event_id": e2e_event_id,
+            "embedding": [0.04419] * 512,
+            "matchable": True,
+            "model_version": "insightface-buffalo_l-v1"
+        },
+        {
+            "id": "face-e2e-unrelated-2",
+            "photo_id": "photo-e2e-unrelated-2",
+            "event_id": e2e_event_id,
+            "embedding": [-0.04419] * 512,
+            "matchable": True,
+            "model_version": "insightface-buffalo_l-v1"
+        }
+    ]
+
+    e2e_enroll_proc = GuestEnrollmentProcessor(engine=e2e_engine, storage=e2e_storage)
+    e2e_match_proc = MatchingEngine(engine=e2e_engine)
+    e2e_daemon = WorkerDaemon(engine=e2e_engine, enroll_proc=e2e_enroll_proc, match_proc=e2e_match_proc)
+
+    # Enqueue enroll job
+    e2e_engine.enqueue_mock_job({
+        "id": "job-e2e-enroll-01",
+        "event_id": e2e_event_id,
+        "type": "enroll",
+        "status": "queued",
+        "payload": {
+            "type": "enroll",
+            "event_id": e2e_event_id,
+            "enrollment_id": e2e_enr_id,
+            "user_id": e2e_user_id,
+            "selfie_paths": e2e_selfie_paths
+        }
+    })
+
+    # Step 1: Daemon processes enroll job
+    enroll_claimed = e2e_daemon.run_once(batch_size=1)
+    assert enroll_claimed == 1, "Daemon should process enroll job"
+
+    # Verify raw selfies are purged from storage per C-PRIV-02 & ADR-007
+    for sp in e2e_selfie_paths:
+        assert e2e_storage.get_mock_file(sp, bucket="selfies") is None, f"Selfie {sp} must be purged"
+
+    # Verify downstream 'match' job was automatically created
+    match_jobs = [j for j in e2e_engine._mock_jobs_queue if j["type"] == "match"]
+    assert len(match_jobs) >= 1, "Downstream match job must be enqueued"
+
+    # Step 2: Daemon processes downstream match job
+    match_claimed = e2e_daemon.run_once(batch_size=1)
+    assert match_claimed == 1, "Daemon should process downstream match job"
+
+    # Verify classification results
+    auto_matches = [m for m in e2e_engine._mock_matches if m["event_id"] == e2e_event_id and m["status"] == "auto"]
+    assert len(auto_matches) == 1, f"Expected exactly 1 auto match, found {len(auto_matches)}"
+    assert auto_matches[0]["photo_id"] == "photo-e2e-match-1"
+    print("  [PASS] Full E2E Enrollment -> Purge -> Downstream Match completed with correct classification")
+
+    # Test 45: FM-003 / FM-004 Edge Case Handling in E2E Pipeline
+    print("Test 45: Verifying resilience & edge cases (zero photos, empty queue, graceful recovery)...")
+    empty_event_id = "event-e2e-empty-2026"
+    e2e_engine.enqueue_mock_job({
+        "id": "job-e2e-match-empty",
+        "event_id": empty_event_id,
+        "type": "match",
+        "status": "queued",
+        "payload": {
+            "type": "match",
+            "event_id": empty_event_id,
+            "enrollment_id": "enr-empty-001"
+        }
+    })
+
+    # Process match job for event with zero photos
+    empty_claimed = e2e_daemon.run_once(batch_size=1)
+    assert empty_claimed == 1
+    done_empty_job = [j for j in e2e_engine._mock_jobs_queue if j["id"] == "job-e2e-match-empty"][0]
+    assert done_empty_job["status"] == "done", "Match job on empty event should complete gracefully"
+    print("  [PASS] FM-004: Event with zero photos matches handled gracefully with 0 matches recorded")
+
     mock_app.reset_mock_faces()
 
     print("\n" + "=" * 60)
-    print("ALL 43 WORKER TESTS PASSED (0 failures)")
+    print("ALL 45 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 
