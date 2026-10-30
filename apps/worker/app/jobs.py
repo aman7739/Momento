@@ -106,23 +106,28 @@ class JobEngine:
         job_id: str,
         photo_id: str,
         event_id: str,
-        faces: List[Dict[str, Any]]
+        faces: List[Dict[str, Any]],
+        thumbnail_path: Optional[str] = None
     ) -> Dict[str, Any]:
         """
-        Atomically saves detected faces to public.faces and completes job per C-ENG-03, C-ENG-05, and FM-004.
+        Atomically saves detected faces to public.faces, records thumbnail_path, and completes job per C-ENG-03, C-ENG-05, and FM-004.
         """
         client = self.get_client()
 
         if client is not None:
             try:
-                response = client.rpc("save_photo_faces", {
+                rpc_payload: Dict[str, Any] = {
                     "p_job_id": job_id,
                     "p_photo_id": photo_id,
                     "p_event_id": event_id,
                     "p_faces": faces
-                }).execute()
-                logger.info("faces_saved_and_job_completed", job_id=job_id, faces_count=len(faces))
-                return response.data or {"success": True, "faces_saved": len(faces)}
+                }
+                if thumbnail_path:
+                    rpc_payload["p_thumbnail_path"] = thumbnail_path
+
+                response = client.rpc("save_photo_faces", rpc_payload).execute()
+                logger.info("faces_saved_and_job_completed", job_id=job_id, faces_count=len(faces), thumbnail=thumbnail_path)
+                return response.data or {"success": True, "faces_saved": len(faces), "thumbnail_path": thumbnail_path}
             except Exception as e:
                 logger.error("error_saving_faces_rpc", job_id=job_id, error=str(e))
                 raise
@@ -137,16 +142,19 @@ class JobEngine:
                 **f
             })
 
-        # Complete job in mock queue
+        # Complete job in mock queue and store mock photo metadata
         for job in self._mock_jobs_queue:
             if job.get("id") == job_id:
                 job["status"] = "done"
+                if thumbnail_path:
+                    job["thumbnail_path"] = thumbnail_path
 
         return {
             "success": True,
             "photo_id": photo_id,
             "job_id": job_id,
-            "faces_saved": len(faces)
+            "faces_saved": len(faces),
+            "thumbnail_path": thumbnail_path
         }
 
     def fail_job(

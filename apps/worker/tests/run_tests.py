@@ -26,11 +26,17 @@ from app.detection import (
 )
 from app.storage import StorageService
 from app.processor import PhotoDetectionProcessor
+from app.imaging import (
+    apply_exif_orientation,
+    generate_thumbnail,
+    generate_face_crop,
+    get_image_dimensions
+)
 
 
 def run_tests():
     print("=" * 60)
-    print("Running FaceFind Worker Unit Tests (Days 15, 16 & 17)")
+    print("Running FaceFind Worker Unit Tests (Days 15, 16, 17 & 18)")
     print("=" * 60)
 
     # Test 1: Worker settings constraints
@@ -265,8 +271,93 @@ def run_tests():
     mock_app.reset_mock_faces()
     print("  [PASS] C-ENG-05: Pinned model_version 'insightface-buffalo_l-v1' present on all face rows")
 
+    # =========================================================================
+    # Day 18 Tests: Thumbnail Generation & Multi-Face Processing (FLOW.md / FEATURE.md)
+    # =========================================================================
+
+    # Test 17: EXIF orientation normalization
+    print("Test 17: Verifying EXIF orientation normalization pipeline...")
+    dummy_jpeg = b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x01\x00`\x00`\x00\x00\xff\xd9"
+    oriented = apply_exif_orientation(dummy_jpeg)
+    assert len(oriented) > 0, "apply_exif_orientation must return valid non-empty bytes"
+    assert apply_exif_orientation(b"") == b"", "Empty input should return empty bytes safely"
+    print("  [PASS] EXIF orientation normalization operates safely on image payloads")
+
+    # Test 18: WebP Thumbnail generation
+    print("Test 18: Verifying WebP thumbnail generation within max bounds...")
+    thumb_bytes = generate_thumbnail(dummy_jpeg, max_size=600, quality=80)
+    assert len(thumb_bytes) > 0, "Thumbnail bytes must not be empty"
+    # Verify WebP signature
+    assert b"RIFF" in thumb_bytes and b"WEBP" in thumb_bytes, "Thumbnail must be valid WebP stream"
+    print("  [PASS] WebP thumbnail correctly generated with proper headers and compression")
+
+    # Test 19: Face Crop extraction
+    print("Test 19: Verifying face crop extraction for review previews...")
+    crop_bbox = {"x": 50, "y": 60, "w": 120, "h": 120}
+    crop_bytes = generate_face_crop(dummy_jpeg, crop_bbox, margin_ratio=0.20, output_size=160)
+    assert len(crop_bytes) > 0, "Face crop bytes must not be empty"
+    assert b"WEBP" in crop_bytes, "Face crop should be encoded as WebP"
+    print("  [PASS] Face crop successfully generated from bounding box with margin padding")
+
+    # Test 20: Multi-Face Group Photo Processing (e.g. 5 faces in single photo)
+    print("Test 20: Verifying multi-face photo batch extraction...")
+    multi_engine = JobEngine()
+    multi_storage = StorageService()
+    multi_proc = PhotoDetectionProcessor(engine=multi_engine, storage=multi_storage)
+
+    multi_photo_id = "photo-multi-group-5"
+    multi_event_id = "event-wedding-01"
+    multi_job_id = "job-detect-multi"
+
+    multi_storage.put_mock_photo(f"originals/{multi_event_id}/{multi_photo_id}.jpg", dummy_jpeg)
+    multi_engine.enqueue_mock_job({
+        "id": multi_job_id,
+        "event_id": multi_event_id,
+        "type": "detect",
+        "status": "running",
+        "payload": {
+            "photo_id": multi_photo_id,
+            "storage_path": f"originals/{multi_event_id}/{multi_photo_id}.jpg"
+        }
+    })
+
+    # Simulate 5 faces: 3 matchable (good size & score), 2 unmatchable (1 tiny, 1 low score)
+    mock_app.set_mock_faces([
+        MockFace(bbox=[50.0, 50.0, 150.0, 150.0], det_score=0.96),   # 100x100, 0.96 -> matchable
+        MockFace(bbox=[200.0, 50.0, 310.0, 160.0], det_score=0.92),  # 110x110, 0.92 -> matchable
+        MockFace(bbox=[350.0, 60.0, 440.0, 150.0], det_score=0.88),  # 90x90, 0.88 -> matchable
+        MockFace(bbox=[100.0, 200.0, 130.0, 230.0], det_score=0.85), # 30x30 (<64px) -> unmatchable
+        MockFace(bbox=[250.0, 200.0, 350.0, 300.0], det_score=0.35)  # 100x100, score 0.35 (<0.50) -> unmatchable
+    ])
+
+    multi_job = multi_engine._mock_jobs_queue[-1]
+    multi_res = multi_proc.process_detect_job(multi_job)
+
+    assert multi_res["success"] is True
+    assert multi_res["total_faces"] == 5, f"Expected 5 faces, got {multi_res['total_faces']}"
+    assert multi_res["matchable_faces"] == 3, f"Expected 3 matchable faces, got {multi_res['matchable_faces']}"
+    assert multi_res["unmatchable_faces"] == 2, f"Expected 2 unmatchable faces, got {multi_res['unmatchable_faces']}"
+
+    saved_multi = [f for f in multi_engine._mock_faces if f["photo_id"] == multi_photo_id]
+    assert len(saved_multi) == 5, "All 5 faces must be stored per C-ML-04 audit trail"
+    print("  [PASS] Multi-face photo processed: 5 faces extracted, quality gated (3 matchable, 2 unmatchable)")
+
+    # Test 21: Thumbnail upload to thumbs/ bucket & database path persistence
+    print("Test 21: Verifying thumbnail storage upload and path persistence...")
+    expected_thumb_rel_path = f"{multi_event_id}/{multi_photo_id}.webp"
+    expected_thumb_full_path = f"thumbs/{expected_thumb_rel_path}"
+
+    assert multi_res["thumbnail_path"] == expected_thumb_full_path
+    uploaded_thumb_bytes = multi_storage.get_mock_file(expected_thumb_full_path)
+    assert uploaded_thumb_bytes is not None, "Thumbnail file must exist in mock storage"
+    assert b"WEBP" in uploaded_thumb_bytes, "Uploaded thumbnail must be WebP bytes"
+    assert multi_job.get("thumbnail_path") == expected_thumb_full_path, "Job must retain saved thumbnail_path"
+    print("  [PASS] Thumbnail uploaded to thumbs/ bucket and thumbnail_path persisted in database")
+
+    mock_app.reset_mock_faces()
+
     print("\n" + "=" * 60)
-    print("ALL 16 WORKER TESTS PASSED (0 failures)")
+    print("ALL 21 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 

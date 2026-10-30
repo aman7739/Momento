@@ -25,8 +25,8 @@
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
 | Web test suite | `npm run test` | ✅ PASS (62/62 passed across 7 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0) |
-| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (16/16 tests passed) |
+| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (21/21 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
@@ -493,6 +493,35 @@
 
 **Blockers / Decisions needed:**
 - None. Ready for Day 18.
+
+### Day 18 — 2026-10-30
+**What was done:**
+- Authored migration `supabase/migrations/20261011000000_save_faces_thumbnail.sql`:
+  - Enhanced `public.save_photo_faces` RPC signature to accept `p_thumbnail_path TEXT DEFAULT NULL`.
+  - Atomically updates `photos.thumbnail_path` to the generated WebP path while inserting faces and marking job/photo as 'done'.
+  - Maintains C-ENG-03 idempotency and FM-004 zero-face handling.
+- Built image processing module in `apps/worker/app/imaging.py`:
+  - `apply_exif_orientation`: Reads EXIF tag orientation (1–8) and transposes image to upright orientation, preventing rotated/sideways faces.
+  - `generate_thumbnail`: Generates compressed WebP thumbnails preserving aspect ratio within 600x600px bounds.
+  - `generate_face_crop`: Crops face bounding box with 20% margin padding and square resize for review queue avatars and inspection.
+  - `get_image_dimensions`: Returns width and height with graceful fallback.
+- Updated Storage Service in `apps/worker/app/storage.py`:
+  - `upload_thumbnail`: Uploads WebP thumbnail bytes to Supabase Storage private `thumbs` bucket at `{event_id}/{photo_id}.webp`.
+  - `get_mock_file`: Supports verification of uploaded files in testing.
+- Updated Detection Processor in `apps/worker/app/processor.py`:
+  - Orchestrates EXIF correction, WebP thumbnail generation and storage upload, multi-face detection, quality gating, and database persistence with `thumbnail_path`.
+- Authored pgTAP SQL test suite `supabase/tests/06_thumbnail_faces_test.sql` (6 tests covering multi-face saving, `thumbnail_path` persistence, and zero-face thumbnail updates).
+- Authored comprehensive worker test suite in `apps/worker/tests/run_tests.py` with 21/21 tests passing (Tests 17–21 covering EXIF normalization, WebP thumbnailing, face crop extraction, multi-face group photo extraction, and thumbnail upload/persistence).
+- Verified Quality Gates:
+  - TypeScript: 0 errors
+  - Vitest: 62/62 passing
+  - Worker tests: 21/21 passing
+
+**What was not done:**
+- Worker polling daemon and batch scheduling loop (scheduled for Day 19).
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 19.
 
 
 

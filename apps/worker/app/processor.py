@@ -6,6 +6,7 @@ and atomic database persistence.
 from typing import Dict, Any, Optional
 from app.config import settings
 from app.detection import detect_and_embed
+from app.imaging import apply_exif_orientation, generate_thumbnail
 from app.storage import storage_service, StorageService
 from app.jobs import job_engine, JobEngine
 
@@ -63,18 +64,27 @@ class PhotoDetectionProcessor:
             # 1. Download image bytes from Storage
             image_bytes = self.storage.download_photo(storage_path)
 
-            # 2. Run face detection and embedding pipeline
-            detected_faces = detect_and_embed(image_bytes)
+            # 2. Fix EXIF orientation (FLOW.md Step 4)
+            oriented_bytes = apply_exif_orientation(image_bytes)
 
-            # 3. Format faces into records matching faces table schema
+            # 3. Generate WebP thumbnail and upload to thumbs/ bucket (FLOW.md Step 5 & 6)
+            thumbnail_rel_path = f"{event_id}/{photo_id}.webp"
+            thumbnail_bytes = generate_thumbnail(oriented_bytes, max_size=600, quality=80)
+            thumbnail_full_path = self.storage.upload_thumbnail(thumbnail_bytes, thumbnail_rel_path)
+
+            # 4. Run face detection and embedding pipeline
+            detected_faces = detect_and_embed(oriented_bytes)
+
+            # 5. Format faces into records matching faces table schema
             faces_payload = [face.to_dict() for face in detected_faces]
 
-            # 4. Save faces atomically and complete job (handles 0 faces per FM-004 & idempotency C-ENG-03)
+            # 6. Save faces and thumbnail_path atomically and complete job (handles 0 faces per FM-004 & idempotency C-ENG-03)
             save_result = self.engine.save_photo_faces(
                 job_id=job_id,
                 photo_id=photo_id,
                 event_id=event_id,
-                faces=faces_payload
+                faces=faces_payload,
+                thumbnail_path=thumbnail_full_path
             )
 
             matchable_count = sum(1 for f in detected_faces if f.matchable)
@@ -84,6 +94,7 @@ class PhotoDetectionProcessor:
                 "detect_job_processed_successfully",
                 job_id=job_id,
                 photo_id=photo_id,
+                thumbnail_path=thumbnail_full_path,
                 total_faces=len(detected_faces),
                 matchable_faces=matchable_count,
                 unmatchable_faces=unmatchable_count
@@ -93,6 +104,7 @@ class PhotoDetectionProcessor:
                 "success": True,
                 "job_id": job_id,
                 "photo_id": photo_id,
+                "thumbnail_path": thumbnail_full_path,
                 "total_faces": len(detected_faces),
                 "matchable_faces": matchable_count,
                 "unmatchable_faces": unmatchable_count,

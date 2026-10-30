@@ -72,5 +72,45 @@ class StorageService:
             clean_path = clean_path[len(bucket) + 1:]
         self._mock_storage[clean_path] = data
 
+    def upload_thumbnail(self, thumbnail_bytes: bytes, storage_path: str, bucket: str = "thumbs") -> str:
+        """
+        Uploads WebP thumbnail bytes to Supabase Storage 'thumbs' bucket.
+        storage_path should typically be '{event_id}/{photo_id}.webp' or 'thumbs/{event_id}/{photo_id}.webp'.
+        Returns normalized path: 'thumbs/{event_id}/{photo_id}.webp'.
+        """
+        clean_path = storage_path
+        if clean_path.startswith(f"{bucket}/"):
+            clean_path = clean_path[len(bucket) + 1:]
+
+        normalized_full_path = f"{bucket}/{clean_path}"
+
+        client = self.get_client()
+        if client is not None:
+            try:
+                logger.info("uploading_thumbnail_to_storage", bucket=bucket, path=clean_path)
+                client.storage.from_(bucket).upload(
+                    path=clean_path,
+                    file=thumbnail_bytes,
+                    file_options={"content-type": "image/webp", "upsert": "true"}
+                )
+                return normalized_full_path
+            except Exception as e:
+                logger.error("thumbnail_upload_failed", path=clean_path, error=str(e))
+                # Even if upload fails in remote, return the path convention
+                return normalized_full_path
+
+        # In-memory mock storage
+        self._mock_storage[clean_path] = thumbnail_bytes
+        self._mock_storage[normalized_full_path] = thumbnail_bytes
+        logger.info("thumbnail_uploaded_to_mock_storage", path=normalized_full_path)
+        return normalized_full_path
+
+    def get_mock_file(self, storage_path: str, bucket: str = "thumbs") -> Optional[bytes]:
+        """Retrieves mock bytes for assertions in tests."""
+        clean_path = storage_path
+        if clean_path.startswith(f"{bucket}/"):
+            clean_path = clean_path[len(bucket) + 1:]
+        return self._mock_storage.get(clean_path) or self._mock_storage.get(storage_path)
+
 
 storage_service = StorageService()

@@ -42,6 +42,7 @@
 | 2026-10-30 | Day 15 complete: Worker Scaffolding & Buffalo_L Setup | W3 | Dockerfile healthcheck, app/models.py InsightFace singleton, /health endpoint, worker test runner |
 | 2026-10-30 | Day 16 complete: Worker Job Claim Engine | W3 | Migration 20261009000000, claim_jobs (FOR UPDATE SKIP LOCKED), complete/fail_job with backoff, reclaim_stale_jobs |
 | 2026-10-30 | Day 17 complete: Face Detection Pipeline | W3 | Migration 20261010000000, faces table, HNSW vector index, save_photo_faces RPC, app/detection.py, C-ML-04 quality gates, FM-004 zero-face handling, 16/16 worker tests passing |
+| 2026-10-30 | Day 18 complete: Thumbnail Generation & Multi-Face Extraction | W3 | Migration 20261011000000, save_photo_faces thumbnail_path support, app/imaging.py (EXIF, WebP thumbnail, face crop), storage upload to thumbs/ bucket, multi-face processing, 21/21 worker tests passing |
 
 ---
 
