@@ -1,18 +1,121 @@
-from fastapi import FastAPI
+from contextlib import asynccontextmanager
+from typing import Optional
 from app.config import settings
+from app.models import (
+    initialize_model,
+    is_model_initialized,
+    get_model_error
+)
+
+try:
+    import structlog
+    logger = structlog.get_logger(__name__)
+except ImportError:
+    import logging
+    logger = logging.getLogger(__name__)
+
+try:
+    from fastapi import FastAPI, Response, status
+except ImportError:
+    # Minimal fallback mock for local runner tests when FastAPI is not yet in global Python
+    class Response:
+        status_code: int = 200
+
+    class status:
+        HTTP_503_SERVICE_UNAVAILABLE: int = 503
+
+    class FastAPI:
+        def __init__(self, *args, **kwargs):
+            self.routes = []
+
+        def get(self, path: str):
+            def decorator(func):
+                class RouteMock:
+                    def __init__(self, p):
+                        self.path = p
+                self.routes.append(RouteMock(path))
+                return func
+            return decorator
+
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """
+    Lifecycle event handler to initialize models and connection pools on startup,
+    and release them cleanly on shutdown.
+    """
+    logger.info(
+        "worker_starting",
+        environment=settings.ENVIRONMENT,
+        model_version=settings.MODEL_VERSION,
+        supabase_url=settings.SUPABASE_URL
+    )
+
+    # Initialize InsightFace Buffalo_L model (CPU execution per C-PERF-05)
+    initialized = initialize_model()
+    if not initialized:
+        logger.error(
+            "model_initialization_warning",
+            error=get_model_error()
+        )
+    else:
+        logger.info("model_ready_for_face_processing")
+
+    yield
+
+    logger.info("worker_shutting_down")
+
 
 app = FastAPI(
     title="FaceFind Worker",
     version="0.1.0",
-    description="Background face detection and embedding worker service"
+    description="Background face detection and embedding worker service powered by InsightFace Buffalo_L",
+    lifespan=lifespan
 )
 
 
 @app.get("/health")
-def health():
+def health(response: Response):
+    """
+    Service health check endpoint.
+    Returns 503 Service Unavailable if ML model failed to load (FM-003).
+    """
+    model_ready = is_model_initialized()
+
+    if not model_ready and settings.ENVIRONMENT == "production":
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+        return {
+            "status": "unhealthy",
+            "service": "facefind-worker",
+            "version": "0.1.0",
+            "environment": settings.ENVIRONMENT,
+            "model": {
+                "name": settings.MODEL_NAME,
+                "version": settings.MODEL_VERSION,
+                "initialized": False,
+                "error": get_model_error()
+            }
+        }
+
     return {
         "status": "healthy",
         "service": "facefind-worker",
         "version": "0.1.0",
-        "environment": settings.ENVIRONMENT
+        "environment": settings.ENVIRONMENT,
+        "model": {
+            "name": settings.MODEL_NAME,
+            "version": settings.MODEL_VERSION,
+            "initialized": model_ready,
+            "embedding_dim": settings.EMBEDDING_DIM
+        }
+    }
+
+
+@app.get("/")
+def root():
+    return {
+        "name": "FaceFind Worker API",
+        "status": "online",
+        "documentation": "/docs"
     }

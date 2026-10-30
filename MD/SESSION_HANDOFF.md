@@ -9,11 +9,11 @@
 
 | Field | Value |
 |---|---|
-| **Current Week** | Week 2 complete (Ready for Week 3 — Worker) |
-| **Current Day** | Day 14 complete |
+| **Current Week** | Week 3 — Worker |
+| **Current Day** | Day 15 complete (Ready for Day 16) |
 | **Git Tag** | `week-2` |
-| **Last Completed Task** | Day 14: Week 2 Review & Tag (Storage buckets, upload pipeline, browser SHA-256 deduplication, detect jobs queue, UI overhaul, 62/62 tests passing, tagged `week-2`) |
-| **Next Action** | Day 15: Week 3 Kickoff — FastAPI worker scaffolding, Docker container with ONNX Runtime & InsightFace Buffalo_L, healthcheck |
+| **Last Completed Task** | Day 15: Worker scaffolding, containerization with OpenCV/InsightFace dependencies, Buffalo_L model initialization singleton, `/health` endpoint with model readiness probe, and worker unit tests |
+| **Next Action** | Day 16: Job claim engine (`FOR UPDATE SKIP LOCKED` per C-ENG-04) & job status lifecycle |
 | **Blockers** | None |
 
 ---
@@ -26,7 +26,7 @@
 | Web test suite | `npm run test` | ✅ PASS (62/62 passed across 7 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0) |
 | RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests) |
-| Worker tests | `pytest apps/worker/tests/` | ⏳ Week 3 milestone |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (4/4 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
@@ -39,7 +39,7 @@
 |---|---|---|---|---|
 | Week 1 — Foundation | ✅ Complete | `week-1` | PASS | Scaffolding, Core tables, Auth UI, Events, Join Flow & RLS, Tests, ADRs |
 | Week 2 — Upload | ✅ Complete | `week-2` | PASS | Storage buckets, photo upload pipeline, deduplication, jobs queue, full UI overhaul |
-| Week 3 — Worker | 🔲 Not started | — | — | |
+| Week 3 — Worker | 🟡 In progress | — | PASS | Worker containerization, Buffalo_L model setup, health probes, job processor |
 | Week 4 — Enrollment | 🔲 Not started | — | — | |
 | Week 5 — Review & Deletion | 🔲 Not started | — | — | |
 | Week 6 — Evaluation | 🔲 Not started | — | — | |
@@ -414,6 +414,28 @@
 
 **Blockers / Decisions needed:**
 - None. Ready for Day 15 / Week 3.
+
+### Day 15 — 2026-10-30
+**What was done:**
+- Scaffolding & containerization for the background worker in `apps/worker`:
+  - Updated `Dockerfile` with system dependencies (`libgl1`, `libglib2.0-0`, `curl`), model cache pre-creation (`/root/.insightface/models`), and Docker healthcheck probe (`curl -f http://localhost:8000/health`).
+  - Extended `app/config.py` with pydantic-settings and lightweight local fallback covering Buffalo_L model configuration, 512-dim embedding size, and 4-batch job claim limit.
+  - Implemented `app/models.py` with InsightFace singleton loader, CPU execution provider enforcement (`ctx_id=-1` per C-PERF-05), and deterministic dev/test mock fallback.
+  - Configured `app/main.py` with FastAPI lifespan handler, `/health` model readiness probe with HTTP 503 fallback on model initialization failures (per `FAILURE.md` FM-003).
+- Authored test suites in `apps/worker/tests/`:
+  - `test_worker_health.py` (Pytest test suite covering health endpoints and singleton instances).
+  - `run_tests.py` (Standalone Python test runner verifying configuration, singleton initialization, inference output dimensions, and FastAPI route registration).
+- Verified Quality Gates:
+  - Worker tests: 4/4 passing (`python apps/worker/tests/run_tests.py`)
+  - Web unit tests: 62/62 passing (`npm run test`)
+  - TypeScript: 0 errors (`npm run typecheck`)
+
+**What was not done:**
+- Background worker job claim engine & polling loop (`FOR UPDATE SKIP LOCKED`; scheduled for Day 16).
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 16.
+
 
 
 

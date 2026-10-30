@@ -1,15 +1,56 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
+import os
+from typing import Optional
 
+try:
+    from pydantic_settings import BaseSettings, SettingsConfigDict
 
-class Settings(BaseSettings):
-    SUPABASE_URL: str = "http://127.0.0.1:54321"
-    SUPABASE_SERVICE_KEY: str = ""
-    DATABASE_URL: str = "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
-    PORT: int = 8000
-    ENVIRONMENT: str = "development"
-    LOG_LEVEL: str = "INFO"
+    class Settings(BaseSettings):
+        SUPABASE_URL: str = "http://127.0.0.1:54321"
+        SUPABASE_SERVICE_KEY: str = ""
+        DATABASE_URL: str = "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
 
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+        PORT: int = 8000
+        ENVIRONMENT: str = "development"
+        LOG_LEVEL: str = "INFO"
 
+        MODEL_NAME: str = "buffalo_l"
+        MODEL_VERSION: str = "insightface-buffalo_l-v1"
+        DETECTION_SCORE_THRESHOLD: float = 0.50
+        EMBEDDING_DIM: int = 512
+        DETECTION_INPUT_SIZE: int = 640
 
-settings = Settings()
+        WORKER_POLL_INTERVAL_SECONDS: float = 2.0
+        WORKER_BATCH_SIZE: int = 4
+        WORKER_MAX_JOB_ATTEMPTS: int = 3
+
+        model_config = SettingsConfigDict(
+            env_file=".env",
+            env_file_encoding="utf-8",
+            extra="ignore"
+        )
+
+    settings = Settings()
+
+except ImportError:
+    # Lightweight fallback for local environments without pydantic-settings
+    class FallbackSettings:
+        SUPABASE_URL: str = os.getenv("SUPABASE_URL", "http://127.0.0.1:54321")
+        SUPABASE_SERVICE_KEY: str = os.getenv("SUPABASE_SERVICE_KEY", "")
+        DATABASE_URL: str = os.getenv("DATABASE_URL", "postgresql://postgres:postgres@127.0.0.1:54322/postgres")
+
+        PORT: int = int(os.getenv("PORT", "8000"))
+        ENVIRONMENT: str = os.getenv("ENVIRONMENT", "development")
+        LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
+
+        MODEL_NAME: str = os.getenv("MODEL_NAME", "buffalo_l")
+        MODEL_VERSION: str = os.getenv("MODEL_VERSION", "insightface-buffalo_l-v1")
+        DETECTION_SCORE_THRESHOLD: float = float(os.getenv("DETECTION_SCORE_THRESHOLD", "0.50"))
+        EMBEDDING_DIM: int = int(os.getenv("EMBEDDING_DIM", "512"))
+        DETECTION_INPUT_SIZE: int = int(os.getenv("DETECTION_INPUT_SIZE", "640"))
+
+        WORKER_POLL_INTERVAL_SECONDS: float = float(os.getenv("WORKER_POLL_INTERVAL_SECONDS", "2.0"))
+        WORKER_BATCH_SIZE: int = int(os.getenv("WORKER_BATCH_SIZE", "4"))
+        WORKER_MAX_JOB_ATTEMPTS: int = int(os.getenv("WORKER_MAX_JOB_ATTEMPTS", "3"))
+
+    settings = FallbackSettings()  # type: ignore
+

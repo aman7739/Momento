@@ -39,6 +39,7 @@
 | 2026-10-29 | Day 12 complete: Upload Completion & Jobs Queue | W2 | Migration 20261008000000, complete_photo_upload, complete_upload_batch, get_event_photo_stats, 46/46 tests passing |
 | 2026-10-29 | Day 13 complete: Upload Test Suite & Edge Cases | W2 | upload_edge_cases.test.ts, zero-byte rejection, 50MB bounds, network drops, HTTP 403, 62/62 tests passing |
 | 2026-10-30 | Week 2 complete — `git tag week-2` | W2 | All 7 days of Week 2 completed, certified with quality gates, tagged week-2 |
+| 2026-10-30 | Day 15 complete: Worker Scaffolding & Buffalo_L Setup | W3 | Dockerfile healthcheck, app/models.py InsightFace singleton, /health endpoint, worker test runner |
 
 ---
 
