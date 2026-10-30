@@ -10,6 +10,7 @@ from typing import Dict, Any, Optional
 from app.config import settings
 from app.jobs import job_engine, JobEngine
 from app.processor import detection_processor, PhotoDetectionProcessor
+from app.metrics import worker_metrics
 from app.logger import get_logger
 
 logger = get_logger(__name__)
@@ -157,7 +158,8 @@ class WorkerDaemon:
             "last_poll_at": self.last_poll_at,
             "last_job_at": self.last_job_at,
             "poll_interval_seconds": settings.WORKER_POLL_INTERVAL_SECONDS,
-            "batch_size": settings.WORKER_BATCH_SIZE
+            "batch_size": settings.WORKER_BATCH_SIZE,
+            "performance": worker_metrics.get_summary()
         }
 
 

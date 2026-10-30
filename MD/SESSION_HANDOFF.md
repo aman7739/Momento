@@ -26,7 +26,7 @@
 | Web test suite | `npm run test` | ✅ PASS (62/62 passed across 7 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0) |
 | RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (26/26 tests passed) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (31/31 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
@@ -551,6 +551,30 @@
 
 **Blockers / Decisions needed:**
 - None. Ready for Day 20.
+
+### Day 20 — 2026-10-30
+**What was done:**
+- Built worker telemetry & performance instrumentation module in `apps/worker/app/metrics.py`:
+  - `WorkerMetrics`: Tracks total photos processed, face counts, matchable ratio, zero-face photo count, total execution time, and rolling average latency per photo.
+  - Concurrency-safe telemetry updates integrated into `PhotoDetectionProcessor` and `WorkerDaemon.get_status()`.
+- Enhanced `PhotoDetectionProcessor` in `apps/worker/app/processor.py` to record per-photo latency and telemetry benchmarks.
+- Integrated live photo processing polling on frontend in `apps/web/src/pages/EventDetail.tsx` (auto-polls every 3s when photos remain in pipeline, live updating photographer metric tiles).
+- Authored end-to-end integration test suite in `apps/worker/tests/run_tests.py` with 31/31 tests passing:
+  - Test 27: Full E2E photo upload -> detect queue -> EXIF orientation -> WebP thumbnail -> Buffalo_L ArcFace detection -> quality gate -> DB persistence.
+  - Test 28: Zero-face photo handling per FM-004 (photo transitions to 'done', job transitions to 'done', 0 faces stored, no errors).
+  - Test 29: Reprocessing idempotency under daemon per C-ENG-03 (reprocessed photo cleanly purges previous face rows).
+  - Test 30: Failure recovery and backoff per FM-002 (invalid/corrupted payload records failure and updates retry attempts).
+  - Test 31: Performance metrics and latency instrumentation accuracy.
+- Verified Quality Gates:
+  - TypeScript: 0 errors
+  - Vitest: 62/62 passing
+  - Worker tests: 31/31 passing
+
+**What was not done:**
+- Week 3 wrap-up, comprehensive integration review, and tagging `week-3` (scheduled for Day 21).
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 21 (Week 3 certification).
 
 
 

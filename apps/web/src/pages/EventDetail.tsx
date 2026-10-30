@@ -36,6 +36,18 @@ export const EventDetail: React.FC = () => {
     }
   }, [id, fetchEvent, fetchEventMembers, fetchPhotoStats])
 
+  // Real-time photo processing polling when jobs are in pipeline (Day 20)
+  useEffect(() => {
+    if (!id || !photoStats) return
+    const inPipeline = (photoStats.queued || 0) + (photoStats.processing || 0) + (photoStats.uploaded || 0)
+    if (inPipeline > 0) {
+      const timer = setInterval(() => {
+        fetchPhotoStats(id)
+      }, 3000)
+      return () => clearInterval(timer)
+    }
+  }, [id, photoStats, fetchPhotoStats])
+
   const handleApprove = async (memberId: string) => {
     setActionLoading(memberId)
     await approveMember(memberId)

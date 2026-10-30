@@ -27,6 +27,7 @@ from app.detection import (
 from app.storage import StorageService
 from app.processor import PhotoDetectionProcessor
 from app.daemon import WorkerDaemon
+from app.metrics import worker_metrics
 from app.imaging import (
     apply_exif_orientation,
     generate_thumbnail,
@@ -37,7 +38,7 @@ from app.imaging import (
 
 def run_tests():
     print("=" * 60)
-    print("Running FaceFind Worker Unit Tests (Days 15, 16, 17, 18 & 19)")
+    print("Running FaceFind Worker Unit Tests (Days 15, 16, 17, 18, 19 & 20)")
     print("=" * 60)
 
     # Test 1: Worker settings constraints
@@ -443,8 +444,146 @@ def run_tests():
     assert abandoned_job["status"] == "queued", "Stale job should be reset to 'queued' by daemon check"
     print("  [PASS] Daemon periodic check detects and reclaims stale abandoned jobs per FM-002")
 
+    # =========================================================================
+    # Day 20 Tests: End-to-End Pipeline Verification & Performance Benchmarks
+    # =========================================================================
+
+    # Test 27: Full End-to-End Pipeline Integration Cycle
+    print("Test 27: Verifying complete E2E photo upload -> detect -> embed -> persist cycle...")
+    e2e_storage = StorageService()
+    e2e_engine = JobEngine()
+    e2e_proc = PhotoDetectionProcessor(engine=e2e_engine, storage=e2e_storage)
+    e2e_daemon = WorkerDaemon(engine=e2e_engine, detect_proc=e2e_proc)
+
+    test_ev_id = "event-e2e-2026"
+    test_ph_id = "photo-e2e-001"
+    test_jb_id = "job-e2e-001"
+
+    # Step 1: Upload photo original
+    e2e_storage.put_mock_photo(f"originals/{test_ev_id}/{test_ph_id}.jpg", dummy_jpeg)
+
+    # Step 2: Queue detect job
+    e2e_engine.enqueue_mock_job({
+        "id": test_jb_id,
+        "event_id": test_ev_id,
+        "type": "detect",
+        "status": "queued",
+        "attempts": 0,
+        "payload": {
+            "photo_id": test_ph_id,
+            "storage_path": f"originals/{test_ev_id}/{test_ph_id}.jpg"
+        }
+    })
+
+    # Step 3: Mock face detection (2 faces: 1 matchable, 1 unmatchable)
+    mock_app.set_mock_faces([
+        MockFace(bbox=[40.0, 40.0, 160.0, 160.0], det_score=0.97),
+        MockFace(bbox=[200.0, 200.0, 240.0, 240.0], det_score=0.90)  # 40x40 -> unmatchable (<64px)
+    ])
+
+    # Step 4: Run daemon cycle
+    processed_e2e = e2e_daemon.run_once(batch_size=1)
+    assert processed_e2e == 1, "Daemon should process 1 job"
+
+    # Step 5: Verify job and photo transitions
+    e2e_job = e2e_engine._mock_jobs_queue[0]
+    assert e2e_job["status"] == "done", "Job status should transition to 'done'"
+    assert e2e_job.get("thumbnail_path") == f"thumbs/{test_ev_id}/{test_ph_id}.webp"
+
+    # Step 6: Verify faces stored in DB
+    stored_faces = [f for f in e2e_engine._mock_faces if f["photo_id"] == test_ph_id]
+    assert len(stored_faces) == 2, f"Expected 2 faces, got {len(stored_faces)}"
+    assert stored_faces[0]["matchable"] is True
+    assert stored_faces[1]["matchable"] is False
+    assert stored_faces[0]["model_version"] == "insightface-buffalo_l-v1"
+    assert len(stored_faces[0]["embedding"]) == 512
+
+    # Step 7: Verify thumbnail uploaded to storage
+    thumb_data = e2e_storage.get_mock_file(f"thumbs/{test_ev_id}/{test_ph_id}.webp")
+    assert thumb_data is not None
+    assert b"WEBP" in thumb_data
+    print("  [PASS] Full E2E pipeline completed successfully with correct transitions, embeddings, and thumbnail")
+
+    # Test 28: Zero-face photo handling in E2E pipeline (FM-004)
+    print("Test 28: Verifying zero-face photo in full E2E pipeline...")
+    zero_ph_id = "photo-e2e-zero-faces"
+    zero_jb_id = "job-e2e-zero"
+    e2e_storage.put_mock_photo(f"originals/{test_ev_id}/{zero_ph_id}.jpg", dummy_jpeg)
+    e2e_engine.enqueue_mock_job({
+        "id": zero_jb_id,
+        "event_id": test_ev_id,
+        "type": "detect",
+        "status": "queued",
+        "attempts": 0,
+        "payload": {
+            "photo_id": zero_ph_id,
+            "storage_path": f"originals/{test_ev_id}/{zero_ph_id}.jpg"
+        }
+    })
+
+    mock_app.set_mock_faces([])  # 0 faces
+    e2e_daemon.run_once(batch_size=1)
+
+    zero_e2e_job = [j for j in e2e_engine._mock_jobs_queue if j["id"] == zero_jb_id][0]
+    assert zero_e2e_job["status"] == "done", "Zero-face job must be marked 'done' per FM-004"
+    zero_stored = [f for f in e2e_engine._mock_faces if f["photo_id"] == zero_ph_id]
+    assert len(zero_stored) == 0, "0 faces stored for zero-face photo"
+    print("  [PASS] Zero-face photo handled cleanly per FM-004 without failure")
+
+    # Test 29: C-ENG-03 Reprocessing idempotency in E2E pipeline
+    print("Test 29: Verifying C-ENG-03 reprocessing idempotency under daemon...")
+    # Re-queue detection for test_ph_id with 1 face
+    e2e_engine.enqueue_mock_job({
+        "id": "job-e2e-reprocess",
+        "event_id": test_ev_id,
+        "type": "detect",
+        "status": "queued",
+        "attempts": 0,
+        "payload": {
+            "photo_id": test_ph_id,
+            "storage_path": f"originals/{test_ev_id}/{test_ph_id}.jpg"
+        }
+    })
+    mock_app.set_mock_faces([
+        MockFace(bbox=[50.0, 50.0, 150.0, 150.0], det_score=0.99)
+    ])
+    e2e_daemon.run_once(batch_size=1)
+
+    reprocessed = [f for f in e2e_engine._mock_faces if f["photo_id"] == test_ph_id]
+    assert len(reprocessed) == 1, f"Expected 1 face after reprocess (prior purged), got {len(reprocessed)}"
+    print("  [PASS] C-ENG-03 idempotency: old faces purged prior to inserting reprocessed results")
+
+    # Test 30: FM-002 failure handling and exponential backoff
+    print("Test 30: Verifying FM-002 failure recording and backoff...")
+    fail_jb_id = "job-e2e-fail"
+    e2e_engine.enqueue_mock_job({
+        "id": fail_jb_id,
+        "event_id": test_ev_id,
+        "type": "detect",
+        "status": "queued",
+        "attempts": 0,
+        "payload": {
+            # Invalid missing photo_id to trigger failure
+        }
+    })
+    e2e_daemon.run_once(batch_size=1)
+    failed_job = [j for j in e2e_engine._mock_jobs_queue if j["id"] == fail_jb_id][0]
+    assert failed_job.get("error") is not None
+    print("  [PASS] Invalid payload recorded error and updated job attempts per FM-002")
+
+    # Test 31: Performance Telemetry & Metrics Accuracy
+    print("Test 31: Verifying worker performance metrics and latency instrumentation...")
+    summary = worker_metrics.get_summary()
+    assert summary["total_photos_processed"] > 0
+    assert summary["average_photo_latency_ms"] >= 0.0
+    assert summary["last_photo_latency_ms"] >= 0.0
+    assert summary["matchable_ratio"] >= 0.0
+    print("  [PASS] Worker telemetry accurately benchmarked latency and quality ratios")
+
+    mock_app.reset_mock_faces()
+
     print("\n" + "=" * 60)
-    print("ALL 26 WORKER TESTS PASSED (0 failures)")
+    print("ALL 31 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 

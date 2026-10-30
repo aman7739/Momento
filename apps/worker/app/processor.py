@@ -4,11 +4,13 @@ Orchestrates photo retrieval from storage, InsightFace detection, quality gating
 and atomic database persistence.
 """
 from typing import Dict, Any, Optional
+import time
 from app.config import settings
 from app.detection import detect_and_embed
 from app.imaging import apply_exif_orientation, generate_thumbnail
 from app.storage import storage_service, StorageService
 from app.jobs import job_engine, JobEngine
+from app.metrics import worker_metrics
 from app.logger import get_logger
 
 logger = get_logger(__name__)
@@ -48,6 +50,7 @@ class PhotoDetectionProcessor:
         # Resolve storage path
         storage_path = payload.get("storage_path") or f"originals/{event_id}/{photo_id}.jpg"
 
+        start_time = time.time()
         logger.info(
             "processing_detect_job_started",
             job_id=job_id,
@@ -85,6 +88,14 @@ class PhotoDetectionProcessor:
 
             matchable_count = sum(1 for f in detected_faces if f.matchable)
             unmatchable_count = len(detected_faces) - matchable_count
+            duration_ms = (time.time() - start_time) * 1000.0
+
+            # Record telemetry metrics
+            worker_metrics.record_photo_completion(
+                faces_count=len(detected_faces),
+                matchable_count=matchable_count,
+                duration_ms=duration_ms
+            )
 
             logger.info(
                 "detect_job_processed_successfully",
@@ -93,7 +104,8 @@ class PhotoDetectionProcessor:
                 thumbnail_path=thumbnail_full_path,
                 total_faces=len(detected_faces),
                 matchable_faces=matchable_count,
-                unmatchable_faces=unmatchable_count
+                unmatchable_faces=unmatchable_count,
+                duration_ms=round(duration_ms, 2)
             )
 
             return {
@@ -104,6 +116,7 @@ class PhotoDetectionProcessor:
                 "total_faces": len(detected_faces),
                 "matchable_faces": matchable_count,
                 "unmatchable_faces": unmatchable_count,
+                "duration_ms": round(duration_ms, 2),
                 "db_result": save_result
             }
 
