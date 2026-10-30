@@ -9,11 +9,11 @@
 
 | Field | Value |
 |---|---|
-| **Current Week** | Week 2 — Upload |
-| **Current Day** | Day 13 complete (Ready for Day 14 — Week 2 Review & Tag) |
-| **Git Tag** | `week-1` |
-| **Last Completed Task** | Day 13: Upload test suite & edge cases (Zero-byte rejection, 50MB cap boundary checks, non-image formats, network interruption handling, HTTP 403 expired signed URLs, timeout detection, 62/62 tests passing across 7 test suites) |
-| **Next Action** | Day 14: Week 2 Review & Tag (`git tag week-2`) |
+| **Current Week** | Week 2 complete (Ready for Week 3 — Worker) |
+| **Current Day** | Day 14 complete |
+| **Git Tag** | `week-2` |
+| **Last Completed Task** | Day 14: Week 2 Review & Tag (Storage buckets, upload pipeline, browser SHA-256 deduplication, detect jobs queue, UI overhaul, 62/62 tests passing, tagged `week-2`) |
+| **Next Action** | Day 15: Week 3 Kickoff — FastAPI worker scaffolding, Docker container with ONNX Runtime & InsightFace Buffalo_L, healthcheck |
 | **Blockers** | None |
 
 ---
@@ -38,7 +38,7 @@
 | Week | Status | Git Tag | Gate Result | Notes |
 |---|---|---|---|---|
 | Week 1 — Foundation | ✅ Complete | `week-1` | PASS | Scaffolding, Core tables, Auth UI, Events, Join Flow & RLS, Tests, ADRs |
-| Week 2 — Upload | 🟡 In progress | — | PASS | Storage buckets, photo upload pipeline |
+| Week 2 — Upload | ✅ Complete | `week-2` | PASS | Storage buckets, photo upload pipeline, deduplication, jobs queue, full UI overhaul |
 | Week 3 — Worker | 🔲 Not started | — | — | |
 | Week 4 — Enrollment | 🔲 Not started | — | — | |
 | Week 5 — Review & Deletion | 🔲 Not started | — | — | |
@@ -390,6 +390,31 @@
 
 **Blockers / Decisions needed:**
 - None. Ready for Day 14 (`git tag week-2`).
+
+### Day 14 — 2026-10-30
+**What was done:**
+- Conducted full audit of Week 2 deliverables against product specs (`MASTER_SPEC.md`, `FLOW.md` Flow 3, `CONSTRAINTS.md` C-SEC-04, C-PERF-01, C-PERF-03, and `DATA.md` models 1.4 & 1.10).
+- Validated all Week 2 milestones:
+  - Day 8: Private storage buckets (`originals`, `thumbs`, `selfies`), path conventions, ownership RLS policies, client storage library.
+  - Day 9: `photos` & `jobs` tables migration, deduplication index `UNIQUE(event_id, sha256_hash)`, `get_signed_upload_urls` RPC, client upload library.
+  - Day 10: Bulk drag-and-drop dropzone, real-time progress bars, 4-concurrency cap, per-file & batch retry controls.
+  - Day 11: Browser Web Crypto SHA-256 hashing, `check_existing_hashes` RPC, in-batch & server duplicate detection and skipping.
+  - Day 12: `complete_photo_upload` and `complete_upload_batch` RPCs, automatic `detect` job enqueuing, and real-time status-categorized photo stats on event dashboard.
+  - Day 13: Edge cases hardening (zero-byte rejection, 50MB caps, non-images, simulated network drops, timeouts, HTTP 403 expired signed URLs, batch limits).
+  - Platform UI Overhaul: Distinct "Darkroom Precision & Warm Editorial" design system, custom shadcn component primitives, accessible focus rings, full Chrome DevTools verification across desktop & mobile.
+- Certified Quality Gates:
+  - TypeScript: 0 errors (`npm run typecheck`)
+  - Vitest: 62/62 tests passing across 7 test suites (`npm run test`)
+  - Vite production build: Clean build (`npm run build`)
+  - SQL test suites written: 27 tests across 3 pgTAP files (`01_rls_test.sql`, `02_photos_jobs_test.sql`, `03_complete_upload_test.sql`)
+- Created official git release tag: `git tag week-2`.
+
+**What was not done:**
+- Week 3: Worker & Face Detection Pipeline (FastAPI, ONNX Runtime, InsightFace Buffalo_L, 512-dim embedding generation; starting Day 15).
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 15 / Week 3.
+
 
 
 
