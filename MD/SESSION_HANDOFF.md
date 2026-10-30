@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 2 — Upload |
-| **Current Day** | Day 12 complete (Ready for Day 13) |
+| **Current Day** | Day 13 complete (Ready for Day 14 — Week 2 Review & Tag) |
 | **Git Tag** | `week-1` |
-| **Last Completed Task** | Day 12: Completion & Jobs (Migration `20261008000000_complete_upload_jobs.sql` with `complete_photo_upload`, `complete_upload_batch`, and `get_event_photo_stats` RPCs; upload integration in `Upload.tsx`; photo counts by status in `EventDetail.tsx`; 46/46 unit tests passing across 6 test suites) |
-| **Next Action** | Day 13: Upload test suite & edge cases (network drops, resume/retry, huge files, zero-byte files, non-images) |
+| **Last Completed Task** | Day 13: Upload test suite & edge cases (Zero-byte rejection, 50MB cap boundary checks, non-image formats, network interruption handling, HTTP 403 expired signed URLs, timeout detection, 62/62 tests passing across 7 test suites) |
+| **Next Action** | Day 14: Week 2 Review & Tag (`git tag week-2`) |
 | **Blockers** | None |
 
 ---
@@ -23,7 +23,7 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (46/46 passed across 6 test suites) |
+| Web test suite | `npm run test` | ✅ PASS (62/62 passed across 7 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0) |
 | RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests) |
 | Worker tests | `pytest apps/worker/tests/` | ⏳ Week 3 milestone |
@@ -368,6 +368,29 @@
 
 **Blockers / Decisions needed:**
 - None. Ready for Day 13.
+
+### Day 13 — 2026-10-29
+**What was done:**
+- Hardened upload pipeline against failure modes and boundary edge cases (per C-SEC-04, C-PERF-01, and `FAILURE.md` FM-006):
+  - **Zero-Byte File Rejection**: Updated `UploadDropzone.tsx` and `uploadToSignedUrl` in `apps/web/src/lib/upload.ts` to immediately reject empty files (`file.size === 0`) with clear error feedback.
+  - **50MB File Size Enforcement**: Validated strict file size bounds in dropzone and XHR upload helper (`file.size > 52428800` rejected; files within limit processed).
+  - **File Type & Format Filtering**: Verified strict acceptance of only raster JPEG, PNG, and WebP images (case-insensitive); verified immediate rejection of non-images (`.exe`, `.pdf`, `.mp4`, `.zip`, `.sh`, `.svg`, files without extensions).
+  - **Network Drops & Interruptions**: Enhanced `uploadToSignedUrl` with 60-second configurable timeout, `xhr.onerror` connection drop detection, and user-friendly error formatting.
+  - **Expired Signed URLs**: Detected HTTP 403 Forbidden responses during XHR PUT upload and mapped to clear expiry notices advising retry.
+  - **Resume & Retries**: Connected `onFilesRejected` in `Upload.tsx` to display dropzone warnings in global error banner; verified single-item and batch retry flows.
+- Authored comprehensive edge case test suite in `apps/web/src/tests/upload_edge_cases.test.ts` (15 tests covering non-image rejection, zero-byte rejection, 50MB boundary caps, simulated network drops, request timeouts, HTTP 403 expired URLs, HTTP 500/503 server errors, and 500-file batch limits).
+- Added dropzone zero-byte rejection test to `apps/web/src/tests/upload_ui.test.tsx`.
+- Executed and verified Quality Gates:
+  - `npm run typecheck`: PASS (0 errors)
+  - `npm run test`: PASS (62/62 passed across 7 test suites)
+  - `npm run build`: PASS (clean production build)
+
+**What was not done:**
+- Week 2 tag & final review (scheduled for Day 14).
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 14 (`git tag week-2`).
+
 
 
 

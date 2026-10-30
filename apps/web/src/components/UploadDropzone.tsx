@@ -43,6 +43,14 @@ export const UploadDropzone: React.FC<UploadDropzoneProps> = ({
           continue
         }
 
+        if (file.size === 0) {
+          rejected.push({
+            file,
+            reason: `File "${file.name}" is empty (0 bytes).`
+          })
+          continue
+        }
+
         if (file.size > maxSizeBytes) {
           const sizeMB = (file.size / (1024 * 1024)).toFixed(1)
           const maxMB = (maxSizeBytes / (1024 * 1024)).toFixed(0)

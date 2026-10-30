@@ -115,6 +115,28 @@ describe('Upload UI Components (Day 10 / C-PERF-01 / C-SEC-04)', () => {
       expect(onFilesRejected.mock.calls[0]?.[0]?.[0]?.reason).toContain('exceeding')
     })
 
+    it('rejects zero-byte files through file input', () => {
+      const onFilesSelected = vi.fn()
+      const onFilesRejected = vi.fn()
+      render(
+        <UploadDropzone
+          onFilesSelected={onFilesSelected}
+          onFilesRejected={onFilesRejected}
+        />
+      )
+
+      const input = screen.getByTestId('dropzone-file-input')
+      const emptyFile = new File([], 'empty.jpg', { type: 'image/jpeg' })
+
+      fireEvent.change(input, {
+        target: { files: [emptyFile] }
+      })
+
+      expect(onFilesSelected).not.toHaveBeenCalled()
+      expect(onFilesRejected).toHaveBeenCalledTimes(1)
+      expect(onFilesRejected.mock.calls[0]?.[0]?.[0]?.reason).toContain('empty (0 bytes)')
+    })
+
     it('handles dragover and dragleave visual state transitions', () => {
       const onFilesSelected = vi.fn()
       render(<UploadDropzone onFilesSelected={onFilesSelected} />)

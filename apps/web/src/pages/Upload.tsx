@@ -559,6 +559,10 @@ export const Upload: React.FC = () => {
       <div className="mb-8">
         <UploadDropzone
           onFilesSelected={handleFilesSelected}
+          onFilesRejected={(rejected) => {
+            const msgs = rejected.map((r) => r.reason).join(' ')
+            setGlobalError(msgs)
+          }}
           disabled={isUploading}
         />
       </div>

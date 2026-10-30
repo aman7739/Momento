@@ -78,18 +78,37 @@ export async function getBatchSignedUploadUrls(
 
 /**
  * Uploads a single file using a pre-signed PUT URL.
- * Supports optional progress tracking callback.
+ * Supports optional progress tracking callback and network timeout.
+ * Validates zero-byte and huge file edge cases per C-SEC-04.
  */
 export async function uploadToSignedUrl(
   signedUrl: string,
   file: File | Blob,
   contentType?: string,
-  onProgress?: (progressPercent: number) => void
+  onProgress?: (progressPercent: number) => void,
+  timeoutMs = 60000
 ): Promise<{ success: boolean; error: Error | null }> {
   return new Promise((resolve) => {
     try {
+      if (!signedUrl) {
+        resolve({ success: false, error: new Error('Signed upload URL is required') })
+        return
+      }
+
+      if (file.size === 0) {
+        resolve({ success: false, error: new Error('Cannot upload an empty file (0 bytes)') })
+        return
+      }
+
+      const MAX_UPLOAD_SIZE = 52428800 // 50 MB
+      if (file.size > MAX_UPLOAD_SIZE) {
+        resolve({ success: false, error: new Error('File exceeds maximum upload size of 50MB') })
+        return
+      }
+
       const xhr = new XMLHttpRequest()
       xhr.open('PUT', signedUrl, true)
+      xhr.timeout = timeoutMs
       xhr.setRequestHeader('Content-Type', contentType || file.type || 'image/jpeg')
 
       if (onProgress && xhr.upload) {
@@ -104,20 +123,31 @@ export async function uploadToSignedUrl(
       xhr.onload = () => {
         if (xhr.status >= 200 && xhr.status < 300) {
           resolve({ success: true, error: null })
+        } else if (xhr.status === 403) {
+          resolve({
+            success: false,
+            error: new Error('Upload failed: signed upload URL has expired or is invalid (HTTP 403)')
+          })
         } else {
           resolve({
             success: false,
-            error: new Error(`Upload failed with status ${xhr.status}: ${xhr.statusText}`)
+            error: new Error(`Upload failed with status ${xhr.status}: ${xhr.statusText || 'Server error'}`)
           })
         }
       }
 
       xhr.onerror = () => {
-        resolve({ success: false, error: new Error('Network error during upload') })
+        resolve({
+          success: false,
+          error: new Error('Network error: connection lost or interrupted during upload')
+        })
       }
 
       xhr.ontimeout = () => {
-        resolve({ success: false, error: new Error('Upload request timed out') })
+        resolve({
+          success: false,
+          error: new Error('Upload timed out due to poor network connectivity')
+        })
       }
 
       xhr.send(file)

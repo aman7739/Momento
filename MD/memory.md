@@ -37,6 +37,7 @@
 | 2026-10-29 | Day 11 complete: Browser SHA-256 Hashing & Deduplication | W2 | lib/hash.ts, check_existing_hashes RPC, in-batch & event duplicate detection, duplicates summary UI, 36/36 tests passing |
 | 2026-10-29 | Whole Application UI Overhaul | UI | Full redesign with Darkroom Precision aesthetic, shadcn components, web-design-guidelines compliance, 36/36 tests passing |
 | 2026-10-29 | Day 12 complete: Upload Completion & Jobs Queue | W2 | Migration 20261008000000, complete_photo_upload, complete_upload_batch, get_event_photo_stats, 46/46 tests passing |
+| 2026-10-29 | Day 13 complete: Upload Test Suite & Edge Cases | W2 | upload_edge_cases.test.ts, zero-byte rejection, 50MB bounds, network drops, HTTP 403, 62/62 tests passing |
 | — | Week 2 complete — `git tag week-2` | W2 | (Update when done) |
 
 ---
