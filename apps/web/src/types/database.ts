@@ -292,3 +292,30 @@ export interface ReportNotMeResult {
   status: 'rejected';
 }
 
+export type InquiryType = 'missing_photo' | 'general';
+export type InquiryStatus = 'open' | 'resolved' | 'dismissed';
+
+export interface GuestInquiry {
+  id: string;
+  event_id: string;
+  user_id: string;
+  inquiry_type: InquiryType;
+  message: string | null;
+  status: InquiryStatus;
+  created_at: string;
+}
+
+export interface SubmitInquiryResult {
+  success: boolean;
+  inquiry_id: string;
+  event_id: string;
+  inquiry_type: string;
+}
+
+export interface BatchDownloadProgress {
+  total: number;
+  completed: number;
+  failed: number;
+  isDownloading: boolean;
+}
+

@@ -5,7 +5,8 @@ import type {
   MyPhotoItem,
   PhotoDownloadAccessResult,
   PhotoDownloadUrlResult,
-  ReportNotMeResult
+  ReportNotMeResult,
+  SubmitInquiryResult
 } from '../types/database'
 
 export const SIGNED_URL_EXPIRY_SECONDS = 900 // 15 minutes per C-SEC-04
@@ -170,3 +171,82 @@ export async function reportMatchNotMe(
     return { data: null, error: err }
   }
 }
+
+/**
+ * Downloads a batch of matched photos using 15-minute signed URLs.
+ * Sequential execution with brief inter-download pause avoids browser popup blocking.
+ */
+export async function downloadBatchPhotos(
+  photoIds: string[],
+  onProgress?: (completed: number, total: number) => void
+): Promise<{ successful: number; failed: number }> {
+  let successful = 0
+  let failed = 0
+  const total = photoIds.length
+
+  for (let i = 0; i < total; i++) {
+    const photoId = photoIds[i]
+    if (!photoId) continue
+
+    try {
+      const { data, error } = await getPhotoDownloadUrl(photoId)
+      if (error || !data?.original_url) {
+        failed++
+      } else {
+        // Trigger browser download via anchor element if in browser environment
+        if (typeof document !== 'undefined') {
+          const a = document.createElement('a')
+          a.href = data.original_url
+          a.download = `photo_${photoId}.jpg`
+          a.target = '_blank'
+          a.rel = 'noopener noreferrer'
+          document.body.appendChild(a)
+          a.click()
+          document.body.removeChild(a)
+        }
+        successful++
+      }
+    } catch {
+      failed++
+    }
+
+    if (onProgress) {
+      onProgress(successful + failed, total)
+    }
+
+    // Small delay between downloads to prevent browser throttling
+    if (i < total - 1) {
+      await new Promise((resolve) => setTimeout(resolve, 250))
+    }
+  }
+
+  return { successful, failed }
+}
+
+/**
+ * Submits a guest feedback or "missing photo" inquiry to the event photographer (FEATURE.md §7).
+ */
+export async function submitGuestInquiry(
+  eventId: string,
+  inquiryType: string = 'missing_photo',
+  message?: string
+): Promise<{ data: SubmitInquiryResult | null; error: Error | null }> {
+  try {
+    const { data, error } = await supabase.rpc('submit_guest_inquiry', {
+      p_event_id: eventId,
+      p_inquiry_type: inquiryType,
+      p_message: message || null
+    })
+
+    if (error) throw error
+
+    return {
+      data: data as SubmitInquiryResult,
+      error: null
+    }
+  } catch (err: any) {
+    console.error('Error in submitGuestInquiry:', err)
+    return { data: null, error: err }
+  }
+}
+

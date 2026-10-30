@@ -1,6 +1,12 @@
 import { useState, useCallback, useRef } from 'react'
-import { fetchMyPhotos, getPhotoDownloadUrl, reportMatchNotMe } from '../lib/gallery'
-import type { MyPhotoItem } from '../types/database'
+import {
+  fetchMyPhotos,
+  getPhotoDownloadUrl,
+  reportMatchNotMe,
+  downloadBatchPhotos,
+  submitGuestInquiry
+} from '../lib/gallery'
+import type { MyPhotoItem, BatchDownloadProgress } from '../types/database'
 
 export function useMatches(initialEventId?: string) {
   const [photos, setPhotos] = useState<MyPhotoItem[]>([])
@@ -11,7 +17,18 @@ export function useMatches(initialEventId?: string) {
   const [hasMore, setHasMore] = useState<boolean>(false)
   const [nextCursor, setNextCursor] = useState<string | null>(null)
   const [selectedPhoto, setSelectedPhoto] = useState<MyPhotoItem | null>(null)
+  const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
   const [downloadingPhotoId, setDownloadingPhotoId] = useState<string | null>(null)
+
+  // Multi-selection state
+  const [isSelectionMode, setIsSelectionMode] = useState<boolean>(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [batchProgress, setBatchProgress] = useState<BatchDownloadProgress>({
+    total: 0,
+    completed: 0,
+    failed: 0,
+    isDownloading: false
+  })
 
   const activeEventIdRef = useRef<string | undefined>(initialEventId)
 
@@ -87,6 +104,9 @@ export function useMatches(initialEventId?: string) {
       if (selectedPhoto?.match_id === matchId) {
         setSelectedPhoto(null)
       }
+      if (lightboxIndex !== null && photos[lightboxIndex]?.match_id === matchId) {
+        setLightboxIndex(null)
+      }
 
       try {
         const { error: rpcErr } = await reportMatchNotMe(matchId)
@@ -103,7 +123,7 @@ export function useMatches(initialEventId?: string) {
         return false
       }
     },
-    [photos, selectedPhoto]
+    [photos, selectedPhoto, lightboxIndex]
   )
 
   /**
@@ -138,6 +158,88 @@ export function useMatches(initialEventId?: string) {
     }
   }, [])
 
+  /**
+   * Multi-selection controls
+   */
+  const toggleSelect = useCallback((photoId: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev)
+      if (next.has(photoId)) {
+        next.delete(photoId)
+      } else {
+        next.add(photoId)
+      }
+      return next
+    })
+  }, [])
+
+  const selectAll = useCallback(() => {
+    setSelectedIds(new Set(photos.map((p) => p.photo_id)))
+  }, [photos])
+
+  const deselectAll = useCallback(() => {
+    setSelectedIds(new Set())
+  }, [])
+
+  /**
+   * Downloads all currently selected photos in batch.
+   */
+  const downloadBatchSelected = useCallback(async () => {
+    const ids = Array.from(selectedIds)
+    if (ids.length === 0) return
+
+    setBatchProgress({
+      total: ids.length,
+      completed: 0,
+      failed: 0,
+      isDownloading: true
+    })
+
+    try {
+      const { successful, failed } = await downloadBatchPhotos(ids, (completed, total) => {
+        setBatchProgress((prev) => ({
+          ...prev,
+          completed,
+          total
+        }))
+      })
+
+      if (failed > 0) {
+        setError(`Downloaded ${successful} photos; ${failed} failed to download.`)
+      }
+
+      // Clear selection after completion
+      setSelectedIds(new Set())
+      setIsSelectionMode(false)
+    } catch (err: any) {
+      console.error('Batch download failed:', err)
+      setError(err.message || 'Batch download failed')
+    } finally {
+      setBatchProgress((prev) => ({ ...prev, isDownloading: false }))
+    }
+  }, [selectedIds])
+
+  /**
+   * Submits a missing photo inquiry to the photographer.
+   */
+  const submitInquiry = useCallback(
+    async (inquiryType: string = 'missing_photo', message?: string): Promise<boolean> => {
+      const eventId = activeEventIdRef.current
+      if (!eventId) return false
+
+      try {
+        const { error: inqErr } = await submitGuestInquiry(eventId, inquiryType, message)
+        if (inqErr) throw inqErr
+        return true
+      } catch (err: any) {
+        console.error('Failed to submit inquiry:', err)
+        setError(err.message || 'Failed to submit inquiry')
+        return false
+      }
+    },
+    []
+  )
+
   return {
     photos,
     totalCount,
@@ -146,12 +248,23 @@ export function useMatches(initialEventId?: string) {
     error,
     hasMore,
     selectedPhoto,
+    lightboxIndex,
     downloadingPhotoId,
+    isSelectionMode,
+    selectedIds,
+    batchProgress,
     loadPhotos,
     loadMore,
     reportNotMe,
     downloadPhoto,
     setSelectedPhoto,
-    setPhotos
+    setLightboxIndex,
+    setPhotos,
+    setIsSelectionMode,
+    toggleSelect,
+    selectAll,
+    deselectAll,
+    downloadBatchSelected,
+    submitInquiry
   }
 }

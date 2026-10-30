@@ -3,6 +3,8 @@ import {
   fetchMyPhotos,
   getPhotoDownloadUrl,
   reportMatchNotMe,
+  downloadBatchPhotos,
+  submitGuestInquiry,
   SIGNED_URL_EXPIRY_SECONDS
 } from '../lib/gallery'
 import { supabase } from '../lib/supabase'
@@ -251,6 +253,84 @@ describe('Day 25: Guest Private Gallery & Match Interaction Suite', () => {
       expect(data).toBeNull()
       expect(error).toBeDefined()
       expect(error?.message).toContain('not owned by user')
+    })
+  })
+
+  describe('downloadBatchPhotos (Sequential Batch Engine)', () => {
+    it('downloads all photos and reports completion progress', async () => {
+      // Mock get_photo_download_access for two photos
+      vi.mocked(supabase.rpc)
+        .mockResolvedValueOnce({
+          data: { photo_id: 'batch-p1', storage_path: 'originals/e1/p1.jpg', allowed: true },
+          error: null
+        } as any)
+        .mockResolvedValueOnce({
+          data: { photo_id: 'batch-p2', storage_path: 'originals/e1/p2.jpg', allowed: true },
+          error: null
+        } as any)
+
+      vi.mocked(getSignedDownloadUrl)
+        .mockResolvedValueOnce({ url: 'https://test.storage/p1.jpg', error: null })
+        .mockResolvedValueOnce({ url: 'https://test.storage/p2.jpg', error: null })
+
+      const onProgress = vi.fn()
+      const result = await downloadBatchPhotos(['batch-p1', 'batch-p2'], onProgress)
+
+      expect(result.successful).toBe(2)
+      expect(result.failed).toBe(0)
+      expect(onProgress).toHaveBeenCalledWith(1, 2)
+      expect(onProgress).toHaveBeenCalledWith(2, 2)
+    })
+
+    it('tracks failed photo downloads without halting the batch', async () => {
+      vi.mocked(supabase.rpc)
+        .mockResolvedValueOnce({
+          data: { photo_id: 'good-p', storage_path: 'originals/e1/good.jpg', allowed: true },
+          error: null
+        } as any)
+        .mockResolvedValueOnce({
+          data: { photo_id: 'bad-p', storage_path: null, allowed: false, error: 'Denied' },
+          error: null
+        } as any)
+
+      vi.mocked(getSignedDownloadUrl).mockResolvedValueOnce({
+        url: 'https://test.storage/good.jpg',
+        error: null
+      })
+
+      const result = await downloadBatchPhotos(['good-p', 'bad-p'])
+
+      expect(result.successful).toBe(1)
+      expect(result.failed).toBe(1)
+    })
+  })
+
+  describe('submitGuestInquiry (Missing Photo Feedback Pipeline)', () => {
+    it('submits inquiry via submit_guest_inquiry RPC', async () => {
+      vi.mocked(supabase.rpc).mockResolvedValueOnce({
+        data: {
+          success: true,
+          inquiry_id: 'inq-123',
+          event_id: 'event-1',
+          inquiry_type: 'missing_photo'
+        },
+        error: null
+      } as any)
+
+      const { data, error } = await submitGuestInquiry(
+        'event-1',
+        'missing_photo',
+        'Looking for group photo at stage'
+      )
+
+      expect(error).toBeNull()
+      expect(supabase.rpc).toHaveBeenCalledWith('submit_guest_inquiry', {
+        p_event_id: 'event-1',
+        p_inquiry_type: 'missing_photo',
+        p_message: 'Looking for group photo at stage'
+      })
+      expect(data?.success).toBe(true)
+      expect(data?.inquiry_id).toBe('inq-123')
     })
   })
 })

@@ -50,6 +50,7 @@
 | 2026-10-30 | Day 23 complete: Worker Selfie Processing & Vector Pipeline | W4 | app/enrollment.py GuestEnrollmentProcessor, 512-dim ArcFace extraction, C-PERF-02 quality gate, C-PRIV-02/ADR-007 raw selfie purge, save_enrollment_embeddings RPC, 37/37 worker tests passing |
 | 2026-10-30 | Day 24 complete: Vector Cosine Matching Engine & Classification | W4 | Migration 20261014000000, match_enrollment_against_photos RPC, match_photo_against_enrollments RPC, app/matching.py MatchingEngine, ADR-005 two-threshold classification, 43/43 worker tests passing |
 | 2026-10-30 | Day 25 complete: Guest Private Gallery Backend & "Not Me" Flow | W4 | Migration 20261015000000, get_my_photos RPC with status filtering (auto/accepted only per C-SEC-06), 15-min signed URLs (C-SEC-04), get_photo_download_access RPC, report_match_not_me RPC, lib/gallery.ts, useMatches.ts hook, live MyPhotos.tsx integration, 83/83 web tests passing |
+| 2026-10-30 | Day 26 complete: Gallery Modular Architecture, Batch Download & Inquiries | W4 | PhotoGrid.tsx, EmptyState.tsx, Lightbox.tsx, multi-select batch download runner, missing photo feedback pipeline (migration 20261016000000, guest_inquiries table, submit_guest_inquiry RPC, 11_guest_feedback_test.sql), 95/95 web tests passing |
 
 ---
 
@@ -80,14 +81,15 @@
 | UI: Dialog | `components/ui/dialog.tsx` | ✅ Built | UI | Accessible modal dialog with backdrop blur & Escape key listener |
 | UI: Tabs | `components/ui/tabs.tsx` | ✅ Built | UI | Tabs, TabsList, TabsTrigger, TabsContent with ARIA tab semantics |
 | Upload dropzone | `components/UploadDropzone.tsx` | ✅ Built | W2 | Drag/drop, multi-file select, type & size pre-validation |
-| Photo grid | `components/PhotoGrid.tsx` | 🔲 Planned | W4 | Masonry thumbnail grid |
+| Photo grid | `components/PhotoGrid.tsx` | ✅ Built | W4 | Masonry/responsive thumbnail grid with multi-select support |
+| Lightbox viewer | `components/Lightbox.tsx` | ✅ Built | W4 | Keyboard-navigable (Arrow/Esc) full-screen zoomable photo viewer |
 | Consent notice | `components/ConsentNotice.tsx` | ✅ Built | W4 | DPDP biometric processing notice v1.0 |
 | Progress bar | `components/ProgressBar.tsx` | ✅ Built | W2 | Per-file + batch progress with status variants & aria |
 | Review card | `components/ReviewCard.tsx` | 🔲 Planned | W5 | Face box + controls |
 | Selfie guide | `components/SelfieGuide.tsx` | ✅ Built | W4 | Multi-angle & lighting guidance overlay |
 | Event card | `components/EventCard.tsx` | 🔲 Planned | W1 | Summary card |
 | Status badge | `components/StatusBadge.tsx` | 🔲 Planned | W1 | Colored status pill |
-| Empty state | `components/EmptyState.tsx` | 🔲 Planned | W4 | Empty gallery state |
+| Empty state | `components/EmptyState.tsx` | ✅ Built | W4 | Reusable accessible empty state with icon, title, description & actions |
 | Supabase client | `lib/supabase.ts` | ✅ Built | W1 | Initialized with session persistence |
 | SHA-256 hasher | `lib/hash.ts` | ✅ Built | W2 | Browser Web Crypto SHA-256, batch hashing, duplicate check |
 | Upload helpers | `lib/upload.ts` | ✅ Built | W2 | Batch signed upload URLs, XHR upload with progress, concurrency runner |

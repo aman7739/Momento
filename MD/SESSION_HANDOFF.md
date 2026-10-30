@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 4 — Enrollment & Matching (In Progress) |
-| **Current Day** | Day 25 complete (Ready for Day 26) |
+| **Current Day** | Day 26 complete (Ready for Day 27) |
 | **Git Tag** | `week-3` |
-| **Last Completed Task** | Day 25: Guest private gallery backend & RPC (`get_my_photos`), 15-minute signed download URLs (C-SEC-04), match status filtering (auto/accepted only per C-SEC-06 & DATA.md §1.9), high-res photo download access RPC (`get_photo_download_access`), "Not Me" false positive removal RPC (`report_match_not_me`), client library (`apps/web/src/lib/gallery.ts`), `useMatches` hook, and live `MyPhotos.tsx` integration |
-| **Next Action** | Day 26: Guest photo sharing & full-res batch zip downloads / gallery enhancements |
+| **Last Completed Task** | Day 26: Gallery modular architecture (`PhotoGrid.tsx`, `EmptyState.tsx`, `Lightbox.tsx`), multi-select batch download runner (`downloadBatchPhotos`), guest missing photo feedback pipeline (`guest_inquiries` table, RLS, `submit_guest_inquiry` RPC, `11_guest_feedback_test.sql`) |
+| **Next Action** | Day 27: End-to-end integration testing of full Guest Enrollment & Discovery Flow |
 | **Blockers** | None |
 
 ---
@@ -23,9 +23,9 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (83/83 passed across 9 test suites) |
-| Vite production build | `npm run build` | ✅ PASS (exit code 0, 1701 modules transformed) |
-| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests, `07_enrollments_matches_test.sql` 8 tests, `08_save_enrollment_embeddings_test.sql` 8 tests, `09_vector_matching_test.sql` 8 tests, `10_get_my_photos_test.sql` 9 tests) |
+| Web test suite | `npm run test` | ✅ PASS (95/95 passed across 10 test suites) |
+| Vite production build | `npm run build` | ✅ PASS (exit code 0, 1704 modules transformed) |
+| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests, `07_enrollments_matches_test.sql` 8 tests, `08_save_enrollment_embeddings_test.sql` 8 tests, `09_vector_matching_test.sql` 8 tests, `10_get_my_photos_test.sql` 9 tests, `11_guest_feedback_test.sql` 7 tests) |
 | Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (43/43 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 

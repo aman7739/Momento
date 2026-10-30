@@ -9,8 +9,10 @@ import {
   Camera,
   Trash2,
   Loader2,
-  CheckCircle2,
-  Calendar
+  Calendar,
+  CheckSquare,
+  HelpCircle,
+  X
 } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
@@ -22,6 +24,9 @@ import {
   DialogDescription,
   DialogFooter
 } from '../components/ui/dialog'
+import { EmptyState } from '../components/EmptyState'
+import { PhotoGrid } from '../components/PhotoGrid'
+import { Lightbox } from '../components/Lightbox'
 import { useMatches } from '../hooks/useMatches'
 import { useMembership } from '../hooks/useMembership'
 import type { MyPhotoItem } from '../types/database'
@@ -37,13 +42,23 @@ export const MyPhotos: React.FC = () => {
     isLoadingMore,
     error,
     hasMore,
-    selectedPhoto,
+    lightboxIndex,
     downloadingPhotoId,
+    isSelectionMode,
+    selectedIds,
+    batchProgress,
     loadPhotos,
     loadMore,
     reportNotMe,
     downloadPhoto,
-    setSelectedPhoto
+    setSelectedPhoto,
+    setLightboxIndex,
+    setIsSelectionMode,
+    toggleSelect,
+    selectAll,
+    deselectAll,
+    downloadBatchSelected,
+    submitInquiry
   } = useMatches(urlEventId || undefined)
 
   const { myMemberships, fetchMyMemberships } = useMembership()
@@ -52,6 +67,12 @@ export const MyPhotos: React.FC = () => {
   const [reportingNotMe, setReportingNotMe] = useState(false)
   const [withdrawModalOpen, setWithdrawModalOpen] = useState(false)
   const [withdrawn, setWithdrawn] = useState(false)
+
+  // Missing Photo inquiry state
+  const [inquiryModalOpen, setInquiryModalOpen] = useState(false)
+  const [inquiryMessage, setInquiryMessage] = useState('')
+  const [submittingInquiry, setSubmittingInquiry] = useState(false)
+  const [inquirySuccess, setInquirySuccess] = useState(false)
 
   // 1. Fetch user's joined events if no event_id was in URL
   useEffect(() => {
@@ -76,6 +97,8 @@ export const MyPhotos: React.FC = () => {
   const handleSelectEvent = (id: string) => {
     setActiveEventId(id)
     setSearchParams({ event_id: id }, { replace: true })
+    setIsSelectionMode(false)
+    deselectAll()
   }
 
   const handleConfirmReportNotMe = async () => {
@@ -91,6 +114,21 @@ export const MyPhotos: React.FC = () => {
   const handleWithdrawConsent = () => {
     setWithdrawn(true)
     setWithdrawModalOpen(false)
+  }
+
+  const handleSubmitInquiry = async () => {
+    if (!inquiryMessage.trim()) return
+    setSubmittingInquiry(true)
+    const success = await submitInquiry('missing_photo', inquiryMessage)
+    setSubmittingInquiry(false)
+    if (success) {
+      setInquirySuccess(true)
+      setInquiryMessage('')
+      setTimeout(() => {
+        setInquirySuccess(false)
+        setInquiryModalOpen(false)
+      }, 2000)
+    }
   }
 
   if (withdrawn) {
@@ -116,7 +154,7 @@ export const MyPhotos: React.FC = () => {
   const activeEventName = activeMembership?.events?.name || 'Event Discovery'
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8 md:py-12">
+    <div className="max-w-6xl mx-auto px-4 py-8 md:py-12 relative pb-24">
       {/* Stream Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
@@ -152,10 +190,27 @@ export const MyPhotos: React.FC = () => {
             </select>
           )}
 
-          <Badge variant="amber" className="text-xs py-1 px-3">
-            <Sparkles className="w-3.5 h-3.5 mr-1" />
-            {totalCount} Matches Found
-          </Badge>
+          {photos.length > 0 && (
+            <>
+              <Button
+                variant={isSelectionMode ? 'amber' : 'outline'}
+                size="sm"
+                className="text-xs"
+                onClick={() => {
+                  setIsSelectionMode(!isSelectionMode)
+                  if (isSelectionMode) deselectAll()
+                }}
+              >
+                <CheckSquare className="w-3.5 h-3.5 mr-1" />
+                {isSelectionMode ? 'Cancel Selection' : 'Select'}
+              </Button>
+
+              <Badge variant="amber" className="text-xs py-1 px-3">
+                <Sparkles className="w-3.5 h-3.5 mr-1" />
+                {totalCount} Matches Found
+              </Badge>
+            </>
+          )}
 
           <Button
             variant="ghost"
@@ -176,9 +231,19 @@ export const MyPhotos: React.FC = () => {
             Downloads use short-lived 15-minute signed URLs. Original raw files remain in encrypted private storage.
           </span>
         </div>
-        <span className="font-mono text-[11px] text-text-muted shrink-0">
-          C-SEC-04 COMPLIANT
-        </span>
+        <div className="flex items-center gap-3">
+          <button
+            type="button"
+            onClick={() => setInquiryModalOpen(true)}
+            className="text-xs text-amber-400 hover:text-amber-300 flex items-center gap-1 font-medium transition-colors"
+          >
+            <HelpCircle className="w-3.5 h-3.5" />
+            Missing a photo?
+          </button>
+          <span className="font-mono text-[11px] text-text-muted shrink-0">
+            C-SEC-04 COMPLIANT
+          </span>
+        </div>
       </div>
 
       {/* Error Banner */}
@@ -199,26 +264,24 @@ export const MyPhotos: React.FC = () => {
           </p>
         </Card>
       ) : !activeEventId && myMemberships.length === 0 ? (
-        /* No joined events */
-        <Card className="p-12 text-center bg-surface border-border">
-          <Calendar className="w-12 h-12 text-text-muted/50 mx-auto mb-3" />
-          <h3 className="font-bold text-text-primary text-base mb-1">No Joined Events</h3>
-          <p className="text-xs text-text-muted max-w-sm mx-auto mb-6">
-            Enter a join code from your event photographer to enroll and discover your photos.
-          </p>
-          <Button variant="amber" size="sm" asChild>
-            <Link to="/join">Join an Event</Link>
-          </Button>
-        </Card>
+        /* Empty State: No joined events */
+        <EmptyState
+          icon={Calendar}
+          title="No Joined Events"
+          description="Enter a join code from your event photographer to enroll and discover your photos."
+          action={
+            <Button variant="amber" size="sm" asChild>
+              <Link to="/join">Join an Event</Link>
+            </Button>
+          }
+        />
       ) : photos.length === 0 ? (
-        /* Empty matched photos */
-        <Card className="p-12 text-center bg-surface border-border">
-          <Camera className="w-12 h-12 text-text-muted/50 mx-auto mb-3" />
-          <h3 className="font-bold text-text-primary text-base mb-1">No matched photos yet</h3>
-          <p className="text-xs text-text-muted max-w-sm mx-auto mb-6 leading-relaxed">
-            The photographer has not uploaded photos containing your face, or the automated matching pipeline is still processing the event catalogue.
-          </p>
-          <div className="flex justify-center gap-3">
+        /* Empty State: No matches in event */
+        <EmptyState
+          icon={Camera}
+          title="No matched photos yet"
+          description="The photographer has not uploaded photos containing your face, or the automated matching pipeline is still processing the event catalogue."
+          action={
             <Button
               variant="outline"
               size="sm"
@@ -226,122 +289,57 @@ export const MyPhotos: React.FC = () => {
             >
               Refresh Stream
             </Button>
-            <Button variant="ghost" size="sm" asChild>
-              <Link to="/join">Check Other Events</Link>
+          }
+          secondaryAction={
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setInquiryModalOpen(true)}
+              className="text-amber-400 hover:text-amber-300"
+            >
+              Report Missing Photo
             </Button>
-          </div>
-        </Card>
+          }
+        />
       ) : (
-        /* Photo Grid */
+        /* Photo Grid with Multi-Select */
         <div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
-            {photos.map((item, index) => {
-              const isDownloading = downloadingPhotoId === item.photo_id
-              const displayDate = item.photo_created_at
-                ? new Date(item.photo_created_at).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit'
-                  })
-                : new Date(item.created_at).toLocaleTimeString([], {
-                    hour: '2-digit',
-                    minute: '2-digit'
-                  })
-
-              return (
-                <Card
-                  key={item.match_id}
-                  className="bg-surface border-border overflow-hidden group hover:border-accent/50 transition-all flex flex-col justify-between shadow-sm"
+          {isSelectionMode && (
+            <div className="flex items-center justify-between mb-4 px-1 text-xs text-text-muted">
+              <span>Click on photos to select or deselect</span>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={selectAll}
+                  className="text-amber-400 hover:underline"
                 >
-                  <div
-                    onClick={() => setSelectedPhoto(item)}
-                    className="w-full aspect-[4/3] bg-surface-2 flex items-center justify-center relative cursor-pointer overflow-hidden"
-                  >
-                    {item.thumbnail_url ? (
-                      <img
-                        src={item.thumbnail_url}
-                        alt={`Matched photo ${index + 1}`}
-                        className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
-                        loading="lazy"
-                        onError={(e) => {
-                          // Fallback to placeholder on broken signed url
-                          (e.target as HTMLImageElement).style.display = 'none'
-                        }}
-                      />
-                    ) : (
-                      <Camera className="w-10 h-10 text-text-muted/40" />
-                    )}
+                  Select All ({photos.length})
+                </button>
+                <span>&bull;</span>
+                <button
+                  type="button"
+                  onClick={deselectAll}
+                  className="text-text-muted hover:underline"
+                >
+                  Deselect All
+                </button>
+              </div>
+            </div>
+          )}
 
-                    {/* Lens Framing Overlay */}
-                    <div className="absolute inset-3 border border-dashed border-white/20 rounded-lg pointer-events-none group-hover:border-accent/40 transition-colors" />
-
-                    {/* Status Badge */}
-                    <div className="absolute top-3 right-3">
-                      <Badge
-                        variant={item.status === 'accepted' ? 'success' : 'amber'}
-                        className="text-[10px] font-mono shadow-md backdrop-blur-md"
-                      >
-                        {item.status === 'accepted' ? (
-                          <>
-                            <CheckCircle2 className="w-3 h-3 mr-1" />
-                            Verified
-                          </>
-                        ) : (
-                          <>
-                            <Sparkles className="w-3 h-3 mr-1" />
-                            Matched
-                          </>
-                        )}
-                      </Badge>
-                    </div>
-
-                    <span className="absolute bottom-2 left-3 text-[10px] font-mono text-white/80 bg-black/50 px-2 py-0.5 rounded backdrop-blur-sm">
-                      #{index + 1} &bull; {displayDate}
-                    </span>
-                  </div>
-
-                  <div className="p-3.5 flex items-center justify-between gap-2 border-t border-border/70">
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-text-primary truncate">
-                        Event Photo #{index + 1}
-                      </p>
-                      <p className="text-[10px] font-mono text-text-muted">
-                        15-min signed token
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-text-muted hover:text-danger hover:bg-danger/10"
-                        title="Not me (remove false positive)"
-                        aria-label={`Not me for photo ${index + 1}`}
-                        onClick={() => setNotMePhoto(item)}
-                      >
-                        <EyeOff className="w-3.5 h-3.5" />
-                      </Button>
-
-                      <Button
-                        variant="amber"
-                        size="icon"
-                        className="h-8 w-8 min-h-[32px] min-w-[32px]"
-                        title="Download high-resolution photo"
-                        aria-label={`Download photo ${index + 1}`}
-                        disabled={isDownloading}
-                        onClick={() => downloadPhoto(item.photo_id)}
-                      >
-                        {isDownloading ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                        ) : (
-                          <Download className="w-3.5 h-3.5" />
-                        )}
-                      </Button>
-                    </div>
-                  </div>
-                </Card>
-              )
-            })}
-          </div>
+          <PhotoGrid
+            photos={photos}
+            onPhotoClick={(photo, index) => {
+              setSelectedPhoto(photo)
+              setLightboxIndex(index)
+            }}
+            onDownload={downloadPhoto}
+            onReportNotMe={(photo) => setNotMePhoto(photo)}
+            downloadingPhotoId={downloadingPhotoId}
+            isSelectionMode={isSelectionMode}
+            selectedIds={selectedIds}
+            onToggleSelect={toggleSelect}
+          />
 
           {/* Cursor Pagination (Load More) */}
           {hasMore && (
@@ -367,66 +365,85 @@ export const MyPhotos: React.FC = () => {
         </div>
       )}
 
-      {/* Photo Preview Modal */}
-      {selectedPhoto && (
-        <Dialog open={!!selectedPhoto} onClose={() => setSelectedPhoto(null)}>
-          <DialogHeader>
-            <DialogTitle>Matched Event Photo</DialogTitle>
-            <DialogDescription>
-              Private biometric match verified via ArcFace cosine similarity.
-            </DialogDescription>
-          </DialogHeader>
+      {/* Floating Multi-Select Action Bar */}
+      {isSelectionMode && selectedIds.size > 0 && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-surface/95 backdrop-blur-md border border-accent/40 shadow-2xl rounded-2xl px-5 py-3 flex items-center gap-4 text-xs animate-in slide-in-from-bottom duration-200">
+          <div className="flex items-center gap-2">
+            <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
+            <span className="font-medium text-text-primary">
+              {selectedIds.size} photo{selectedIds.size > 1 ? 's' : ''} selected
+            </span>
+          </div>
 
-          <div className="w-full aspect-[4/3] bg-surface-2 rounded-xl flex items-center justify-center border border-border mb-4 overflow-hidden">
-            {selectedPhoto.thumbnail_url ? (
-              <img
-                src={selectedPhoto.thumbnail_url}
-                alt="Enlarged photo preview"
-                className="w-full h-full object-contain"
-              />
+          <div className="h-4 w-px bg-border" />
+
+          <Button
+            variant="amber"
+            size="sm"
+            disabled={batchProgress.isDownloading}
+            onClick={downloadBatchSelected}
+            className="text-xs"
+          >
+            {batchProgress.isDownloading ? (
+              <>
+                <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                Downloading ({batchProgress.completed}/{batchProgress.total})...
+              </>
             ) : (
-              <Camera className="w-12 h-12 text-amber-400/80" />
+              <>
+                <Download className="w-3.5 h-3.5 mr-1.5" />
+                Download Selected ({selectedIds.size})
+              </>
             )}
-          </div>
+          </Button>
 
-          <div className="flex items-center justify-between text-xs text-text-muted mb-4 px-1">
-            <span>Status: <strong className="text-text-primary capitalize">{selectedPhoto.status}</strong></span>
-            <span className="font-mono text-[11px]">15-min signed download token</span>
-          </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={batchProgress.isDownloading}
+            onClick={deselectAll}
+            className="text-xs text-text-muted hover:text-text-primary"
+          >
+            Deselect
+          </Button>
 
-          <DialogFooter className="flex flex-col sm:flex-row gap-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => {
-                setNotMePhoto(selectedPhoto)
-                setSelectedPhoto(null)
-              }}
-              className="text-xs text-text-muted hover:text-danger"
-            >
-              <EyeOff className="w-3.5 h-3.5 mr-1" />
-              Not Me (Remove Match)
-            </Button>
-            <Button
-              variant="amber"
-              size="sm"
-              disabled={downloadingPhotoId === selectedPhoto.photo_id}
-              onClick={() => downloadPhoto(selectedPhoto.photo_id)}
-            >
-              {downloadingPhotoId === selectedPhoto.photo_id ? (
-                <>
-                  <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" />
-                  Preparing Download...
-                </>
-              ) : (
-                <>
-                  <Download className="w-3.5 h-3.5 mr-1" />
-                  Download High-Res
-                </>
-              )}
-            </Button>
-          </DialogFooter>
-        </Dialog>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => {
+              setIsSelectionMode(false)
+              deselectAll()
+            }}
+            className="h-7 w-7 text-text-muted hover:text-text-primary"
+            aria-label="Close selection bar"
+          >
+            <X className="w-3.5 h-3.5" />
+          </Button>
+        </div>
+      )}
+
+      {/* Lightbox High-Resolution Full-Screen Viewer */}
+      {lightboxIndex !== null && (
+        <Lightbox
+          photos={photos}
+          currentIndex={lightboxIndex}
+          isOpen={lightboxIndex !== null}
+          onClose={() => {
+            setLightboxIndex(null)
+            setSelectedPhoto(null)
+          }}
+          onNavigate={(newIdx) => {
+            setLightboxIndex(newIdx)
+            setSelectedPhoto(photos[newIdx] || null)
+          }}
+          onDownload={downloadPhoto}
+          onReportNotMe={(photo) => {
+            setNotMePhoto(photo)
+            setLightboxIndex(null)
+            setSelectedPhoto(null)
+          }}
+          isDownloading={downloadingPhotoId === (photos[lightboxIndex]?.photo_id || '')}
+        />
       )}
 
       {/* "Not Me" Confirmation Modal (FLOW.md Flow 6) */}
@@ -467,6 +484,75 @@ export const MyPhotos: React.FC = () => {
               )}
             </Button>
           </DialogFooter>
+        </Dialog>
+      )}
+
+      {/* Missing Photo Feedback Modal (FEATURE.md §7) */}
+      {inquiryModalOpen && (
+        <Dialog open={inquiryModalOpen} onClose={() => setInquiryModalOpen(false)}>
+          <DialogHeader>
+            <DialogTitle className="text-text-primary flex items-center gap-2">
+              <HelpCircle className="w-5 h-5 text-amber-400" />
+              Report Missing Photos
+            </DialogTitle>
+            <DialogDescription>
+              Notice any photos of you from the event that didn't appear in your stream? Describe where you were so the photographer can review uncertain matches.
+            </DialogDescription>
+          </DialogHeader>
+
+          {inquirySuccess ? (
+            <div className="py-6 text-center">
+              <div className="w-10 h-10 rounded-full bg-success/15 border border-success/30 text-success flex items-center justify-center mx-auto mb-2">
+                <CheckSquare className="w-5 h-5" />
+              </div>
+              <p className="text-xs font-semibold text-text-primary">Inquiry Sent to Photographer</p>
+              <p className="text-[11px] text-text-muted mt-1">
+                The photographer will check the review queue for matches matching your description.
+              </p>
+            </div>
+          ) : (
+            <div className="my-2 space-y-3">
+              <label htmlFor="inquiry-message" className="text-xs text-text-muted block">
+                Description / Context
+              </label>
+              <textarea
+                id="inquiry-message"
+                value={inquiryMessage}
+                onChange={(e) => setInquiryMessage(e.target.value)}
+                placeholder="e.g., I was standing near the entrance around 8:30 PM wearing a navy blue blazer..."
+                rows={3}
+                className="w-full bg-surface-2 border border-border rounded-xl p-3 text-xs text-text-primary placeholder:text-text-muted/50 focus:outline-none focus:ring-1 focus:ring-accent resize-none"
+              />
+            </div>
+          )}
+
+          {!inquirySuccess && (
+            <DialogFooter className="flex flex-row gap-2 justify-end">
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={submittingInquiry}
+                onClick={() => setInquiryModalOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                variant="amber"
+                size="sm"
+                disabled={submittingInquiry || !inquiryMessage.trim()}
+                onClick={handleSubmitInquiry}
+              >
+                {submittingInquiry ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                    Submitting...
+                  </>
+                ) : (
+                  'Submit Inquiry'
+                )}
+              </Button>
+            </DialogFooter>
+          )}
         </Dialog>
       )}
 
