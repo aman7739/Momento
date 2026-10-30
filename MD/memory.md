@@ -45,6 +45,7 @@
 | 2026-10-30 | Day 18 complete: Thumbnail Generation & Multi-Face Extraction | W3 | Migration 20261011000000, save_photo_faces thumbnail_path support, app/imaging.py (EXIF, WebP thumbnail, face crop), storage upload to thumbs/ bucket, multi-face processing, 21/21 worker tests passing |
 | 2026-10-30 | Day 19 complete: Background Polling Daemon & Lifespan Loop | W3 | app/daemon.py WorkerDaemon, FastAPI background task integration, /worker/status, adaptive polling & backoff, periodic stale job recovery, 26/26 worker tests passing |
 | 2026-10-30 | Day 20 complete: End-to-End Worker Integration & Telemetry | W3 | app/metrics.py WorkerMetrics, latency benchmarking, full E2E pipeline verification (upload -> daemon -> detect -> embed -> thumbnail -> DB), real-time photo processing polling in EventDetail, 31/31 worker tests passing |
+| 2026-10-30 | Week 3 complete — `git tag week-3` | W3 | All 7 days of Week 3 certified, 31/31 worker tests passing, 62/62 web tests passing, tagged week-3 |
 
 ---
 

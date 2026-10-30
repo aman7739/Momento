@@ -9,11 +9,11 @@
 
 | Field | Value |
 |---|---|
-| **Current Week** | Week 3 — Worker |
-| **Current Day** | Day 16 complete (Ready for Day 17) |
-| **Git Tag** | `week-2` |
-| **Last Completed Task** | Day 16: Worker Job Claim Engine (Migration `20261009000000_worker_job_engine.sql` with `claim_jobs` using `FOR UPDATE SKIP LOCKED` per C-ENG-04, `complete_job`, `fail_job` with exponential backoff per FM-002, `reclaim_stale_jobs`, Python `JobEngine` class, 8/8 worker tests passing, and 8 pgTAP tests) |
-| **Next Action** | Day 17: Face detection pipeline (ONNX Runtime CPU, bounding box detection, quality scoring per C-ML-04) |
+| **Current Week** | Week 3 — Worker (Complete) |
+| **Current Day** | Day 21 complete (Week 3 Certified, Ready for Day 22 / Week 4) |
+| **Git Tag** | `week-3` |
+| **Last Completed Task** | Day 21: Week 3 wrap-up, comprehensive audit against constraints and failure modes, quality gates certified, tagged `week-3` |
+| **Next Action** | Day 22: Guest selfie enrollment pipeline, DPDP consent notice, and selfie storage upload (Week 4) |
 | **Blockers** | None |
 
 ---
@@ -24,7 +24,7 @@
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
 | Web test suite | `npm run test` | ✅ PASS (62/62 passed across 7 test suites) |
-| Vite production build | `npm run build` | ✅ PASS (exit code 0) |
+| Vite production build | `npm run build` | ✅ PASS (exit code 0, 1694 modules transformed) |
 | RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests) |
 | Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (31/31 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
@@ -39,8 +39,8 @@
 |---|---|---|---|---|
 | Week 1 — Foundation | ✅ Complete | `week-1` | PASS | Scaffolding, Core tables, Auth UI, Events, Join Flow & RLS, Tests, ADRs |
 | Week 2 — Upload | ✅ Complete | `week-2` | PASS | Storage buckets, photo upload pipeline, deduplication, jobs queue, full UI overhaul |
-| Week 3 — Worker | 🟡 In progress | — | PASS | Worker containerization, Buffalo_L model setup, health probes, job processor |
-| Week 4 — Enrollment | 🔲 Not started | — | — | |
+| Week 3 — Worker | ✅ Complete | `week-3` | PASS | Worker containerization, Buffalo_L model setup, health probes, job engine, detection pipeline, daemon, E2E certified |
+| Week 4 — Enrollment | 🔲 Not started | — | — | Guest selfie enrollment, DPDP notice, ArcFace matching |
 | Week 5 — Review & Deletion | 🔲 Not started | — | — | |
 | Week 6 — Evaluation | 🔲 Not started | — | — | |
 | Week 7 — Security | 🔲 Not started | — | — | |
@@ -575,6 +575,30 @@
 
 **Blockers / Decisions needed:**
 - None. Ready for Day 21 (Week 3 certification).
+
+### Day 21 — 2026-10-30
+**What was done:**
+- Conducted full audit of Week 3 deliverables against product specs (`MASTER_SPEC.md`, `FLOW.md` Flow 4, `CONSTRAINTS.md` C-ENG-03, C-ENG-04, C-ENG-05, C-ML-04, C-PERF-05, `FAILURE.md` FM-002, FM-003, FM-004, and `DATA.md` §1.5 Face model).
+- Validated all Week 3 milestones:
+  - **Day 15:** Background worker containerization, `Dockerfile` with system dependencies (`libgl1`, `libglib2.0-0`, `curl`) and healthcheck probe, `app/config.py` settings, `app/models.py` Buffalo_L singleton enforcing CPU-only execution provider (**C-PERF-05**), `/health` readiness probe (**FM-003**), and initial worker test suite.
+  - **Day 16:** Concurrency-safe job claim engine via `claim_jobs` RPC with `FOR UPDATE SKIP LOCKED` (**C-ENG-04**), `complete_job`, `fail_job` with exponential backoff (**FM-002**), `reclaim_stale_jobs`, and `JobEngine` in `apps/worker/app/jobs.py`.
+  - **Day 17:** Face detection pipeline: `faces` table migration with 512-d ArcFace vector column and HNSW cosine distance index (`vector(512)` / `vector_cosine_ops`), `save_photo_faces` RPC with **C-ENG-03** idempotency, **FM-004** zero-face handling, **C-ML-04** quality gating (min dimensions $\ge 64\text{px}$, score $\ge 0.50$), coordinate conversion to `{x, y, w, h}`, and **C-ENG-05** model version pinning (`"insightface-buffalo_l-v1"`).
+  - **Day 18:** Preprocessing & thumbnailing: `app/imaging.py` with EXIF orientation correction (tags 1–8), WebP thumbnail generation ($600\text{px} \times 600\text{px}$ preserving aspect ratio), face crop extraction ($160\text{px} \times 160\text{px}$ with 20% margin), private `thumbs` bucket upload, and multi-face batch extraction.
+  - **Day 19:** Background worker polling daemon: `app/daemon.py` with `WorkerDaemon.run_loop()` asynchronous polling, adaptive backoff (sleeps 2.0s when queue empty, yields immediately if full batch claimed), graceful shutdown lifecycle with `asyncio.Event`, periodic stale job reclamation every 5 minutes (**FM-002**), and `/worker/status` probe.
+  - **Day 20:** End-to-end integration verification: `app/metrics.py` performance telemetry and latency instrumentation, full E2E pipeline verification (upload $\to$ queue $\to$ daemon $\to$ EXIF $\to$ WebP thumbnail $\to$ Buffalo_L detection $\to$ quality gate $\to$ database persistence), and real-time photo processing polling in `EventDetail.tsx`.
+- Certified all Quality Gates:
+  - TypeScript: 0 errors (`npm run typecheck`)
+  - Vitest: 62/62 tests passing across 7 test suites (`npm run test`)
+  - Worker unit tests: 31/31 tests passing (`python apps/worker/tests/run_tests.py`)
+  - Vite production build: Clean build, 1694 modules transformed cleanly (`npm run build`)
+  - SQL test suites written: 41 tests across 5 pgTAP files (`01_rls_test.sql`, `02_photos_jobs_test.sql`, `03_complete_upload_test.sql`, `04_job_engine_test.sql`, `05_faces_detection_test.sql`, `06_thumbnail_faces_test.sql`)
+- Created official git release tag: `git tag week-3`.
+
+**What was not done:**
+- Week 4: Guest Selfie Enrollment & Biometric Matching Pipeline (scheduled for Day 22).
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 22 / Week 4.
 
 
 
