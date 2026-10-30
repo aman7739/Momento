@@ -1,0 +1,130 @@
+"""
+Vector Cosine Matching Engine for FaceFind Worker (Day 24 / ADR-005 / C-ML-01 / C-ML-03)
+Performs vector similarity search between guest reference vectors and photo faces.
+Applies two-threshold classification:
+- Auto-accept: similarity >= 0.50 (immediately available in guest stream)
+- Review band: 0.35 <= similarity < 0.50 (held for photographer review queue)
+- Below 0.35: not matched
+"""
+from typing import Dict, Any, List, Optional
+import time
+from app.config import settings
+from app.jobs import job_engine, JobEngine
+from app.logger import get_logger
+
+logger = get_logger(__name__)
+
+# Two-threshold defaults per ADR-005 & Key Numbers in memory.md
+AUTO_ACCEPT_THRESHOLD = 0.50
+REVIEW_BAND_LOWER = 0.35
+
+
+def compute_cosine_similarity(vec1: List[float], vec2: List[float]) -> float:
+    """
+    Computes cosine similarity between two unit-normalized vectors.
+    Since ArcFace embeddings are L2-normalized, cosine similarity is their dot product.
+    Returns float in range [0.0, 1.0].
+    """
+    if not vec1 or not vec2 or len(vec1) != len(vec2):
+        return 0.0
+
+    dot = sum(a * b for a, b in zip(vec1, vec2))
+    return max(0.0, min(1.0, float(dot)))
+
+
+def classify_similarity(
+    similarity: float,
+    auto_thresh: float = AUTO_ACCEPT_THRESHOLD,
+    review_thresh: float = REVIEW_BAND_LOWER
+) -> Optional[str]:
+    """
+    Classifies a similarity score according to ADR-005:
+    - >= auto_thresh: 'auto'
+    - >= review_thresh: 'review'
+    - < review_thresh: None (discarded)
+    """
+    if similarity >= auto_thresh:
+        return "auto"
+    elif similarity >= review_thresh:
+        return "review"
+    return None
+
+
+class MatchingEngine:
+    def __init__(self, engine: Optional[JobEngine] = None):
+        self.engine = engine or job_engine
+
+    def process_match_job(
+        self,
+        job: Dict[str, Any],
+        auto_threshold: float = AUTO_ACCEPT_THRESHOLD,
+        review_threshold: float = REVIEW_BAND_LOWER
+    ) -> Dict[str, Any]:
+        """
+        Executes a 'match' job claimed from the queue:
+        1. Validates payload
+        2. Calls match_enrollment_against_photos RPC (or mock search)
+        3. Persists matches with status 'auto' or 'review'
+        4. Marks job as 'done'
+        """
+        job_id = job.get("id")
+        event_id = job.get("event_id")
+        payload = job.get("payload", {})
+        enrollment_id = payload.get("enrollment_id")
+
+        if not job_id or not enrollment_id or not event_id:
+            error_msg = f"Invalid match job payload: {job}"
+            logger.error("invalid_match_job_payload", job=job)
+            if job_id:
+                self.engine.fail_job(job_id, error_msg)
+            return {"success": False, "error": error_msg}
+
+        start_time = time.time()
+        logger.info(
+            "processing_match_job_started",
+            job_id=job_id,
+            enrollment_id=enrollment_id,
+            event_id=event_id,
+            auto_threshold=auto_threshold,
+            review_threshold=review_threshold
+        )
+
+        try:
+            match_result = self.engine.match_enrollment_against_photos(
+                job_id=job_id,
+                enrollment_id=enrollment_id,
+                event_id=event_id,
+                auto_threshold=auto_threshold,
+                review_threshold=review_threshold
+            )
+
+            duration_ms = (time.time() - start_time) * 1000.0
+            logger.info(
+                "processing_match_job_complete",
+                job_id=job_id,
+                enrollment_id=enrollment_id,
+                total_matches=match_result.get("total_matches", 0),
+                auto_matches=match_result.get("auto_matches", 0),
+                review_matches=match_result.get("review_matches", 0),
+                duration_ms=round(duration_ms, 2)
+            )
+
+            return {
+                "success": True,
+                "job_id": job_id,
+                "enrollment_id": enrollment_id,
+                "event_id": event_id,
+                "total_matches": match_result.get("total_matches", 0),
+                "auto_matches": match_result.get("auto_matches", 0),
+                "review_matches": match_result.get("review_matches", 0),
+                "duration_ms": duration_ms
+            }
+
+        except Exception as e:
+            logger.error("match_job_fatal_exception", job_id=job_id, error=str(e))
+            self.engine.fail_job(job_id, f"Matching engine error: {str(e)}")
+            return {"success": False, "error": str(e)}
+
+
+# Global matching engine singleton
+matching_engine = MatchingEngine()

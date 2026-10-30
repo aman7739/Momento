@@ -239,5 +239,17 @@ export interface GuestEnrollmentStatusResult {
   created_at: string | null;
 }
 
+export interface MatchEnrollmentResult {
+  success: boolean;
+  enrollment_id: string;
+  event_id: string;
+  total_matches: number;
+  auto_matches: number;
+  review_matches: number;
+  auto_threshold: number;
+  review_threshold: number;
+}
+
+
 
 

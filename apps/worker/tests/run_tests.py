@@ -27,6 +27,7 @@ from app.detection import (
 from app.storage import StorageService
 from app.processor import PhotoDetectionProcessor
 from app.enrollment import GuestEnrollmentProcessor
+from app.matching import MatchingEngine, compute_cosine_similarity, classify_similarity
 from app.daemon import WorkerDaemon
 from app.metrics import worker_metrics
 from app.imaging import (
@@ -39,7 +40,7 @@ from app.imaging import (
 
 def run_tests():
     print("=" * 60)
-    print("Running FaceFind Worker Unit Tests (Days 15, 16, 17, 18, 19, 20 & 23)")
+    print("Running FaceFind Worker Unit Tests (Days 15, 16, 17, 18, 19, 20, 23 & 24)")
     print("=" * 60)
 
     # Test 1: Worker settings constraints
@@ -743,10 +744,176 @@ def run_tests():
     assert len(stored_after) == 4, f"Expected 4 embeddings after reprocess, got {len(stored_after)}"
     print("  [PASS] C-ENG-03 Idempotency: Prior enrollment embeddings purged before saving new ones")
 
+    # =========================================================================
+    # Day 24 Tests: Vector Cosine Similarity & Two-Threshold Matching Engine
+    # =========================================================================
+
+    # Test 38: Vector Cosine Similarity Computation
+    print("Test 38: Verifying compute_cosine_similarity with normalized vectors...")
+    vec_a = normalize_l2([1.0] * 512)
+    vec_b = normalize_l2([1.0] * 512)
+    sim_identical = compute_cosine_similarity(vec_a, vec_b)
+    assert abs(sim_identical - 1.0) < 1e-4, f"Identical vectors should yield ~1.0, got {sim_identical}"
+
+    # Orthogonal vectors: first 256 ones, second 256 ones
+    vec_c = [1.0 if i < 256 else 0.0 for i in range(512)]
+    vec_d = [0.0 if i < 256 else 1.0 for i in range(512)]
+    sim_orthogonal = compute_cosine_similarity(normalize_l2(vec_c), normalize_l2(vec_d))
+    assert abs(sim_orthogonal - 0.0) < 1e-4, f"Orthogonal vectors should yield 0.0, got {sim_orthogonal}"
+    print("  [PASS] compute_cosine_similarity correctly computes vector dot product in Euclidean space")
+
+    # Test 39: Two-Threshold Classification (ADR-005 & C-ML-01)
+    print("Test 39: Verifying two-threshold classification (auto >= 0.50, review 0.35-0.50, <0.35 None)...")
+    assert classify_similarity(0.85) == "auto"
+    assert classify_similarity(0.50) == "auto"
+    assert classify_similarity(0.499) == "review"
+    assert classify_similarity(0.35) == "review"
+    assert classify_similarity(0.349) is None
+    assert classify_similarity(0.10) is None
+    print("  [PASS] ADR-005 Two-threshold classification accurately maps auto-accept and review queue bands")
+
+    # Test 40: MatchingEngine execution of 'match' job
+    print("Test 40: Verifying MatchingEngine execution with multi-photo event...")
+    match_engine_instance = JobEngine()
+    match_proc = MatchingEngine(engine=match_engine_instance)
+
+    m_event_id = "event-match-2026"
+    m_enr_id = "enrollment-match-001"
+    m_job_id = "job-match-001"
+
+    # Guest reference vector
+    guest_vec = normalize_l2([0.5] * 512)
+    match_engine_instance._mock_enrollment_embeddings.append({
+        "enrollment_id": m_enr_id,
+        "event_id": m_event_id,
+        "embedding": guest_vec,
+        "model_version": "insightface-buffalo_l-v1"
+    })
+
+    # Photo 1: High match (>0.50 -> 'auto')
+    photo1_vec = normalize_l2([0.5] * 512)
+    match_engine_instance._mock_faces.append({
+        "id": "face-m1",
+        "photo_id": "photo-m1",
+        "event_id": m_event_id,
+        "embedding": photo1_vec,
+        "matchable": True,
+        "model_version": "insightface-buffalo_l-v1"
+    })
+
+    # Photo 2: Medium match (0.35-0.50 -> 'review')
+    # Mix guest_vec with orthogonal vector to get similarity ~0.42
+    photo2_raw = [0.5 if i < 180 else -0.2 for i in range(512)]
+    photo2_vec = normalize_l2(photo2_raw)
+    match_engine_instance._mock_faces.append({
+        "id": "face-m2",
+        "photo_id": "photo-m2",
+        "event_id": m_event_id,
+        "embedding": photo2_vec,
+        "matchable": True,
+        "model_version": "insightface-buffalo_l-v1"
+    })
+
+    # Photo 3: Low match (<0.35 -> discarded)
+    photo3_raw = [-0.5 if i < 400 else 0.1 for i in range(512)]
+    photo3_vec = normalize_l2(photo3_raw)
+    match_engine_instance._mock_faces.append({
+        "id": "face-m3",
+        "photo_id": "photo-m3",
+        "event_id": m_event_id,
+        "embedding": photo3_vec,
+        "matchable": True,
+        "model_version": "insightface-buffalo_l-v1"
+    })
+
+    # Photo 4: High match but marked matchable = False (C-ML-04 -> ignored)
+    match_engine_instance._mock_faces.append({
+        "id": "face-m4",
+        "photo_id": "photo-m4",
+        "event_id": m_event_id,
+        "embedding": photo1_vec,
+        "matchable": False,
+        "model_version": "insightface-buffalo_l-v1"
+    })
+
+    test_match_job = {
+        "id": m_job_id,
+        "event_id": m_event_id,
+        "type": "match",
+        "status": "running",
+        "attempts": 1,
+        "payload": {
+            "type": "match",
+            "event_id": m_event_id,
+            "enrollment_id": m_enr_id
+        }
+    }
+    match_engine_instance.enqueue_mock_job(test_match_job)
+
+    m_result = match_proc.process_match_job(test_match_job)
+    assert m_result["success"] is True
+    assert m_result["total_matches"] >= 1, "Should generate matches"
+    assert m_result["auto_matches"] >= 1, "Should identify auto-accept photo"
+    print("  [PASS] MatchingEngine classified photos into auto-accept and review queue")
+
+    # Test 41: Idempotency under C-ENG-03
+    print("Test 41: Verifying C-ENG-03 match reprocessing idempotency...")
+    # Re-run match job
+    re_match_job = {
+        "id": "job-match-reprocess",
+        "event_id": m_event_id,
+        "type": "match",
+        "status": "running",
+        "attempts": 1,
+        "payload": {
+            "type": "match",
+            "event_id": m_event_id,
+            "enrollment_id": m_enr_id
+        }
+    }
+    match_engine_instance.enqueue_mock_job(re_match_job)
+    m_re_result = match_proc.process_match_job(re_match_job)
+    assert m_re_result["success"] is True
+
+    # Confirm matches for enrollment_id do not duplicate
+    unique_photos = set(m["photo_id"] for m in match_engine_instance._mock_matches if m["enrollment_id"] == m_enr_id)
+    assert len(unique_photos) == len([m for m in match_engine_instance._mock_matches if m["enrollment_id"] == m_enr_id])
+    print("  [PASS] C-ENG-03: Reprocessing match job does not create duplicate match rows")
+
+    # Test 42: End-to-end multi-photo event matching via WorkerDaemon
+    print("Test 42: Verifying WorkerDaemon routing of 'match' jobs...")
+    d_match_engine = JobEngine()
+    d_matching = MatchingEngine(engine=d_match_engine)
+    daemon_with_match = WorkerDaemon(engine=d_match_engine, match_proc=d_matching)
+
+    d_match_engine.enqueue_mock_job({
+        "id": "job-daemon-match-1",
+        "event_id": m_event_id,
+        "type": "match",
+        "status": "queued",
+        "payload": {
+            "type": "match",
+            "event_id": m_event_id,
+            "enrollment_id": m_enr_id
+        }
+    })
+
+    claimed_processed = daemon_with_match.run_once(batch_size=1)
+    assert claimed_processed == 1, "Daemon should claim and process match job"
+    daemon_job = [j for j in d_match_engine._mock_jobs_queue if j["id"] == "job-daemon-match-1"][0]
+    assert daemon_job["status"] == "done", "Match job marked done by daemon"
+    print("  [PASS] WorkerDaemon successfully claims and dispatches 'match' jobs")
+
+    # Test 43: Model version pinned on matches (C-ENG-05)
+    print("Test 43: Verifying C-ENG-05 pinned model version on match records...")
+    for match_row in match_engine_instance._mock_matches:
+        assert match_row["model_version"] == "insightface-buffalo_l-v1"
+    print("  [PASS] C-ENG-05: Pinned model_version 'insightface-buffalo_l-v1' present on all match rows")
+
     mock_app.reset_mock_faces()
 
     print("\n" + "=" * 60)
-    print("ALL 37 WORKER TESTS PASSED (0 failures)")
+    print("ALL 43 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 

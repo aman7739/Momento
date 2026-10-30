@@ -20,6 +20,7 @@ class JobEngine:
         self._mock_jobs_queue: List[Dict[str, Any]] = []
         self._mock_faces: List[Dict[str, Any]] = []
         self._mock_enrollment_embeddings: List[Dict[str, Any]] = []
+        self._mock_matches: List[Dict[str, Any]] = []
 
     def get_client(self) -> Any:
         if self.supabase is not None:
@@ -250,6 +251,126 @@ class JobEngine:
                 "embeddings_saved": 0,
                 "error": "Insufficient usable selfies (< 3)"
             }
+
+    def match_enrollment_against_photos(
+        self,
+        job_id: Optional[str],
+        enrollment_id: str,
+        event_id: str,
+        auto_threshold: float = 0.50,
+        review_threshold: float = 0.35
+    ) -> Dict[str, Any]:
+        """
+        Executes vector cosine matching between guest reference embeddings and event photo faces (ADR-005).
+        """
+        client = self.get_client()
+
+        if client is not None:
+            try:
+                rpc_payload = {
+                    "p_job_id": job_id,
+                    "p_enrollment_id": enrollment_id,
+                    "p_event_id": event_id,
+                    "p_auto_threshold": auto_threshold,
+                    "p_review_threshold": review_threshold
+                }
+                response = client.rpc("match_enrollment_against_photos", rpc_payload).execute()
+                logger.info(
+                    "match_enrollment_rpc_executed",
+                    job_id=job_id,
+                    enrollment_id=enrollment_id,
+                    data=response.data
+                )
+                return response.data or {
+                    "success": True,
+                    "enrollment_id": enrollment_id,
+                    "event_id": event_id,
+                    "total_matches": 0,
+                    "auto_matches": 0,
+                    "review_matches": 0
+                }
+            except Exception as e:
+                logger.error("error_matching_enrollment_rpc", job_id=job_id, error=str(e))
+                raise
+
+        # Mock vector search simulation
+        guest_embeddings = [
+            e.get("embedding", [])
+            for e in self._mock_enrollment_embeddings
+            if e.get("enrollment_id") == enrollment_id
+        ]
+
+        # Purge prior automatic matches for this enrollment (C-ENG-03 idempotency)
+        self._mock_matches = [
+            m for m in self._mock_matches
+            if not (m.get("enrollment_id") == enrollment_id and m.get("source") == "automatic")
+        ]
+
+        # Group photo faces by photo_id
+        photos_map: Dict[str, List[Dict[str, Any]]] = {}
+        for f in self._mock_faces:
+            if f.get("event_id") == event_id and f.get("matchable", True):
+                ph_id = f.get("photo_id", "")
+                if ph_id not in photos_map:
+                    photos_map[ph_id] = []
+                photos_map[ph_id].append(f)
+
+        total_m = 0
+        auto_m = 0
+        review_m = 0
+
+        for ph_id, faces in photos_map.items():
+            best_sim = -1.0
+            best_face = None
+
+            for face in faces:
+                f_emb = face.get("embedding", [])
+                if not f_emb or not guest_embeddings:
+                    continue
+
+                for g_emb in guest_embeddings:
+                    # Compute dot product of normalized vectors
+                    dot = sum(a * b for a, b in zip(f_emb, g_emb))
+                    sim = max(0.0, min(1.0, dot))
+                    if sim > best_sim:
+                        best_sim = sim
+                        best_face = face
+
+            if best_face and best_sim >= review_threshold:
+                match_status = "auto" if best_sim >= auto_threshold else "review"
+                if match_status == "auto":
+                    auto_m += 1
+                else:
+                    review_m += 1
+                total_m += 1
+
+                self._mock_matches.append({
+                    "enrollment_id": enrollment_id,
+                    "photo_id": ph_id,
+                    "face_id": best_face.get("id", "face-mock"),
+                    "event_id": event_id,
+                    "similarity": round(best_sim, 4),
+                    "status": match_status,
+                    "source": "automatic",
+                    "model_version": "insightface-buffalo_l-v1"
+                })
+
+        # Mark job done in mock queue
+        if job_id:
+            for job in self._mock_jobs_queue:
+                if job.get("id") == job_id:
+                    job["status"] = "done"
+
+        return {
+            "success": True,
+            "enrollment_id": enrollment_id,
+            "event_id": event_id,
+            "total_matches": total_m,
+            "auto_matches": auto_m,
+            "review_matches": review_m,
+            "auto_threshold": auto_threshold,
+            "review_threshold": review_threshold
+        }
 
     def fail_job(
         self,

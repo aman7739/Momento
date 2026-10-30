@@ -48,6 +48,7 @@
 | 2026-10-30 | Week 3 complete — `git tag week-3` | W3 | All 7 days of Week 3 certified, 31/31 worker tests passing, 62/62 web tests passing, tagged week-3 |
 | 2026-10-30 | Day 22 complete: Guest Selfie Enrollment & DPDP Consent Pipeline | W4 | Migration 20261012000000, enrollments/embeddings/matches schema, record_consent_and_enroll RPC, ConsentNotice v1.0, SelfieGuide, lib/enrollment.ts, useEnrollment hook, 74/74 web tests passing |
 | 2026-10-30 | Day 23 complete: Worker Selfie Processing & Vector Pipeline | W4 | app/enrollment.py GuestEnrollmentProcessor, 512-dim ArcFace extraction, C-PERF-02 quality gate, C-PRIV-02/ADR-007 raw selfie purge, save_enrollment_embeddings RPC, 37/37 worker tests passing |
+| 2026-10-30 | Day 24 complete: Vector Cosine Matching Engine & Classification | W4 | Migration 20261014000000, match_enrollment_against_photos RPC, match_photo_against_enrollments RPC, app/matching.py MatchingEngine, ADR-005 two-threshold classification, 43/43 worker tests passing |
 
 ---
 
@@ -108,7 +109,7 @@
 | Selfie enrollment | `enrollment.py` | ✅ Built | W4 | GuestEnrollmentProcessor, ArcFace extraction, C-PRIV-02 selfie purge |
 | Worker daemon | `daemon.py` | ✅ Built | W3/W4 | Polling loop, adaptive backoff, detect & enroll routing |
 | Telemetry | `metrics.py` | ✅ Built | W3 | Latency benchmarking, quality ratios |
-| Matching | `matching.py` | 🔲 Planned | W4 | Similarity, thresholds |
+| Matching | `matching.py` | ✅ Built | W4 | Two-threshold matching engine (auto >=0.50, review 0.35-0.50) |
 | Cleanup | `cleanup.py` | 🔲 Planned | W5 | Expiry + deletion jobs |
 | Storage | `storage.py` | ✅ Built | W3/W4 | Download/upload helpers (originals, thumbs, selfies) |
 | Config | `config.py` | ✅ Built | W3 | Pydantic settings |
@@ -130,7 +131,8 @@
 | Save faces thumbnail | `20261011000000_save_faces_thumbnail.sql` | ✅ Complete | W3 |
 | Enrollments + matches | `20261012000000_enrollments_matches.sql` | ✅ Complete | W4 |
 | Save enrollment embeddings | `20261013000000_save_enrollment_embeddings.sql` | ✅ Complete | W4 |
-| Audit log | `20261014000000_audit_log.sql` | 🔲 Planned | W5 |
+| Vector matching engine | `20261014000000_vector_matching_engine.sql` | ✅ Complete | W4 |
+| Audit log | `20261015000000_audit_log.sql` | 🔲 Planned | W5 |
 
 ---
 

@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 4 — Enrollment & Matching (In Progress) |
-| **Current Day** | Day 23 complete (Ready for Day 24) |
+| **Current Day** | Day 24 complete (Ready for Day 25) |
 | **Git Tag** | `week-3` |
-| **Last Completed Task** | Day 23: Worker selfie processing pipeline (`app/enrollment.py`), InsightFace ArcFace 512-dim embedding extraction, C-PERF-02 quality gating (>=3 usable selfies), C-PRIV-02/ADR-007 raw selfie storage purging, save_enrollment_embeddings RPC migration, and downstream 'match' job creation |
-| **Next Action** | Day 24: Vector cosine similarity matching engine (pgvector sub-100ms vector search, two-threshold matching system per ADR-005, and match persistence) |
+| **Last Completed Task** | Day 24: Vector cosine similarity matching engine (`app/matching.py`), ADR-005 two-threshold classification, pgvector sub-100ms vector search RPCs migration (`match_enrollment_against_photos`, `match_photo_against_enrollments`), and WorkerDaemon match dispatch |
+| **Next Action** | Day 25: Guest private gallery backend & RPC (`get_my_photos`), signed thumbnail download URLs, and match status filtering (auto/accepted only) |
 | **Blockers** | None |
 
 ---
@@ -25,8 +25,8 @@
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
 | Web test suite | `npm run test` | ✅ PASS (74/74 passed across 8 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0, 1699 modules transformed) |
-| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests, `07_enrollments_matches_test.sql` 8 tests, `08_save_enrollment_embeddings_test.sql` 8 tests) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (37/37 tests passed) |
+| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests, `07_enrollments_matches_test.sql` 8 tests, `08_save_enrollment_embeddings_test.sql` 8 tests, `09_vector_matching_test.sql` 8 tests) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (43/43 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
@@ -674,11 +674,46 @@
   - Vite production build: 0 errors (`npm run build`)
   - SQL test suites written: 57 tests across 8 pgTAP files
 
+### Day 24 — 2026-10-30
+**What was done:**
+- Authored migration `supabase/migrations/20261014000000_vector_matching_engine.sql`:
+  - `match_enrollment_against_photos(p_job_id, p_enrollment_id, p_event_id, p_auto_threshold, p_review_threshold)`:
+    - Cosine similarity computation via pgvector operator `<=>` against all matchable faces in event.
+    - Groups by `photo_id` to pick the single highest similarity face match per photo.
+    - Enforces **ADR-005** two-threshold classification:
+      - $\ge 0.50$ auto-accept threshold: marked `'auto'` (immediately available in guest stream).
+      - $[0.35, 0.50)$ review threshold: marked `'review'` (held for photographer review queue).
+      - $< 0.35$: discarded / not matched.
+    - Enforces **C-PRIV-01**: Active consent check.
+    - Enforces **C-ENG-03**: Idempotent re-run purges prior automatic matches.
+    - Enforces **C-ENG-05**: Pinned model version `"insightface-buffalo_l-v1"`.
+    - Updates job status to `'done'`.
+  - `match_photo_against_enrollments(p_photo_id, p_event_id, p_auto_threshold, p_review_threshold)`:
+    - Downstream helper matching newly uploaded photo faces against all active complete enrollments.
+- Built worker vector matching engine in `apps/worker/app/matching.py`:
+  - `compute_cosine_similarity`: Computes vector dot product for L2-normalized unit embeddings.
+  - `classify_similarity`: Maps similarity scores to `'auto'` ($\ge 0.50$) or `'review'` ($[0.35, 0.50)$) or `None`.
+  - `MatchingEngine.process_match_job`: Executes claimed `'match'` jobs, records execution latency, and transitions job status.
+- Enhanced `JobEngine` in `apps/worker/app/jobs.py`:
+  - Added `match_enrollment_against_photos` with mock vector cosine matching.
+- Integrated `MatchingEngine` into `WorkerDaemon` in `apps/worker/app/daemon.py`:
+  - Dispatches `job_type == "match"` to `self.matching_engine.process_match_job(job)`.
+- Updated TypeScript types in `apps/web/src/types/database.ts`: added `MatchEnrollmentResult`.
+- Authored automated test suites:
+  - Worker unit tests: Added Tests 38–43 in `apps/worker/tests/run_tests.py` (vector cosine dot products, two-threshold classification, MatchingEngine execution, idempotency, daemon routing, model version pinning). All 43 worker tests passing!
+  - pgTAP SQL test suite in `supabase/tests/09_vector_matching_test.sql` (8 tests covering vector search, auto-accept and review classification, threshold gating, model version pinning, and job completion).
+- Certified Quality Gates:
+  - Worker unit tests: 43/43 passing (`python apps/worker/tests/run_tests.py`)
+  - Web unit tests: 74/74 passing across 8 test suites (`npm run test`)
+  - TypeScript typecheck: 0 errors (`npm run typecheck`)
+  - Vite production build: 0 errors (`npm run build`)
+  - SQL test suites written: 65 tests across 9 pgTAP files
+
 **What was not done:**
-- Day 24: Vector cosine similarity matching engine (pgvector sub-100ms vector search, two-threshold matching system per ADR-005, and match persistence).
+- Day 25: Guest private gallery backend & RPC (`get_my_photos`), signed thumbnail download URLs, and match status filtering (auto/accepted only).
 
 **Blockers / Decisions needed:**
-- None. Ready for Day 24.
+- None. Ready for Day 25.
 
 
 
