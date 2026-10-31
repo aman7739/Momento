@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 5 — Review & Deletion (In Progress) |
-| **Current Day** | Day 33 complete |
+| **Current Day** | Day 34 complete |
 | **Git Tag** | `week-4` |
-| **Last Completed Task** | Day 33: End-to-End Review, Deletion & Lifecycle Certification (`17_e2e_week5_lifecycle_test.sql` 14 pgTAP tests, `e2e_week5_lifecycle.test.ts` 5-stage lifecycle test, Worker Tests 51 & 52 verifying C-PRIV-02 raw selfie purge and C-PRIV-03 cascade storage purge, 143/143 web tests passing, 52/52 worker tests passing, clean typecheck, clean build) |
-| **Next Action** | Week 5 Review & Retrospective / Week 6 Planning |
+| **Last Completed Task** | Day 34: Week 5 Edge Case Hardening, Failure Injection & Security Boundary Audit (`20261021000000_edge_case_hardening.sql`, `StorageService.sweep_orphaned_files`, `18_edge_case_security_hardening_test.sql` 14 pgTAP tests, `edge_cases_hardening.test.ts` 13 web tests, Worker Tests 53 & 54 for malformed recovery & storage orphan sweep, 154/154 web tests passing across 21 suites, 54/54 worker tests passing, clean typecheck, clean build) |
+| **Next Action** | Day 35: Week 5 Final Retrospective, Documentation Audit, Quality Gate Certification & `git tag week-5` |
 | **Blockers** | None |
 
 ---
@@ -23,10 +23,10 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (143/143 passed across 20 test suites) |
+| Web test suite | `npm run test` | ✅ PASS (154/154 passed across 21 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0, 1714 modules transformed) |
-| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests, `07_enrollments_matches_test.sql` 8 tests, `08_save_enrollment_embeddings_test.sql` 8 tests, `09_vector_matching_test.sql` 8 tests, `10_get_my_photos_test.sql` 9 tests, `11_guest_feedback_test.sql` 7 tests, `12_e2e_enrollment_matching_test.sql` 12 tests, `13_review_queue_moderation_test.sql` 10 tests, `14_consent_withdrawal_test.sql` 10 tests, `15_event_lifecycle_cleanup_test.sql` 12 tests, `16_retention_audit_compliance_test.sql` 12 tests, `17_e2e_week5_lifecycle_test.sql` 14 tests) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (52/52 tests passed) |
+| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests, `07_enrollments_matches_test.sql` 8 tests, `08_save_enrollment_embeddings_test.sql` 8 tests, `09_vector_matching_test.sql` 8 tests, `10_get_my_photos_test.sql` 9 tests, `11_guest_feedback_test.sql` 7 tests, `12_e2e_enrollment_matching_test.sql` 12 tests, `13_review_queue_moderation_test.sql` 10 tests, `14_consent_withdrawal_test.sql` 10 tests, `15_event_lifecycle_cleanup_test.sql` 12 tests, `16_retention_audit_compliance_test.sql` 12 tests, `17_e2e_week5_lifecycle_test.sql` 14 tests, `18_edge_case_security_hardening_test.sql` 14 tests) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (54/54 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
@@ -41,7 +41,7 @@
 | Week 2 — Upload | ✅ Complete | `week-2` | PASS | Storage buckets, photo upload pipeline, deduplication, jobs queue, full UI overhaul |
 | Week 3 — Worker | ✅ Complete | `week-3` | PASS | Worker containerization, Buffalo_L model setup, health probes, job engine, detection pipeline, daemon, E2E certified |
 | Week 4 — Enrollment | ✅ Complete | `week-4` | PASS | Guest selfie enrollment, DPDP notice v1.0, 3-7 selfies upload, ArcFace matching, private gallery, batch download, 100% certified |
-| Week 5 — Review & Deletion | 🟡 In Progress | — | PASS | Day 33 complete: Review queue, match moderation, consent withdrawal, event lifecycle, retention & compliance, E2E certified |
+| Week 5 — Review & Deletion | 🟡 In Progress | — | PASS | Day 34 complete: Review queue, match moderation, consent withdrawal, event lifecycle, retention & compliance, edge case hardening |
 | Week 6 — Evaluation | 🔲 Not started | — | — | |
 | Week 7 — Security | 🔲 Not started | — | — | |
 | Week 8 — Deployment | 🔲 Not started | — | — | |
@@ -865,7 +865,33 @@
 - None. Day 33 is 100% complete and certified.
 
 **Blockers / Decisions needed:**
-- None. Week 5 Review & Deletion milestone is fully complete. Ready for Week 6 planning.
+- None. Ready for Day 34.
+
+### Day 34 — 2026-11-01
+**What was done:**
+- Authored migration `supabase/migrations/20261021000000_edge_case_hardening.sql`:
+  - `complete_photo_upload` & `complete_upload_batch`: Enforced event active check, preventing photo ingestion into closed or archived events.
+  - `record_consent_and_enroll`: Enforced event active check, preventing new guest enrollment into closed or archived events.
+  - `moderate_match`: Enforced event status verification, blocking match moderation on archived events.
+- Built Storage Orphan Detection & Sweep Engine:
+  - `apps/worker/app/storage.py`: Added `StorageService.sweep_orphaned_files(event_id, valid_paths)` scanning buckets for residual files and purging unreferenced assets.
+  - `apps/worker/app/cleanup.py`: Added `EventCleanupProcessor.sweep_event_orphans(event_id, valid_paths)` delegating orphan remediation.
+  - `apps/worker/tests/run_tests.py`: Added Test 53 (malformed cleanup payload handling & graceful error recovery) and Test 54 (storage orphan sweep engine verifying residual asset purge while preserving active files). All 54 worker unit tests passing!
+- Authored automated test suites:
+  - `supabase/tests/18_edge_case_security_hardening_test.sql`: 14 pgTAP tests covering upload rejection on closed/archived events, batch upload guards, enrollment guards on closed/archived events, moderation guards on archived events, invalid moderation action rejection, stranger authorization boundaries on moderation, review queue retrieval, retention policy bounds (0, >365), stranger retention policy blocks, stranger deletion verification blocks, and consent withdrawal idempotency.
+  - `apps/web/src/tests/edge_cases_hardening.test.ts`: 13 integration tests covering match moderation boundaries, repeated consent withdrawal idempotency, stranger deletion verification blocks, retention bounds (<1, >365), archived retention policy locks, stranger audit trail export blocks, stranger compliance scorecard blocks, stranger queue retrieval blocks, and lifecycle state transition rules.
+- Certified Quality Gates:
+  - TypeScript: 0 errors (`npm run typecheck`)
+  - Web unit tests: 154/154 passing across 21 test suites (`npm run test`)
+  - Vite production build: 0 errors, 1714 modules transformed (`npm run build`)
+  - Worker unit tests: 54/54 passing (`python apps/worker/tests/run_tests.py`)
+  - SQL test suites written: 18 pgTAP test suites in `supabase/tests/`
+
+**What was not done:**
+- None. Day 34 is 100% complete and certified.
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 35: Week 5 Retrospective & Certification (`git tag week-5`).
 
 ---
 

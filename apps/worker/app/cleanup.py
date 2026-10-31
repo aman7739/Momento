@@ -129,5 +129,12 @@ class EventCleanupProcessor:
             self.engine.fail_job(job_id, error_msg)
             return {"success": False, "error": error_msg}
 
+    def sweep_event_orphans(self, event_id: str, valid_paths: Optional[set] = None) -> Dict[str, Any]:
+        """
+        Executes storage orphan sweep for an event to enforce zero residual files (Day 34 Hardening).
+        """
+        logger.info("delegating_orphan_sweep_to_storage", event_id=event_id)
+        return self.storage.sweep_orphaned_files(event_id, valid_paths)
+
 
 cleanup_processor = EventCleanupProcessor()

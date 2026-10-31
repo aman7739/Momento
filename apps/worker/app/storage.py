@@ -219,5 +219,67 @@ class StorageService:
         logger.info("event_storage_purge_complete", event_id=event_id, summary=results)
         return results
 
+    def sweep_orphaned_files(self, event_id: str, valid_paths: Optional[set] = None) -> Dict[str, Any]:
+        """
+        Scans storage buckets for event files and purges orphans (Day 34 Hardening).
+        Any file under event_id prefix that is not present in valid_paths is permanently deleted.
+        """
+        valid_paths = valid_paths or set()
+        logger.info("starting_orphan_sweep", event_id=event_id, known_valid_count=len(valid_paths))
+        results = {"scanned": 0, "orphans_deleted": 0, "by_bucket": {"originals": 0, "thumbs": 0, "selfies": 0}}
+        buckets = ["originals", "thumbs", "selfies"]
+
+        client = self.get_client()
+
+        for bucket in buckets:
+            prefix = f"{event_id}/"
+            found_paths = []
+
+            # 1. Real client if connected
+            if client is not None:
+                try:
+                    objects = client.storage.from_(bucket).list(prefix) or []
+                    for obj in objects:
+                        if 'name' in obj:
+                            full_rel_path = f"{prefix}{obj['name']}"
+                            found_paths.append(full_rel_path)
+                except Exception as e:
+                    logger.error("orphan_sweep_list_failed", bucket=bucket, event_id=event_id, error=str(e))
+
+            # 2. Mock storage keys
+            for k in list(self._mock_storage.keys()):
+                if k.startswith(f"{bucket}/{prefix}"):
+                    rel_p = k[len(bucket) + 1:]
+                    found_paths.append(rel_p)
+                elif k.startswith(prefix):
+                    found_paths.append(k)
+
+            # Deduplicate found paths
+            found_paths = list(set(found_paths))
+            results["scanned"] += len(found_paths)
+
+            orphans_to_delete = []
+            for path in found_paths:
+                # Check both relative and bucket-prefixed variations against valid_paths
+                if path not in valid_paths and f"{bucket}/{path}" not in valid_paths:
+                    orphans_to_delete.append(path)
+
+            if orphans_to_delete:
+                if client is not None:
+                    try:
+                        client.storage.from_(bucket).remove(orphans_to_delete)
+                    except Exception as e:
+                        logger.error("orphan_delete_failed", bucket=bucket, error=str(e))
+
+                for p in orphans_to_delete:
+                    self._mock_storage.pop(p, None)
+                    self._mock_storage.pop(f"{bucket}/{p}", None)
+
+                results["orphans_deleted"] += len(orphans_to_delete)
+                results["by_bucket"][bucket] += len(orphans_to_delete)
+
+        logger.info("orphan_sweep_completed", event_id=event_id, summary=results)
+        return results
+
 
 storage_service = StorageService()

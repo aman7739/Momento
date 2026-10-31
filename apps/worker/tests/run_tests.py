@@ -1162,10 +1162,63 @@ def run_tests():
     assert e2e_cert_storage.get_mock_file(f"thumbs/{e2e_evt}/photo1.webp", bucket="thumbs") is None
     print("  [PASS] Week 5 E2E: Storage cascade purge verified with zero residual files across all buckets (C-PRIV-03)")
 
+    # Test 53: Day 34 Edge Case Hardening - Malformed Payload Rejection & Resilient Recovery
+    print("Test 53: Verifying Day 34 Edge Case Hardening: Malformed cleanup payload rejection & resilient recovery...")
+    malformed_engine = JobEngine()
+    malformed_proc = EventCleanupProcessor(engine=malformed_engine, storage=e2e_cert_storage)
+
+    # Missing event_id in payload
+    malformed_engine.enqueue_mock_job({
+        "id": "job-bad-cleanup-01",
+        "type": "cleanup",
+        "status": "queued",
+        "attempts": 3,
+        "payload": {}
+    })
+    claimed_bad_jobs = malformed_engine.claim_jobs(batch_size=1)
+    res_bad = malformed_proc.process_cleanup_job(claimed_bad_jobs[0])
+    assert res_bad["success"] is False
+    assert "missing event_id" in res_bad["error"]
+    bad_record = [j for j in malformed_engine._mock_jobs_queue if j["id"] == "job-bad-cleanup-01"][0]
+    assert bad_record["status"] == "failed"
+    print("  [PASS] Day 34 Hardening: Malformed cleanup job rejected gracefully without worker crash")
+
+    # Test 54: Day 34 Storage Orphan Sweep Engine (C-PRIV-02, C-PRIV-03)
+    print("Test 54: Verifying Day 34 Storage Orphan Sweep Engine: Orphan detection & residual cleanup...")
+    orphan_evt = "evt-orphan-test-2026"
+    orphan_storage = StorageService()
+
+    # Seed 2 valid files and 2 orphaned files
+    valid_p1 = f"{orphan_evt}/valid_p1.jpg"
+    valid_t1 = f"{orphan_evt}/valid_p1.webp"
+    orphan_s1 = f"{orphan_evt}/orphan_selfie.jpg"
+    orphan_raw = f"{orphan_evt}/abandoned_raw.jpg"
+
+    orphan_storage.put_mock_photo(valid_p1, dummy_jpeg, bucket="originals")
+    orphan_storage.put_mock_photo(valid_t1, b"thumb-valid", bucket="thumbs")
+    orphan_storage.put_mock_photo(orphan_s1, dummy_jpeg, bucket="selfies")
+    orphan_storage.put_mock_photo(orphan_raw, dummy_jpeg, bucket="originals")
+
+    # Run orphan sweep with valid_paths whitelist
+    known_valid = {valid_p1, valid_t1, f"originals/{valid_p1}", f"thumbs/{valid_t1}"}
+    sweep_res = orphan_proc = EventCleanupProcessor(engine=malformed_engine, storage=orphan_storage).sweep_event_orphans(
+        orphan_evt,
+        valid_paths=known_valid
+    )
+
+    assert sweep_res["orphans_deleted"] == 2
+    # Verify valid files were kept intact
+    assert orphan_storage.get_mock_file(valid_p1, bucket="originals") is not None
+    assert orphan_storage.get_mock_file(valid_t1, bucket="thumbs") is not None
+    # Verify orphaned files were permanently deleted
+    assert orphan_storage.get_mock_file(orphan_s1, bucket="selfies") is None
+    assert orphan_storage.get_mock_file(orphan_raw, bucket="originals") is None
+    print("  [PASS] Day 34 Hardening: Storage orphan sweep accurately purged orphaned residuals while preserving active assets")
+
     mock_app.reset_mock_faces()
 
     print("\n" + "=" * 60)
-    print("ALL 52 WORKER TESTS PASSED (0 failures)")
+    print("ALL 54 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 
