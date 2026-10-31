@@ -9,11 +9,11 @@
 
 | Field | Value |
 |---|---|
-| **Current Week** | Week 5 — Review & Deletion (In Progress) |
-| **Current Day** | Day 34 complete |
-| **Git Tag** | `week-4` |
-| **Last Completed Task** | Day 34: Week 5 Edge Case Hardening, Failure Injection & Security Boundary Audit (`20261021000000_edge_case_hardening.sql`, `StorageService.sweep_orphaned_files`, `18_edge_case_security_hardening_test.sql` 14 pgTAP tests, `edge_cases_hardening.test.ts` 13 web tests, Worker Tests 53 & 54 for malformed recovery & storage orphan sweep, 154/154 web tests passing across 21 suites, 54/54 worker tests passing, clean typecheck, clean build) |
-| **Next Action** | Day 35: Week 5 Final Retrospective, Documentation Audit, Quality Gate Certification & `git tag week-5` |
+| **Current Week** | Week 5 — Review & Deletion (100% Complete) |
+| **Current Day** | Day 35 complete |
+| **Git Tag** | `week-5` |
+| **Last Completed Task** | Day 35: Week 5 Retrospective, Constraint Audit & Certification (`git tag week-5`). Validated all 7 days of Week 5 (Review Queue, Moderation, Consent Deletion, Event Lifecycle, Compliance Auditing, E2E Certification, Edge Cases Hardening). 156/156 web tests passing, 54/54 worker tests passing, 0 TypeScript errors, clean Vite build. |
+| **Next Action** | Week 6 (Day 36): Evaluation Framework, Precision/Recall Benchmarks & Calibration |
 | **Blockers** | None |
 
 ---
@@ -23,7 +23,7 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (154/154 passed across 21 test suites) |
+| Web test suite | `npm run test` | ✅ PASS (156/156 passed across 21 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0, 1714 modules transformed) |
 | RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests, `07_enrollments_matches_test.sql` 8 tests, `08_save_enrollment_embeddings_test.sql` 8 tests, `09_vector_matching_test.sql` 8 tests, `10_get_my_photos_test.sql` 9 tests, `11_guest_feedback_test.sql` 7 tests, `12_e2e_enrollment_matching_test.sql` 12 tests, `13_review_queue_moderation_test.sql` 10 tests, `14_consent_withdrawal_test.sql` 10 tests, `15_event_lifecycle_cleanup_test.sql` 12 tests, `16_retention_audit_compliance_test.sql` 12 tests, `17_e2e_week5_lifecycle_test.sql` 14 tests, `18_edge_case_security_hardening_test.sql` 14 tests) |
 | Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (54/54 tests passed) |
@@ -41,10 +41,10 @@
 | Week 2 — Upload | ✅ Complete | `week-2` | PASS | Storage buckets, photo upload pipeline, deduplication, jobs queue, full UI overhaul |
 | Week 3 — Worker | ✅ Complete | `week-3` | PASS | Worker containerization, Buffalo_L model setup, health probes, job engine, detection pipeline, daemon, E2E certified |
 | Week 4 — Enrollment | ✅ Complete | `week-4` | PASS | Guest selfie enrollment, DPDP notice v1.0, 3-7 selfies upload, ArcFace matching, private gallery, batch download, 100% certified |
-| Week 5 — Review & Deletion | 🟡 In Progress | — | PASS | Day 34 complete: Review queue, match moderation, consent withdrawal, event lifecycle, retention & compliance, edge case hardening |
-| Week 6 — Evaluation | 🔲 Not started | — | — | |
-| Week 7 — Security | 🔲 Not started | — | — | |
-| Week 8 — Deployment | 🔲 Not started | — | — | |
+| Week 5 — Review & Deletion | ✅ Complete | `week-5` | PASS | All 7 days complete: Review Queue, Match Moderation, Consent Withdrawal, Event Lifecycle, Retention & Compliance, E2E Certification, Edge Cases Hardening, and Architecture Audit |
+| Week 6 — Evaluation | 🟡 Ready to start | — | — | Ground truth datasets, precision/recall curves, threshold calibration |
+| Week 7 — Security | 🔲 Not started | — | — | Penetration testing, access boundary verification, rate limit audits |
+| Week 8 — Deployment | 🔲 Not started | — | — | Supabase hosted migration, VPS worker daemon, production runbook |
 
 ---
 
@@ -892,6 +892,38 @@
 
 **Blockers / Decisions needed:**
 - None. Ready for Day 35: Week 5 Retrospective & Certification (`git tag week-5`).
+
+### Day 35 — 2026-11-01
+**What was done:**
+- Week 5 Final Retrospective & Comprehensive Architecture Review against `CONSTRAINTS.md` (C-PRIV-01 through C-PRIV-05, C-SEC-01 through C-SEC-06, C-ENG-01 through C-ENG-05).
+- Constraint Verification Audit:
+  - **C-PRIV-01 (Consent Before Processing):** Enforced in `record_consent_and_enroll` and `save_enrollment_embeddings`. Validated active consent check before vector processing.
+  - **C-PRIV-02 (Raw Selfies Deleted After Vectorization):** Enforced in `GuestEnrollmentProcessor` via `StorageService.delete_selfies`. Zero raw files remain in `selfies/` bucket post-enrollment (verified by Tests 35 and 51).
+  - **C-PRIV-03 (Complete Deletion & Zero Residuals):** Biometric vector purge on consent withdrawal (`withdraw_consent`), full cascade purge on event archive/expiry (`purge_event_data`), and storage purge across `originals/`, `thumbs/`, `selfies/` (`delete_event_storage`, `sweep_orphaned_files`). Verified via `scripts/verify_deletion.py`, Tests 46, 51, 52, 54, and `17_e2e_week5_lifecycle_test.sql`.
+  - **C-PRIV-04 (Consent Notice Versioning):** Semver `1.0` persisted in `consents.notice_version` and returned in API responses.
+  - **C-PRIV-05 (Non-Enrolled Face Purge):** Event cleanup cascades through `public.faces`, leaving zero un-enrolled face embeddings.
+  - **C-SEC-04 (Signed Storage URLs Only):** All thumbnail and original downloads restricted to 15-minute expiring signed URLs (`get_photo_download_access`, `get_signed_download_url`).
+  - **C-SEC-06 (Embeddings Never Leave Server):** All client RPCs (`get_my_photos`, `get_review_queue`, `get_audit_log`, `export_audit_trail`) return only photo metadata and signed URLs; vectors and similarity matrices are never serialized to clients.
+  - **C-ENG-01 (Strict TypeScript):** 0 `any` in application code, `tsc -b` exits with 0 errors.
+  - **C-ENG-02 (Hook/Lib Decoupling):** Zero direct `supabase.from()` calls in UI components; all queries routed through typed services (`lib/`) and custom hooks (`hooks/`).
+  - **C-ENG-03 (Worker Idempotency):** Detection, enrollment, and matching purge previous records before saving new results.
+  - **C-ENG-04 (Job Locking):** `claim_jobs` uses `FOR UPDATE SKIP LOCKED`.
+  - **C-ENG-05 (Model Pinning):** Pinned model version `"insightface-buffalo_l-v1"` recorded on every face, enrollment embedding, and match row.
+- Executed Full Quality Gate Suite:
+  - TypeScript typecheck: 0 errors (`npm run typecheck`)
+  - Web unit tests: 156/156 passing across 21 test suites (`npm run test`)
+  - Vite production build: Clean build (`npm run build`)
+  - Worker unit tests: 54/54 passing (`python apps/worker/tests/run_tests.py`)
+  - Standalone deletion verification tool: `python scripts/verify_deletion.py --help` verified
+  - SQL test suites written: 18 pgTAP test suites in `supabase/tests/` (172+ total database assertions)
+- Created official git release tag: `git tag week-5`.
+- Updated persistent project memory (`memory.md`) and session handoff (`SESSION_HANDOFF.md`).
+
+**What was not done:**
+- Week 6 (Evaluation Framework, Precision/Recall Benchmarks & Calibration) — scheduled for Day 36.
+
+**Blockers / Decisions needed:**
+- None. Week 5 is 100% complete and certified. Ready for Week 6 (Day 36).
 
 ---
 
