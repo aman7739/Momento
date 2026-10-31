@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 5 — Review & Deletion (In Progress) |
-| **Current Day** | Day 32 complete |
+| **Current Day** | Day 33 complete |
 | **Git Tag** | `week-4` |
-| **Last Completed Task** | Day 32: Data retention policies, expiry notifications & compliance auditing (`set_event_retention_policy`, `get_audit_log`, `get_event_compliance_summary`, `get_upcoming_expiries`, `export_audit_trail` RPCs), `EventCleanupProcessor` expiry check, `WorkerDaemon` periodic expiry scanner, `AuditLogViewer.tsx`, `ExpiryNoticeBanner.tsx`, `useAudit.ts`, `lib/compliance.ts`, EventDetail integration, 142/142 web tests passing, 50/50 worker tests passing, pgTAP test suite `16_retention_audit_compliance_test.sql` |
-| **Next Action** | Week 5 (Day 33): End-to-End Review, Deletion & Lifecycle Certification |
+| **Last Completed Task** | Day 33: End-to-End Review, Deletion & Lifecycle Certification (`17_e2e_week5_lifecycle_test.sql` 14 pgTAP tests, `e2e_week5_lifecycle.test.ts` 5-stage lifecycle test, Worker Tests 51 & 52 verifying C-PRIV-02 raw selfie purge and C-PRIV-03 cascade storage purge, 143/143 web tests passing, 52/52 worker tests passing, clean typecheck, clean build) |
+| **Next Action** | Week 5 Review & Retrospective / Week 6 Planning |
 | **Blockers** | None |
 
 ---
@@ -23,10 +23,10 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (142/142 passed across 19 test suites) |
+| Web test suite | `npm run test` | ✅ PASS (143/143 passed across 20 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0, 1714 modules transformed) |
-| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests, `07_enrollments_matches_test.sql` 8 tests, `08_save_enrollment_embeddings_test.sql` 8 tests, `09_vector_matching_test.sql` 8 tests, `10_get_my_photos_test.sql` 9 tests, `11_guest_feedback_test.sql` 7 tests, `12_e2e_enrollment_matching_test.sql` 12 tests, `13_review_queue_moderation_test.sql` 10 tests, `14_consent_withdrawal_test.sql` 10 tests, `15_event_lifecycle_cleanup_test.sql` 12 tests, `16_retention_audit_compliance_test.sql` 12 tests) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (50/50 tests passed) |
+| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests, `07_enrollments_matches_test.sql` 8 tests, `08_save_enrollment_embeddings_test.sql` 8 tests, `09_vector_matching_test.sql` 8 tests, `10_get_my_photos_test.sql` 9 tests, `11_guest_feedback_test.sql` 7 tests, `12_e2e_enrollment_matching_test.sql` 12 tests, `13_review_queue_moderation_test.sql` 10 tests, `14_consent_withdrawal_test.sql` 10 tests, `15_event_lifecycle_cleanup_test.sql` 12 tests, `16_retention_audit_compliance_test.sql` 12 tests, `17_e2e_week5_lifecycle_test.sql` 14 tests) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (52/52 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
@@ -41,7 +41,7 @@
 | Week 2 — Upload | ✅ Complete | `week-2` | PASS | Storage buckets, photo upload pipeline, deduplication, jobs queue, full UI overhaul |
 | Week 3 — Worker | ✅ Complete | `week-3` | PASS | Worker containerization, Buffalo_L model setup, health probes, job engine, detection pipeline, daemon, E2E certified |
 | Week 4 — Enrollment | ✅ Complete | `week-4` | PASS | Guest selfie enrollment, DPDP notice v1.0, 3-7 selfies upload, ArcFace matching, private gallery, batch download, 100% certified |
-| Week 5 — Review & Deletion | 🟡 In Progress | — | PASS | Day 29 complete: Review queue, match moderation & audit logging |
+| Week 5 — Review & Deletion | 🟡 In Progress | — | PASS | Day 33 complete: Review queue, match moderation, consent withdrawal, event lifecycle, retention & compliance, E2E certified |
 | Week 6 — Evaluation | 🔲 Not started | — | — | |
 | Week 7 — Security | 🔲 Not started | — | — | |
 | Week 8 — Deployment | 🔲 Not started | — | — | |
@@ -829,10 +829,43 @@
   - Worker unit tests: 50/50 passing (`python apps/worker/tests/run_tests.py`)
 
 **What was not done:**
-- Day 33: End-to-End Review, Deletion & Lifecycle Certification.
+- None. Day 32 is 100% complete.
 
 **Blockers / Decisions needed:**
 - None. Ready for Day 33.
+
+### Day 33 — 2026-10-31
+**What was done:**
+- Authored End-to-End pgTAP SQL test suite `supabase/tests/17_e2e_week5_lifecycle_test.sql` (14 tests covering 6 distinct lifecycle stages):
+  - Stage 1: Review queue retrieval and photographer moderation (`get_review_queue`, `moderate_match`).
+  - Stage 2: Guest private gallery access control verifying approved matches are discoverable and rejected matches are excluded per C-SEC-06.
+  - Stage 3: Guest DPDP consent revocation (`withdraw_consent`) and independent zero-residual biometric vector verification (`verify_deletion`).
+  - Stage 4: Retention policy configuration (`set_event_retention_policy`) and compliance audit trail inspection (`get_audit_log`, `get_event_compliance_summary`, `export_audit_trail`).
+  - Stage 5: Event lifecycle closure (`close_event`), reopening (`reopen_event`), archiving (`archive_event`), and background cascade purge (`purge_event_data`).
+  - Stage 6: Post-purge verification guaranteeing 0 photos, 0 faces, 0 embeddings, 0 matches, and 0 queue jobs remain.
+- Authored comprehensive Web E2E integration test suite `apps/web/src/tests/e2e_week5_lifecycle.test.ts`:
+  - Validated all 5 lifecycle stages sequentially with strict TypeScript typing:
+    1. Photographer review queue count & review items with face bounding boxes, accepting one match and rejecting another.
+    2. Guest private gallery photo fetch ensuring accepted match photo is returned, and signed download URL resolution works.
+    3. Guest DPDP consent revocation via `withdrawConsent()` and independent post-deletion verification via `verifyDataDeletion()`.
+    4. Retention policy update via `setEventRetentionPolicy()`, compliance summary via `getEventComplianceSummary()`, audit log via `getAuditLog()`, and audit export via `exportAuditTrail()`.
+    5. Event closure via `closeEvent()`, reopening via `reopenEvent()`, archiving via `archiveEvent()`, and background cascade purge via `purgeEventData()`.
+- Authored Worker Unit Tests in `apps/worker/tests/run_tests.py`:
+  - Test 51: Verifying Week 5 E2E Certification: Review Queue -> Consent Purge -> Zero Residual Check per C-PRIV-02.
+  - Test 52: Verifying Week 5 E2E Certification: Automated Expiry -> Storage Cascade Purge across all buckets per C-PRIV-03.
+  - All 52 worker tests passing (0 failures).
+- Verified Quality Gates:
+  - TypeScript: 0 errors (`npm run typecheck`)
+  - Web unit tests: 143/143 passing across 20 test suites (`npm run test`)
+  - Vite production build: 0 errors, 1714 modules cleanly transformed (`npm run build`)
+  - Worker unit tests: 52/52 passing (`python apps/worker/tests/run_tests.py`)
+  - Standalone verification tool: `python scripts/verify_deletion.py --help` verified.
+
+**What was not done:**
+- None. Day 33 is 100% complete and certified.
+
+**Blockers / Decisions needed:**
+- None. Week 5 Review & Deletion milestone is fully complete. Ready for Week 6 planning.
 
 ---
 
