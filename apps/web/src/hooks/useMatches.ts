@@ -6,6 +6,7 @@ import {
   downloadBatchPhotos,
   submitGuestInquiry
 } from '../lib/gallery'
+import { withdrawConsent } from '../lib/consent'
 import type { MyPhotoItem, BatchDownloadProgress } from '../types/database'
 
 export function useMatches(initialEventId?: string) {
@@ -240,6 +241,40 @@ export function useMatches(initialEventId?: string) {
     []
   )
 
+  /**
+   * Withdraws biometric consent and purges all reference embeddings and matches (FLOW.md Flow 8 & C-PRIV-03).
+   */
+  const withdrawUserConsent = useCallback(
+    async (eventId?: string): Promise<boolean> => {
+      const targetEventId = eventId || activeEventIdRef.current
+      if (!targetEventId) return false
+
+      setIsLoading(true)
+      setError(null)
+
+      try {
+        const { data, error: withdrawErr } = await withdrawConsent(targetEventId)
+        if (withdrawErr || !data?.success) {
+          throw withdrawErr || new Error('Consent withdrawal failed')
+        }
+
+        setPhotos([])
+        setTotalCount(0)
+        setSelectedIds(new Set())
+        setIsSelectionMode(false)
+        return true
+      } catch (err: unknown) {
+        const errorMsg = err instanceof Error ? err.message : String(err)
+        console.error('Failed to withdraw consent:', err)
+        setError(errorMsg || 'Failed to withdraw consent')
+        return false
+      } finally {
+        setIsLoading(false)
+      }
+    },
+    []
+  )
+
   return {
     photos,
     totalCount,
@@ -265,6 +300,8 @@ export function useMatches(initialEventId?: string) {
     selectAll,
     deselectAll,
     downloadBatchSelected,
-    submitInquiry
+    submitInquiry,
+    withdrawUserConsent
   }
 }
+

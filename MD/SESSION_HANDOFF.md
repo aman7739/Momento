@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 5 — Review & Deletion (In Progress) |
-| **Current Day** | Day 29 complete |
+| **Current Day** | Day 30 complete |
 | **Git Tag** | `week-4` |
-| **Last Completed Task** | Day 29: Photographer review queue UI, match moderation RPCs (`get_review_queue`, `moderate_match`, `get_review_queue_count`), `audit_log` table with RLS, bounding box overlay, cropped face preview, optimistic moderation updates, and EventDetail integration |
-| **Next Action** | Week 5 (Day 30): Guest consent withdrawal & cascade data deletion backend (FLOW.md Flow 8, C-PRIV-03) |
+| **Last Completed Task** | Day 30: Guest consent withdrawal & cascade data deletion backend (`withdraw_consent`, `verify_deletion`, `leave_event` RPCs), verification script `scripts/verify_deletion.py`, `lib/consent.ts`, `useMatches.withdrawUserConsent`, MyPhotos permanent deletion dialog & UI, 121/121 web tests passing, 10 pgTAP tests |
+| **Next Action** | Week 5 (Day 31): Event lifecycle (close, archive, expiry automation) and background cleanup job |
 | **Blockers** | None |
 
 ---
@@ -23,9 +23,9 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (111/111 passed across 13 test suites) |
-| Vite production build | `npm run build` | ✅ PASS (exit code 0, 1708 modules transformed) |
-| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests, `07_enrollments_matches_test.sql` 8 tests, `08_save_enrollment_embeddings_test.sql` 8 tests, `09_vector_matching_test.sql` 8 tests, `10_get_my_photos_test.sql` 9 tests, `11_guest_feedback_test.sql` 7 tests, `12_e2e_enrollment_matching_test.sql` 12 tests, `13_review_queue_moderation_test.sql` 10 tests) |
+| Web test suite | `npm run test` | ✅ PASS (121/121 passed across 15 test suites) |
+| Vite production build | `npm run build` | ✅ PASS (exit code 0, 1709 modules transformed) |
+| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests, `07_enrollments_matches_test.sql` 8 tests, `08_save_enrollment_embeddings_test.sql` 8 tests, `09_vector_matching_test.sql` 8 tests, `10_get_my_photos_test.sql` 9 tests, `11_guest_feedback_test.sql` 7 tests, `12_e2e_enrollment_matching_test.sql` 12 tests, `13_review_queue_moderation_test.sql` 10 tests, `14_consent_withdrawal_test.sql` 10 tests) |
 | Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (45/45 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
@@ -734,11 +734,35 @@
   - Vite production build: 0 errors, 1708 modules cleanly transformed (`npm run build`)
   - Worker unit tests: 45/45 passing (`python apps/worker/tests/run_tests.py`)
 
+### Day 30 — 2026-10-31
+**What was done:**
+- Authored migration `supabase/migrations/20261018000000_consent_withdrawal_deletion.sql`:
+  - RPC `withdraw_consent(p_event_id)`: Implements full DPDP biometric consent withdrawal (FLOW.md Flow 8 & C-PRIV-03) by deleting all 512-d ArcFace reference vectors from `enrollment_embeddings`, deleting all match records linking the user to event photos from `matches`, updating `consents.withdrawn_at = now()`, updating `enrollments.status = 'withdrawn'`, and recording an immutable audit entry in `public.audit_log`.
+  - RPC `verify_deletion(p_event_id, p_user_id)`: Cryptographic and row count verification endpoint (ROLLBACK.md §6 & FLOW.md Flow 8) that verifies zero residual vectors and zero matches remain for the target user in the specified event.
+  - RPC `leave_event(p_event_id)`: Guest-initiated event exit (FEATURE.md §9) that auto-purges biometric consent and vectors if previously enrolled and updates membership to `'left'`.
+- Built Python verification script:
+  - `scripts/verify_deletion.py`: Standalone CLI tool conforming to `ROLLBACK.md` §6 with UTF-8 stream output supporting both event-wide cleanup checks and per-user withdrawal checks.
+- Built UI and service modules in `apps/web`:
+  - `apps/web/src/types/database.ts`: Added `WithdrawConsentResult`, `DeletionVerificationResult`, `LeaveEventResult`.
+  - `apps/web/src/lib/consent.ts`: `withdrawConsent`, `verifyDataDeletion`, `leaveEvent` RPC wrappers with normalized error handling.
+  - `apps/web/src/hooks/useMatches.ts`: Added `withdrawUserConsent` method that calls `withdrawConsent`, clears the active photo stream, resets count to 0, and clears selections.
+  - `apps/web/src/pages/MyPhotos.tsx`: Wired permanent DPDP withdrawal modal with loading spinner (`withdrawingConsent`), error alerts, and permanent confirmation view.
+- Authored automated test suites:
+  - `supabase/tests/14_consent_withdrawal_test.sql`: 10 pgTAP tests verifying table, RPCs, security boundary against strangers, complete cascade deletion across embeddings and matches, consent timestamping, audit logging, and photo discovery lockout per C-PRIV-01.
+  - `apps/web/src/tests/consent_withdrawal.test.ts`: 6 unit tests covering `withdrawConsent`, idempotent already_withdrawn responses, `verifyDataDeletion`, and `leaveEvent`.
+  - `apps/web/src/tests/consent_withdrawal_ui.test.tsx`: 4 UI tests covering modal rendering, permanent deletion warnings, confirm/cancel callbacks, and disabled states during execution.
+- Verified Quality Gates:
+  - TypeScript: 0 errors (`npm run typecheck`)
+  - Web unit tests: 121/121 passing across 15 test suites (`npm run test`)
+  - Vite production build: 0 errors, 1709 modules cleanly transformed (`npm run build`)
+  - Worker unit tests: 45/45 passing (`python apps/worker/tests/run_tests.py`)
+  - Python verification script: `python scripts/verify_deletion.py` passes cleanly
+
 **What was not done:**
-- Day 30: Guest consent withdrawal & cascade data deletion backend (FLOW.md Flow 8, C-PRIV-03).
+- Day 31: Event lifecycle (close, archive, expiry automation) and background cleanup job.
 
 **Blockers / Decisions needed:**
-- None. Ready for Day 30.
+- None. Ready for Day 31.
 
 ---
 

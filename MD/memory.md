@@ -54,6 +54,8 @@
 | 2026-10-30 | Day 27 complete: End-to-End Guest Discovery Pipeline Integration | W4 | e2e_guest_flow.test.tsx, Worker E2E tests 44 & 45 (45/45 worker tests passing), 12_e2e_enrollment_matching_test.sql (12 pgTAP tests), 96/96 web tests passing |
 | 2026-10-30 | Week 4 complete — `git tag week-4` | W4 | All 7 days of Week 4 certified: Selfie Enrollment, DPDP Consent v1.0, ArcFace Matching, Private Gallery, 45/45 worker tests passing, 96/96 web tests passing, tagged week-4 |
 | 2026-10-31 | Day 29 complete: Photographer Review Queue & Match Moderation | W5 | Migration 20261017000000 (audit_log table, get_review_queue RPC, moderate_match RPC, get_review_queue_count RPC), ReviewQueue.tsx, ReviewCard.tsx, useReviewQueue hook, lib/moderation.ts, EventDetail integration, 111/111 web tests passing, 10 pgTAP tests |
+| 2026-10-31 | Day 30 complete: Consent Withdrawal & Cascade Data Deletion | W5 | Migration 20261018000000 (withdraw_consent, verify_deletion, leave_event RPCs, audit_log integration), scripts/verify_deletion.py, lib/consent.ts, useMatches.withdrawUserConsent, MyPhotos permanent deletion dialog, 121/121 web tests passing, 10 pgTAP tests |
+
 
 ---
 
@@ -99,6 +101,7 @@
 | Enrollment helpers | `lib/enrollment.ts` | ✅ Built | W4 | Selfie validation, storage upload to selfies/, record_consent_and_enroll RPC |
 | Gallery helpers | `lib/gallery.ts` | ✅ Built | W4 | fetchMyPhotos with 15-min signed URLs, getPhotoDownloadUrl, reportMatchNotMe |
 | Moderation helpers | `lib/moderation.ts` | ✅ Built | W5 | fetchReviewQueue, moderateMatch, fetchReviewQueueCount with 15-min signed URLs |
+| Consent helpers | `lib/consent.ts` | ✅ Built | W5 | withdrawConsent, verifyDataDeletion, leaveEvent RPC wrappers |
 | Auth hook | `hooks/useAuth.ts` | ✅ Built | W1 | Auth state & role selectors hook |
 | Event hook | `hooks/useEvent.ts` | ✅ Built | W1 | Event management hook (fetch/create/detail) |
 | Membership hook | `hooks/useMembership.ts` | ✅ Built | W1 | Join event, list members, approve/reject |
@@ -144,6 +147,8 @@
 | Guest private gallery RPC | `20261015000000_get_my_photos_rpc.sql` | ✅ Complete | W4 |
 | Guest inquiries schema | `20261016000000_guest_feedback.sql` | ✅ Complete | W4 |
 | Review queue & audit log | `20261017000000_review_queue_moderation.sql` | ✅ Complete | W5 |
+| Consent withdrawal & deletion | `20261018000000_consent_withdrawal_deletion.sql` | ✅ Complete | W5 |
+
 
 ---
 

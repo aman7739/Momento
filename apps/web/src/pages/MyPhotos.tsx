@@ -58,7 +58,8 @@ export const MyPhotos: React.FC = () => {
     selectAll,
     deselectAll,
     downloadBatchSelected,
-    submitInquiry
+    submitInquiry,
+    withdrawUserConsent
   } = useMatches(urlEventId || undefined)
 
   const { myMemberships, fetchMyMemberships } = useMembership()
@@ -66,6 +67,7 @@ export const MyPhotos: React.FC = () => {
   const [notMePhoto, setNotMePhoto] = useState<MyPhotoItem | null>(null)
   const [reportingNotMe, setReportingNotMe] = useState(false)
   const [withdrawModalOpen, setWithdrawModalOpen] = useState(false)
+  const [withdrawingConsent, setWithdrawingConsent] = useState(false)
   const [withdrawn, setWithdrawn] = useState(false)
 
   // Missing Photo inquiry state
@@ -111,9 +113,15 @@ export const MyPhotos: React.FC = () => {
     }
   }
 
-  const handleWithdrawConsent = () => {
-    setWithdrawn(true)
-    setWithdrawModalOpen(false)
+  const handleWithdrawConsent = async () => {
+    if (!activeEventId) return
+    setWithdrawingConsent(true)
+    const success = await withdrawUserConsent(activeEventId)
+    setWithdrawingConsent(false)
+    if (success) {
+      setWithdrawn(true)
+      setWithdrawModalOpen(false)
+    }
   }
 
   const handleSubmitInquiry = async () => {
@@ -570,11 +578,28 @@ export const MyPhotos: React.FC = () => {
           </DialogHeader>
 
           <DialogFooter>
-            <Button variant="ghost" size="sm" onClick={() => setWithdrawModalOpen(false)}>
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={withdrawingConsent}
+              onClick={() => setWithdrawModalOpen(false)}
+            >
               Keep Consent
             </Button>
-            <Button variant="destructive" size="sm" onClick={handleWithdrawConsent}>
-              Confirm Permanent Deletion
+            <Button
+              variant="destructive"
+              size="sm"
+              disabled={withdrawingConsent}
+              onClick={handleWithdrawConsent}
+            >
+              {withdrawingConsent ? (
+                <>
+                  <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                  Purging Biometrics...
+                </>
+              ) : (
+                'Confirm Permanent Deletion'
+              )}
             </Button>
           </DialogFooter>
         </Dialog>

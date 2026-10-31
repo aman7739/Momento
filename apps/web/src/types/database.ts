@@ -366,3 +366,36 @@ export interface ModerateMatchResult {
   error?: string;
 }
 
+export interface WithdrawConsentResult {
+  success: boolean;
+  event_id: string;
+  enrollment_id?: string;
+  withdrawn_at: string;
+  embeddings_deleted: number;
+  matches_deleted: number;
+  already_withdrawn?: boolean;
+  error?: string;
+}
+
+export interface DeletionVerificationResult {
+  is_clean: boolean;
+  event_id: string;
+  user_id: string;
+  enrollment_id: string | null;
+  embeddings_count: number;
+  matches_count: number;
+  consent_withdrawn: boolean;
+  withdrawn_at: string | null;
+  enrollment_status: EnrollmentStatus | null;
+  error?: string;
+}
+
+export interface LeaveEventResult {
+  success: boolean;
+  event_id: string;
+  status: 'left';
+  biometrics_purged: boolean;
+  error?: string;
+}
+
+
