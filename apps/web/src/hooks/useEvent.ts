@@ -1,6 +1,11 @@
 import { useState, useCallback } from 'react'
 import { supabase } from '../lib/supabase'
 import { getEventPhotoStats } from '../lib/upload'
+import {
+  closeEvent as apiCloseEvent,
+  reopenEvent as apiReopenEvent,
+  archiveEvent as apiArchiveEvent
+} from '../lib/events'
 import { useAuth } from './useAuth'
 import type { Event, CreateEventResult, PhotoStats } from '../types/database'
 
@@ -130,6 +135,48 @@ export function useEvent() {
     return null
   }, [])
 
+  const closeEvent = useCallback(async (eventId: string): Promise<boolean> => {
+    setLoading(true)
+    setError(null)
+    const { data, error: closeErr } = await apiCloseEvent(eventId)
+    setLoading(false)
+    if (closeErr || !data?.success) {
+      setError(closeErr?.message || 'Failed to close event')
+      return false
+    }
+    setCurrentEvent(prev => (prev && prev.id === eventId ? { ...prev, status: 'closed' } : prev))
+    setEvents(prev => prev.map(ev => (ev.id === eventId ? { ...ev, status: 'closed' } : ev)))
+    return true
+  }, [])
+
+  const reopenEvent = useCallback(async (eventId: string): Promise<boolean> => {
+    setLoading(true)
+    setError(null)
+    const { data, error: reopenErr } = await apiReopenEvent(eventId)
+    setLoading(false)
+    if (reopenErr || !data?.success) {
+      setError(reopenErr?.message || 'Failed to reopen event')
+      return false
+    }
+    setCurrentEvent(prev => (prev && prev.id === eventId ? { ...prev, status: 'active' } : prev))
+    setEvents(prev => prev.map(ev => (ev.id === eventId ? { ...ev, status: 'active' } : ev)))
+    return true
+  }, [])
+
+  const archiveEvent = useCallback(async (eventId: string): Promise<boolean> => {
+    setLoading(true)
+    setError(null)
+    const { data, error: archiveErr } = await apiArchiveEvent(eventId)
+    setLoading(false)
+    if (archiveErr || !data?.success) {
+      setError(archiveErr?.message || 'Failed to archive event')
+      return false
+    }
+    setCurrentEvent(prev => (prev && prev.id === eventId ? { ...prev, status: 'archived' } : prev))
+    setEvents(prev => prev.map(ev => (ev.id === eventId ? { ...ev, status: 'archived' } : ev)))
+    return true
+  }, [])
+
   return {
     events,
     currentEvent,
@@ -139,6 +186,10 @@ export function useEvent() {
     fetchMyEvents,
     fetchEvent,
     createEvent,
-    fetchPhotoStats
+    fetchPhotoStats,
+    closeEvent,
+    reopenEvent,
+    archiveEvent
   }
 }
+

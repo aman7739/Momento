@@ -55,6 +55,7 @@
 | 2026-10-30 | Week 4 complete — `git tag week-4` | W4 | All 7 days of Week 4 certified: Selfie Enrollment, DPDP Consent v1.0, ArcFace Matching, Private Gallery, 45/45 worker tests passing, 96/96 web tests passing, tagged week-4 |
 | 2026-10-31 | Day 29 complete: Photographer Review Queue & Match Moderation | W5 | Migration 20261017000000 (audit_log table, get_review_queue RPC, moderate_match RPC, get_review_queue_count RPC), ReviewQueue.tsx, ReviewCard.tsx, useReviewQueue hook, lib/moderation.ts, EventDetail integration, 111/111 web tests passing, 10 pgTAP tests |
 | 2026-10-31 | Day 30 complete: Consent Withdrawal & Cascade Data Deletion | W5 | Migration 20261018000000 (withdraw_consent, verify_deletion, leave_event RPCs, audit_log integration), scripts/verify_deletion.py, lib/consent.ts, useMatches.withdrawUserConsent, MyPhotos permanent deletion dialog, 121/121 web tests passing, 10 pgTAP tests |
+| 2026-10-31 | Day 31 complete: Event Lifecycle & Background Cleanup | W5 | Migration 20261019000000 (close_event, reopen_event, archive_event, purge_event_data, check_and_enqueue_expired_events), EventCleanupProcessor (apps/worker/app/cleanup.py), storage deletion across originals/thumbs/selfies, lib/events.ts, useEvent lifecycle methods, EventDetail lifecycle controls & confirmation dialogs, 132/132 web tests passing, 48/48 worker tests passing, 12 pgTAP tests (15_event_lifecycle_cleanup_test.sql) |
 
 
 ---
@@ -102,8 +103,9 @@
 | Gallery helpers | `lib/gallery.ts` | ✅ Built | W4 | fetchMyPhotos with 15-min signed URLs, getPhotoDownloadUrl, reportMatchNotMe |
 | Moderation helpers | `lib/moderation.ts` | ✅ Built | W5 | fetchReviewQueue, moderateMatch, fetchReviewQueueCount with 15-min signed URLs |
 | Consent helpers | `lib/consent.ts` | ✅ Built | W5 | withdrawConsent, verifyDataDeletion, leaveEvent RPC wrappers |
+| Event helpers | `lib/events.ts` | ✅ Built | W5 | closeEvent, reopenEvent, archiveEvent, purgeEventData, checkExpiredEvents |
 | Auth hook | `hooks/useAuth.ts` | ✅ Built | W1 | Auth state & role selectors hook |
-| Event hook | `hooks/useEvent.ts` | ✅ Built | W1 | Event management hook (fetch/create/detail) |
+| Event hook | `hooks/useEvent.ts` | ✅ Built | W1 | Event management hook (fetch/create/detail/lifecycle) |
 | Membership hook | `hooks/useMembership.ts` | ✅ Built | W1 | Join event, list members, approve/reject |
 | Enrollment hook | `hooks/useEnrollment.ts` | ✅ Built | W4 | Guest selfie enrollment state, upload progress, RPC execution |
 | Matches hook | `hooks/useMatches.ts` | ✅ Built | W4 | Match results stream, cursor pagination, optimistic "Not Me", high-res download |
@@ -119,11 +121,11 @@
 | Face processing | `detection.py` | ✅ Built | W3 | Buffalo_L detection, quality gate, 512-d ArcFace embed |
 | Image processing | `imaging.py` | ✅ Built | W3 | EXIF correction, WebP thumbnail, face crop |
 | Selfie enrollment | `enrollment.py` | ✅ Built | W4 | GuestEnrollmentProcessor, ArcFace extraction, C-PRIV-02 selfie purge |
-| Worker daemon | `daemon.py` | ✅ Built | W3/W4 | Polling loop, adaptive backoff, detect & enroll routing |
+| Worker daemon | `daemon.py` | ✅ Built | W3/W4/W5 | Polling loop, adaptive backoff, detect, enroll, match & cleanup routing |
 | Telemetry | `metrics.py` | ✅ Built | W3 | Latency benchmarking, quality ratios |
 | Matching | `matching.py` | ✅ Built | W4 | Two-threshold matching engine (auto >=0.50, review 0.35-0.50) |
-| Cleanup | `cleanup.py` | 🔲 Planned | W5 | Expiry + deletion jobs |
-| Storage | `storage.py` | ✅ Built | W3/W4 | Download/upload helpers (originals, thumbs, selfies) |
+| Cleanup | `cleanup.py` | ✅ Built | W5 | EventCleanupProcessor: database purge & S3 bucket deletion |
+| Storage | `storage.py` | ✅ Built | W3/W4/W5 | Download/upload helpers (originals, thumbs, selfies) & delete_event_storage |
 | Config | `config.py` | ✅ Built | W3 | Pydantic settings |
 
 ### Database Migrations (supabase/migrations/)
@@ -148,6 +150,7 @@
 | Guest inquiries schema | `20261016000000_guest_feedback.sql` | ✅ Complete | W4 |
 | Review queue & audit log | `20261017000000_review_queue_moderation.sql` | ✅ Complete | W5 |
 | Consent withdrawal & deletion | `20261018000000_consent_withdrawal_deletion.sql` | ✅ Complete | W5 |
+| Event lifecycle & cleanup | `20261019000000_event_lifecycle_cleanup.sql` | ✅ Complete | W5 |
 
 
 ---

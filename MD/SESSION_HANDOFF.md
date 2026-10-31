@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 5 — Review & Deletion (In Progress) |
-| **Current Day** | Day 30 complete |
+| **Current Day** | Day 31 complete |
 | **Git Tag** | `week-4` |
-| **Last Completed Task** | Day 30: Guest consent withdrawal & cascade data deletion backend (`withdraw_consent`, `verify_deletion`, `leave_event` RPCs), verification script `scripts/verify_deletion.py`, `lib/consent.ts`, `useMatches.withdrawUserConsent`, MyPhotos permanent deletion dialog & UI, 121/121 web tests passing, 10 pgTAP tests |
-| **Next Action** | Week 5 (Day 31): Event lifecycle (close, archive, expiry automation) and background cleanup job |
+| **Last Completed Task** | Day 31: Event lifecycle management (close, reopen, archive, auto-expiry scanning) and background cleanup job (`close_event`, `reopen_event`, `archive_event`, `purge_event_data`, `check_and_enqueue_expired_events` RPCs), `EventCleanupProcessor` in `apps/worker/app/cleanup.py`, `StorageService.delete_event_storage`, `useEvent` lifecycle handlers, `EventDetail` lifecycle controls and dialogs, 132/132 web tests passing, 48/48 worker tests passing, pgTAP test suite `15_event_lifecycle_cleanup_test.sql` |
+| **Next Action** | Week 5 (Day 32): Data Retention Policies, Expiry Notifications & Compliance Auditing |
 | **Blockers** | None |
 
 ---
@@ -23,10 +23,10 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (121/121 passed across 15 test suites) |
-| Vite production build | `npm run build` | ✅ PASS (exit code 0, 1709 modules transformed) |
-| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests, `07_enrollments_matches_test.sql` 8 tests, `08_save_enrollment_embeddings_test.sql` 8 tests, `09_vector_matching_test.sql` 8 tests, `10_get_my_photos_test.sql` 9 tests, `11_guest_feedback_test.sql` 7 tests, `12_e2e_enrollment_matching_test.sql` 12 tests, `13_review_queue_moderation_test.sql` 10 tests, `14_consent_withdrawal_test.sql` 10 tests) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (45/45 tests passed) |
+| Web test suite | `npm run test` | ✅ PASS (132/132 passed across 17 test suites) |
+| Vite production build | `npm run build` | ✅ PASS (exit code 0, 1710 modules transformed) |
+| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests, `07_enrollments_matches_test.sql` 8 tests, `08_save_enrollment_embeddings_test.sql` 8 tests, `09_vector_matching_test.sql` 8 tests, `10_get_my_photos_test.sql` 9 tests, `11_guest_feedback_test.sql` 7 tests, `12_e2e_enrollment_matching_test.sql` 12 tests, `13_review_queue_moderation_test.sql` 10 tests, `14_consent_withdrawal_test.sql` 10 tests, `15_event_lifecycle_cleanup_test.sql` 12 tests) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (48/48 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
@@ -759,10 +759,44 @@
   - Python verification script: `python scripts/verify_deletion.py` passes cleanly
 
 **What was not done:**
-- Day 31: Event lifecycle (close, archive, expiry automation) and background cleanup job.
+- None. Day 30 is 100% complete.
 
 **Blockers / Decisions needed:**
 - None. Ready for Day 31.
+
+### Day 31 — 2026-10-31
+**What was done:**
+- Authored migration `supabase/migrations/20261019000000_event_lifecycle_cleanup.sql`:
+  - RPC `close_event(p_event_id)`: Transitions event status to `'closed'`, disables new guest joins and new photo uploads while keeping gallery accessible for existing members, and logs `event_closed` in `public.audit_log`.
+  - RPC `reopen_event(p_event_id)`: Reopens a closed event back to `'active'`, re-enabling guest joins and uploads, and logs `event_reopened` in `public.audit_log`.
+  - RPC `archive_event(p_event_id)`: Transitions event status to `'archived'`, enqueues a background cleanup job in `public.jobs` (`type = 'cleanup'`), and logs `event_archived` in `public.audit_log`.
+  - RPC `purge_event_data(p_event_id)`: Cascades database deletions across matches, enrollment embeddings, enrollments, faces, and photos, while retaining the event row in `'archived'` state and audit logs per C-PRIV-03.
+  - RPC `check_and_enqueue_expired_events()`: Automated scheduler / worker daemon check that scans for events where `expires_at <= now()`, updates them to `'archived'`, and enqueues cleanup jobs.
+- Built Worker background cleanup processor:
+  - `apps/worker/app/storage.py`: Added `delete_event_storage(event_id)` method that purges all S3 files for an event across `originals/`, `thumbs/`, and `selfies/` buckets (or mock storage).
+  - `apps/worker/app/cleanup.py`: Built `EventCleanupProcessor` handling database row purge via `purge_event_data`, S3 storage deletion, and job completion.
+  - `apps/worker/app/daemon.py`: Dispatched `cleanup` jobs to `EventCleanupProcessor.process_cleanup_job(job)`.
+  - `apps/worker/tests/run_tests.py`: Added Tests 46, 47, 48 verifying storage deletion, cleanup execution, and daemon routing. 48/48 worker unit tests pass.
+- Built UI and service modules in `apps/web`:
+  - `apps/web/src/types/database.ts`: Added `CloseEventResult`, `ReopenEventResult`, `ArchiveEventResult`, `PurgeEventDataResult`, `CheckExpiredEventsResult`.
+  - `apps/web/src/lib/events.ts`: Strongly typed API client library for lifecycle RPCs (`closeEvent`, `reopenEvent`, `archiveEvent`, `purgeEventData`, `checkExpiredEvents`).
+  - `apps/web/src/hooks/useEvent.ts`: Added `closeEvent`, `reopenEvent`, `archiveEvent` methods updating local reactive state.
+  - `apps/web/src/pages/EventDetail.tsx`: Added lifecycle controls (Close, Reopen, Archive & Purge buttons), confirmation dialogs with consequence disclosures, archived and closed alert banners, and enhanced Privacy & Governance lifecycle metrics.
+- Authored automated test suites:
+  - `supabase/tests/15_event_lifecycle_cleanup_test.sql`: 12 pgTAP tests verifying RPC existence, stranger authorization rejection, owner close, audit logging, reopen, archive job queuing, cascade purge verification, and auto-expiry scanner.
+  - `apps/web/src/tests/event_lifecycle.test.ts`: 8 unit tests covering all lifecycle RPC wrappers and error handlers.
+  - `apps/web/src/tests/event_lifecycle_ui.test.tsx`: 3 UI tests covering Close, Reopen, and Archive & Purge confirmation dialogs and callbacks.
+- Verified Quality Gates:
+  - TypeScript: 0 errors (`npm run typecheck`)
+  - Web unit tests: 132/132 passing across 17 test suites (`npm run test`)
+  - Vite production build: 0 errors, 1710 modules cleanly transformed (`npm run build`)
+  - Worker unit tests: 48/48 passing (`python apps/worker/tests/run_tests.py`)
+
+**What was not done:**
+- Day 32: Data Retention Policies, Expiry Notifications & Compliance Auditing.
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 32.
 
 ---
 

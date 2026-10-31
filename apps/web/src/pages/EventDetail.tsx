@@ -15,21 +15,52 @@ import {
   Check,
   X,
   AlertCircle,
-  Lock
+  Lock,
+  Archive,
+  RotateCcw,
+  Trash2,
+  AlertTriangle
 } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs'
+import {
+  Dialog,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter
+} from '../components/ui/dialog'
 import { fetchReviewQueueCount } from '../lib/moderation'
 
 export const EventDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>()
-  const { currentEvent, photoStats, loading, error, fetchEvent, fetchPhotoStats } = useEvent()
+  const {
+    currentEvent,
+    photoStats,
+    loading,
+    error,
+    fetchEvent,
+    fetchPhotoStats,
+    closeEvent,
+    reopenEvent,
+    archiveEvent
+  } = useEvent()
   const { members, fetchEventMembers, approveMember, rejectMember } = useMembership()
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState('members')
   const [reviewCount, setReviewCount] = useState<number>(0)
+
+  // Event Lifecycle Dialog States (Day 31)
+  const [closeDialogOpen, setCloseDialogOpen] = useState(false)
+  const [reopenDialogOpen, setReopenDialogOpen] = useState(false)
+  const [archiveDialogOpen, setArchiveDialogOpen] = useState(false)
+  const [lifecycleLoading, setLifecycleLoading] = useState(false)
+  const [lifecycleFeedback, setLifecycleFeedback] = useState<{
+    type: 'success' | 'error'
+    message: string
+  } | null>(null)
 
   useEffect(() => {
     if (id) {
@@ -62,6 +93,72 @@ export const EventDetail: React.FC = () => {
     setActionLoading(memberId)
     await rejectMember(memberId)
     setActionLoading(null)
+  }
+
+  const handleCloseConfirm = async () => {
+    if (!currentEvent) return
+    setLifecycleLoading(true)
+    setLifecycleFeedback(null)
+    const success = await closeEvent(currentEvent.id)
+    setLifecycleLoading(false)
+    if (success) {
+      setCloseDialogOpen(false)
+      setLifecycleFeedback({
+        type: 'success',
+        message: 'Event has been closed. Guest joins and new uploads are disabled.'
+      })
+      if (id) fetchEvent(id)
+    } else {
+      setLifecycleFeedback({
+        type: 'error',
+        message: 'Failed to close event. Please check permissions.'
+      })
+    }
+  }
+
+  const handleReopenConfirm = async () => {
+    if (!currentEvent) return
+    setLifecycleLoading(true)
+    setLifecycleFeedback(null)
+    const success = await reopenEvent(currentEvent.id)
+    setLifecycleLoading(false)
+    if (success) {
+      setReopenDialogOpen(false)
+      setLifecycleFeedback({
+        type: 'success',
+        message: 'Event has been reopened. Guest access and photo uploads are active.'
+      })
+      if (id) fetchEvent(id)
+    } else {
+      setLifecycleFeedback({
+        type: 'error',
+        message: 'Failed to reopen event. Please check permissions.'
+      })
+    }
+  }
+
+  const handleArchiveConfirm = async () => {
+    if (!currentEvent) return
+    setLifecycleLoading(true)
+    setLifecycleFeedback(null)
+    const success = await archiveEvent(currentEvent.id)
+    setLifecycleLoading(false)
+    if (success) {
+      setArchiveDialogOpen(false)
+      setLifecycleFeedback({
+        type: 'success',
+        message: 'Event archived. Storage cleanup and database purge job enqueued.'
+      })
+      if (id) {
+        fetchEvent(id)
+        fetchPhotoStats(id)
+      }
+    } else {
+      setLifecycleFeedback({
+        type: 'error',
+        message: 'Failed to archive event. Please check permissions.'
+      })
+    }
   }
 
   const activeCount = useMemo(
@@ -165,32 +262,139 @@ export const EventDetail: React.FC = () => {
           </div>
 
           <div className="flex flex-wrap items-center gap-3 self-start md:self-auto">
-            <Button
-              variant="outline"
-              size="default"
-              asChild
-              className={`border-border hover:bg-surface-2 ${reviewCount > 0 ? 'border-warning/60 text-warning hover:border-warning' : ''}`}
-            >
-              <Link to={`/events/${currentEvent.id}/review`}>
-                <ShieldAlert className={`w-4 h-4 mr-2 ${reviewCount > 0 ? 'text-warning' : 'text-text-muted'}`} />
-                Review Queue
-                {reviewCount > 0 && (
-                  <Badge variant="warning" className="ml-2 font-mono text-[10px] px-1.5 py-0">
-                    {reviewCount}
-                  </Badge>
-                )}
-              </Link>
-            </Button>
+            {currentEvent.status !== 'archived' && (
+              <Button
+                variant="outline"
+                size="default"
+                asChild
+                className={`border-border hover:bg-surface-2 ${reviewCount > 0 ? 'border-warning/60 text-warning hover:border-warning' : ''}`}
+              >
+                <Link to={`/events/${currentEvent.id}/review`}>
+                  <ShieldAlert className={`w-4 h-4 mr-2 ${reviewCount > 0 ? 'text-warning' : 'text-text-muted'}`} />
+                  Review Queue
+                  {reviewCount > 0 && (
+                    <Badge variant="warning" className="ml-2 font-mono text-[10px] px-1.5 py-0">
+                      {reviewCount}
+                    </Badge>
+                  )}
+                </Link>
+              </Button>
+            )}
 
-            <Button variant="amber" size="default" asChild>
-              <Link to={`/events/${currentEvent.id}/upload`}>
-                <Upload className="w-4 h-4 mr-2" />
-                Upload Photos
-              </Link>
-            </Button>
+            {currentEvent.status === 'active' && (
+              <>
+                <Button variant="amber" size="default" asChild>
+                  <Link to={`/events/${currentEvent.id}/upload`}>
+                    <Upload className="w-4 h-4 mr-2" />
+                    Upload Photos
+                  </Link>
+                </Button>
+
+                <Button
+                  variant="outline"
+                  size="default"
+                  onClick={() => setCloseDialogOpen(true)}
+                  className="border-border hover:bg-surface-2 text-text-muted hover:text-text-primary"
+                >
+                  <Lock className="w-4 h-4 mr-2" />
+                  Close Event
+                </Button>
+              </>
+            )}
+
+            {currentEvent.status === 'closed' && (
+              <>
+                <Button
+                  variant="outline"
+                  size="default"
+                  onClick={() => setReopenDialogOpen(true)}
+                  className="border-success/50 text-success hover:bg-success/10"
+                >
+                  <RotateCcw className="w-4 h-4 mr-2" />
+                  Reopen Event
+                </Button>
+
+                <Button
+                  variant="destructive"
+                  size="default"
+                  onClick={() => setArchiveDialogOpen(true)}
+                >
+                  <Trash2 className="w-4 h-4 mr-2" />
+                  Archive &amp; Purge
+                </Button>
+              </>
+            )}
+
+            {currentEvent.status === 'archived' && (
+              <Badge variant="secondary" className="px-3 py-1.5 font-mono text-xs flex items-center gap-1.5">
+                <Archive className="w-3.5 h-3.5" />
+                Archived &amp; Purged
+              </Badge>
+            )}
           </div>
         </div>
       </Card>
+
+      {/* Lifecycle Toast Feedback */}
+      {lifecycleFeedback && (
+        <div
+          className={`p-4 mb-6 rounded-xl border flex items-center justify-between gap-3 text-xs ${
+            lifecycleFeedback.type === 'success'
+              ? 'bg-success/10 border-success/30 text-success'
+              : 'bg-danger/10 border-danger/30 text-danger'
+          }`}
+        >
+          <div className="flex items-center gap-2">
+            {lifecycleFeedback.type === 'success' ? (
+              <Check className="w-4 h-4 flex-shrink-0" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 flex-shrink-0" />
+            )}
+            <span>{lifecycleFeedback.message}</span>
+          </div>
+          <button
+            onClick={() => setLifecycleFeedback(null)}
+            className="text-text-muted hover:text-text-primary p-1 focus:outline-none"
+            aria-label="Dismiss message"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
+
+      {/* Archived Status Warning Banner */}
+      {currentEvent.status === 'archived' && (
+        <Card className="p-4 mb-8 bg-surface-2 border-border flex items-start gap-3">
+          <div className="p-2 rounded-lg bg-surface text-text-muted flex-shrink-0">
+            <Archive className="w-5 h-5 text-amber-400" />
+          </div>
+          <div>
+            <h4 className="text-sm font-bold text-text-primary">
+              Event Archived &amp; Data Purged
+            </h4>
+            <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
+              This event is archived. All photo files (originals, thumbnails, selfies) and biometric face vectors have been cascade-purged per C-PRIV-03 and 90-day retention policies. Event audit logs remain preserved for compliance.
+            </p>
+          </div>
+        </Card>
+      )}
+
+      {/* Closed Status Notice Banner */}
+      {currentEvent.status === 'closed' && (
+        <Card className="p-4 mb-8 bg-warning/10 border-warning/30 flex items-start gap-3">
+          <div className="p-2 rounded-lg bg-warning/20 text-warning flex-shrink-0">
+            <Lock className="w-5 h-5" />
+          </div>
+          <div>
+            <h4 className="text-sm font-bold text-text-primary">
+              Event Closed
+            </h4>
+            <p className="text-xs text-text-muted mt-0.5 leading-relaxed">
+              Guest enrollment and photo uploads are currently disabled. Existing approved guests can still view and download their matched photos. Reopen this event at any time to resume uploads.
+            </p>
+          </div>
+        </Card>
+      )}
 
       {/* Review Queue Pending Notice Banner */}
       {reviewCount > 0 && (
@@ -563,10 +767,168 @@ export const EventDetail: React.FC = () => {
                 <span className="text-text-muted">Signed URL Maximum Expiry:</span>
                 <span className="font-mono text-amber-400">10m upload / 15m download</span>
               </div>
+              <div className="flex items-center justify-between pt-1 border-t border-border/40">
+                <span className="text-text-muted">Event Lifecycle State:</span>
+                <Badge
+                  variant={
+                    currentEvent.status === 'active'
+                      ? 'success'
+                      : currentEvent.status === 'closed'
+                      ? 'warning'
+                      : 'secondary'
+                  }
+                >
+                  {currentEvent.status.toUpperCase()}
+                </Badge>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-text-muted">Retention Policy (C-PRIV-03):</span>
+                <span className="font-mono text-text-primary">90 Days Auto-Purge</span>
+              </div>
+              {currentEvent.expires_at && (
+                <div className="flex items-center justify-between">
+                  <span className="text-text-muted">Scheduled Expiry:</span>
+                  <span className="font-mono text-amber-400">
+                    {new Date(currentEvent.expires_at).toLocaleString()}
+                  </span>
+                </div>
+              )}
+              <div className="flex items-center justify-between">
+                <span className="text-text-muted">Worker Cleanup Daemon:</span>
+                <span className="font-mono text-success">READY</span>
+              </div>
             </div>
           </Card>
         </TabsContent>
       </Tabs>
+
+      {/* Close Event Confirmation Dialog */}
+      <Dialog open={closeDialogOpen} onClose={() => setCloseDialogOpen(false)}>
+        <DialogHeader>
+          <div className="flex items-center gap-2 text-warning mb-1">
+            <Lock className="w-5 h-5" />
+            <DialogTitle>Close Event</DialogTitle>
+          </div>
+          <DialogDescription>
+            Are you sure you want to close &ldquo;{currentEvent.name}&rdquo;?
+          </DialogDescription>
+        </DialogHeader>
+        <div className="py-2 text-xs text-text-muted space-y-2">
+          <p>Closing this event will immediately:</p>
+          <ul className="list-disc pl-5 space-y-1 text-text-primary">
+            <li>Block new guests from joining with the invite code.</li>
+            <li>Prevent new photo uploads to this event.</li>
+            <li>Allow existing registered guests to continue viewing and downloading their matched photos.</li>
+          </ul>
+          <p className="pt-2 text-[11px] text-text-muted">
+            You can reopen the event at any time from this dashboard.
+          </p>
+        </div>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setCloseDialogOpen(false)}
+            disabled={lifecycleLoading}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="amber"
+            size="sm"
+            onClick={handleCloseConfirm}
+            disabled={lifecycleLoading}
+          >
+            {lifecycleLoading ? 'Closing Event…' : 'Confirm Close Event'}
+          </Button>
+        </DialogFooter>
+      </Dialog>
+
+      {/* Reopen Event Confirmation Dialog */}
+      <Dialog open={reopenDialogOpen} onClose={() => setReopenDialogOpen(false)}>
+        <DialogHeader>
+          <div className="flex items-center gap-2 text-success mb-1">
+            <RotateCcw className="w-5 h-5" />
+            <DialogTitle>Reopen Event</DialogTitle>
+          </div>
+          <DialogDescription>
+            Reactivate &ldquo;{currentEvent.name}&rdquo;?
+          </DialogDescription>
+        </DialogHeader>
+        <div className="py-2 text-xs text-text-muted space-y-2">
+          <p>Reopening will restore this event to active status:</p>
+          <ul className="list-disc pl-5 space-y-1 text-text-primary">
+            <li>New guests may join using valid invite codes.</li>
+            <li>Photo uploads will be resumed.</li>
+          </ul>
+        </div>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setReopenDialogOpen(false)}
+            disabled={lifecycleLoading}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="default"
+            size="sm"
+            onClick={handleReopenConfirm}
+            disabled={lifecycleLoading}
+          >
+            {lifecycleLoading ? 'Reopening…' : 'Reopen Event'}
+          </Button>
+        </DialogFooter>
+      </Dialog>
+
+      {/* Archive & Purge Confirmation Dialog */}
+      <Dialog open={archiveDialogOpen} onClose={() => setArchiveDialogOpen(false)}>
+        <DialogHeader>
+          <div className="flex items-center gap-2 text-danger mb-1">
+            <Trash2 className="w-5 h-5" />
+            <DialogTitle>Archive &amp; Cascade Purge Event Data</DialogTitle>
+          </div>
+          <DialogDescription>
+            Permanent deletion of all biometric and photo storage assets for &ldquo;{currentEvent.name}&rdquo;.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="py-2 text-xs text-text-muted space-y-2.5">
+          <div className="p-3 rounded-lg bg-danger/10 border border-danger/30 text-danger text-xs font-semibold">
+            Warning: This action is permanent and cannot be undone (C-PRIV-03).
+          </div>
+          <p>Archiving this event will immediately enqueue a background cleanup job:</p>
+          <ul className="list-disc pl-5 space-y-1 text-text-primary text-xs">
+            <li>
+              Permanently delete all photo files from storage (<code className="text-amber-400">originals/</code>,{' '}
+              <code className="text-amber-400">thumbs/</code>, and <code className="text-amber-400">selfies/</code>).
+            </li>
+            <li>Purge all 512-D face vectors and biometric embeddings.</li>
+            <li>Delete all face detection records and match references.</li>
+            <li>
+              Retain event record marked as <code className="text-accent">archived</code> and immutable audit trail.
+            </li>
+          </ul>
+        </div>
+        <DialogFooter>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setArchiveDialogOpen(false)}
+            disabled={lifecycleLoading}
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={handleArchiveConfirm}
+            disabled={lifecycleLoading}
+          >
+            {lifecycleLoading ? 'Enqueuing Cleanup…' : 'Archive & Purge Permanently'}
+          </Button>
+        </DialogFooter>
+      </Dialog>
     </div>
   )
 }

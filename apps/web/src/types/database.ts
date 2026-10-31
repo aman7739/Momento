@@ -398,4 +398,45 @@ export interface LeaveEventResult {
   error?: string;
 }
 
+export interface CloseEventResult {
+  success: boolean;
+  event_id: string;
+  status: 'closed';
+  error?: string;
+}
+
+export interface ReopenEventResult {
+  success: boolean;
+  event_id: string;
+  status: 'active';
+  error?: string;
+}
+
+export interface ArchiveEventResult {
+  success: boolean;
+  already_archived?: boolean;
+  event_id: string;
+  status: 'archived';
+  job_id?: string;
+  error?: string;
+}
+
+export interface PurgeEventDataResult {
+  success: boolean;
+  event_id: string;
+  deleted_matches: number;
+  deleted_embeddings: number;
+  deleted_enrollments: number;
+  deleted_faces: number;
+  deleted_photos: number;
+  error?: string;
+}
+
+export interface CheckExpiredEventsResult {
+  archived_events_count: number;
+  enqueued_jobs_count: number;
+  timestamp: string;
+  error?: string;
+}
+
 

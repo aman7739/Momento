@@ -1017,10 +1017,81 @@ def run_tests():
     assert done_empty_job["status"] == "done", "Match job on empty event should complete gracefully"
     print("  [PASS] FM-004: Event with zero photos matches handled gracefully with 0 matches recorded")
 
+    # =========================================================================
+    # Day 31 Tests: Event Lifecycle & Background Cleanup Job (FLOW.md Flow 9)
+    # =========================================================================
+    from app.cleanup import EventCleanupProcessor
+
+    # Test 46: StorageService.delete_event_storage
+    print("Test 46: Verifying StorageService.delete_event_storage across buckets (FLOW.md Flow 9)...")
+    c_storage = StorageService()
+    c_event_id = "event-cleanup-test-01"
+    c_storage.put_mock_photo(f"originals/{c_event_id}/p1.jpg", dummy_jpeg, bucket="originals")
+    c_storage.put_mock_photo(f"originals/{c_event_id}/p2.jpg", dummy_jpeg, bucket="originals")
+    c_storage.put_mock_photo(f"thumbs/{c_event_id}/p1.webp", b"dummy_webp_thumb", bucket="thumbs")
+    c_storage.put_mock_photo(f"selfies/{c_event_id}/u1/s1.jpg", dummy_jpeg, bucket="selfies")
+
+    assert c_storage.get_mock_file(f"originals/{c_event_id}/p1.jpg", bucket="originals") is not None
+
+    del_summary = c_storage.delete_event_storage(c_event_id)
+    assert del_summary["total"] >= 4, f"Expected at least 4 items purged, got {del_summary['total']}"
+    assert c_storage.get_mock_file(f"originals/{c_event_id}/p1.jpg", bucket="originals") is None
+    assert c_storage.get_mock_file(f"thumbs/{c_event_id}/p1.webp", bucket="thumbs") is None
+    print("  [PASS] StorageService permanently purged event files across originals, thumbs, and selfies")
+
+    # Test 47: EventCleanupProcessor execution
+    print("Test 47: Verifying EventCleanupProcessor execution and job completion...")
+    cleanup_engine = JobEngine()
+    cleanup_proc = EventCleanupProcessor(engine=cleanup_engine, storage=c_storage)
+
+    cleanup_job = {
+        "id": "job-cleanup-01",
+        "event_id": c_event_id,
+        "type": "cleanup",
+        "status": "running",
+        "payload": {
+            "type": "cleanup",
+            "event_id": c_event_id,
+            "scope": "event_expiry"
+        }
+    }
+    cleanup_engine.enqueue_mock_job(cleanup_job)
+
+    result = cleanup_proc.process_cleanup_job(cleanup_job)
+    assert result["success"] is True
+    assert result["event_id"] == c_event_id
+    completed_job = [j for j in cleanup_engine._mock_jobs_queue if j["id"] == "job-cleanup-01"][0]
+    assert completed_job["status"] == "done"
+    print("  [PASS] EventCleanupProcessor successfully purged event records and completed cleanup job")
+
+    # Test 48: WorkerDaemon routing of 'cleanup' jobs
+    print("Test 48: Verifying WorkerDaemon routing of 'cleanup' jobs...")
+    d_cleanup_engine = JobEngine()
+    d_cleanup_proc = EventCleanupProcessor(engine=d_cleanup_engine, storage=c_storage)
+    d_daemon = WorkerDaemon(engine=d_cleanup_engine, cleanup_proc=d_cleanup_proc)
+
+    d_cleanup_engine.enqueue_mock_job({
+        "id": "job-daemon-cleanup-01",
+        "event_id": "event-daemon-cleanup-02",
+        "type": "cleanup",
+        "status": "queued",
+        "payload": {
+            "type": "cleanup",
+            "event_id": "event-daemon-cleanup-02",
+            "scope": "event_expiry"
+        }
+    })
+
+    claimed_cleanup = d_daemon.run_once(batch_size=1)
+    assert claimed_cleanup == 1
+    done_cleanup = [j for j in d_cleanup_engine._mock_jobs_queue if j["id"] == "job-daemon-cleanup-01"][0]
+    assert done_cleanup["status"] == "done"
+    print("  [PASS] WorkerDaemon claimed and routed cleanup job to completion")
+
     mock_app.reset_mock_faces()
 
     print("\n" + "=" * 60)
-    print("ALL 45 WORKER TESTS PASSED (0 failures)")
+    print("ALL 48 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 

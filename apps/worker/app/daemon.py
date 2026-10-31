@@ -12,6 +12,7 @@ from app.jobs import job_engine, JobEngine
 from app.processor import detection_processor, PhotoDetectionProcessor
 from app.enrollment import enrollment_processor, GuestEnrollmentProcessor
 from app.matching import matching_engine, MatchingEngine
+from app.cleanup import cleanup_processor, EventCleanupProcessor
 from app.metrics import worker_metrics
 from app.logger import get_logger
 
@@ -24,12 +25,14 @@ class WorkerDaemon:
         engine: Optional[JobEngine] = None,
         detect_proc: Optional[PhotoDetectionProcessor] = None,
         enroll_proc: Optional[GuestEnrollmentProcessor] = None,
-        match_proc: Optional[MatchingEngine] = None
+        match_proc: Optional[MatchingEngine] = None,
+        cleanup_proc: Optional[EventCleanupProcessor] = None
     ):
         self.engine = engine or job_engine
         self.detect_processor = detect_proc or detection_processor
         self.enroll_processor = enroll_proc or enrollment_processor
         self.matching_engine = match_proc or matching_engine
+        self.cleanup_processor = cleanup_proc or cleanup_processor
 
         self.is_running: bool = False
         self._stop_event = asyncio.Event()
@@ -69,9 +72,7 @@ class WorkerDaemon:
                 elif job_type == "match":
                     self.matching_engine.process_match_job(job)
                 elif job_type == "cleanup":
-                    # Reserved for subsequent milestones; placeholder acknowledgment
-                    logger.info("job_type_queued_for_future_milestone", job_id=job_id, job_type=job_type)
-                    self.engine.complete_job(job_id)
+                    self.cleanup_processor.process_cleanup_job(job)
                 else:
                     logger.warning("unknown_job_type_received", job_id=job_id, job_type=job_type)
                     self.engine.fail_job(job_id, f"Unsupported job type: {job_type}")

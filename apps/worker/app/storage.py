@@ -181,5 +181,43 @@ class StorageService:
             clean_path = clean_path[len(bucket) + 1:]
         return self._mock_storage.get(clean_path) or self._mock_storage.get(storage_path)
 
+    def delete_event_storage(self, event_id: str) -> Dict[str, int]:
+        """
+        Permanently purges all storage objects for an event across originals, thumbs, and selfies (FLOW.md Flow 9).
+        """
+        logger.info("purging_event_storage", event_id=event_id)
+        results = {"originals": 0, "thumbs": 0, "selfies": 0, "total": 0}
+        buckets = ["originals", "thumbs", "selfies"]
+
+        client = self.get_client()
+
+        for bucket in buckets:
+            prefix = f"{event_id}/"
+            # 1. Purge from real client if available
+            if client is not None:
+                try:
+                    objects = client.storage.from_(bucket).list(prefix) or []
+                    if objects:
+                        paths_to_delete = [f"{prefix}{obj['name']}" for obj in objects if 'name' in obj]
+                        if paths_to_delete:
+                            client.storage.from_(bucket).remove(paths_to_delete)
+                            results[bucket] += len(paths_to_delete)
+                except Exception as e:
+                    logger.error("error_deleting_event_storage_bucket", bucket=bucket, event_id=event_id, error=str(e))
+
+            # 2. Purge from mock storage
+            keys_to_del = []
+            for k in list(self._mock_storage.keys()):
+                if k.startswith(f"{bucket}/{event_id}/") or k.startswith(f"{event_id}/"):
+                    keys_to_del.append(k)
+
+            for k in keys_to_del:
+                del self._mock_storage[k]
+                results[bucket] += 1
+
+        results["total"] = results["originals"] + results["thumbs"] + results["selfies"]
+        logger.info("event_storage_purge_complete", event_id=event_id, summary=results)
+        return results
+
 
 storage_service = StorageService()
