@@ -53,6 +53,7 @@
 | 2026-10-30 | Day 26 complete: Gallery Modular Architecture, Batch Download & Inquiries | W4 | PhotoGrid.tsx, EmptyState.tsx, Lightbox.tsx, multi-select batch download runner, missing photo feedback pipeline (migration 20261016000000, guest_inquiries table, submit_guest_inquiry RPC, 11_guest_feedback_test.sql), 95/95 web tests passing |
 | 2026-10-30 | Day 27 complete: End-to-End Guest Discovery Pipeline Integration | W4 | e2e_guest_flow.test.tsx, Worker E2E tests 44 & 45 (45/45 worker tests passing), 12_e2e_enrollment_matching_test.sql (12 pgTAP tests), 96/96 web tests passing |
 | 2026-10-30 | Week 4 complete — `git tag week-4` | W4 | All 7 days of Week 4 certified: Selfie Enrollment, DPDP Consent v1.0, ArcFace Matching, Private Gallery, 45/45 worker tests passing, 96/96 web tests passing, tagged week-4 |
+| 2026-10-31 | Day 29 complete: Photographer Review Queue & Match Moderation | W5 | Migration 20261017000000 (audit_log table, get_review_queue RPC, moderate_match RPC, get_review_queue_count RPC), ReviewQueue.tsx, ReviewCard.tsx, useReviewQueue hook, lib/moderation.ts, EventDetail integration, 111/111 web tests passing, 10 pgTAP tests |
 
 ---
 
@@ -71,7 +72,7 @@
 | Create event | `pages/CreateEvent.tsx` | ✅ Built | W1 | Event creation form + one-time code modal with copy button |
 | Event detail | `pages/EventDetail.tsx` | ✅ Built | W1 | Event overview, stats tiles, and action bar |
 | Upload page | `pages/Upload.tsx` | ✅ Built | W2 | Bulk upload queue, batch signed URLs, 4-concurrency cap, per-file retry |
-| Review queue | `pages/ReviewQueue.tsx` | 🔲 Planned | W5 | Photographer review |
+| Review queue | `pages/ReviewQueue.tsx` | ✅ Built | W5 | Photographer review & match moderation |
 | Join event | `pages/JoinEvent.tsx` | ✅ Built | W1/UI | Guest join flow with code input & membership tracking |
 | Enrollment | `pages/Enroll.tsx` | ✅ Built | UI | DPDP v1.0 consent agreement + 3-7 selfie reference uploader |
 | My photos | `pages/MyPhotos.tsx` | ✅ Built | UI | Guest gallery with match confidence & consent revocation dialog |
@@ -87,7 +88,7 @@
 | Lightbox viewer | `components/Lightbox.tsx` | ✅ Built | W4 | Keyboard-navigable (Arrow/Esc) full-screen zoomable photo viewer |
 | Consent notice | `components/ConsentNotice.tsx` | ✅ Built | W4 | DPDP biometric processing notice v1.0 |
 | Progress bar | `components/ProgressBar.tsx` | ✅ Built | W2 | Per-file + batch progress with status variants & aria |
-| Review card | `components/ReviewCard.tsx` | 🔲 Planned | W5 | Face box + controls |
+| Review card | `components/ReviewCard.tsx` | ✅ Built | W5 | Face box + controls, cropped face avatar, confidence badge |
 | Selfie guide | `components/SelfieGuide.tsx` | ✅ Built | W4 | Multi-angle & lighting guidance overlay |
 | Event card | `components/EventCard.tsx` | 🔲 Planned | W1 | Summary card |
 | Status badge | `components/StatusBadge.tsx` | 🔲 Planned | W1 | Colored status pill |
@@ -97,11 +98,13 @@
 | Upload helpers | `lib/upload.ts` | ✅ Built | W2 | Batch signed upload URLs, XHR upload with progress, concurrency runner |
 | Enrollment helpers | `lib/enrollment.ts` | ✅ Built | W4 | Selfie validation, storage upload to selfies/, record_consent_and_enroll RPC |
 | Gallery helpers | `lib/gallery.ts` | ✅ Built | W4 | fetchMyPhotos with 15-min signed URLs, getPhotoDownloadUrl, reportMatchNotMe |
+| Moderation helpers | `lib/moderation.ts` | ✅ Built | W5 | fetchReviewQueue, moderateMatch, fetchReviewQueueCount with 15-min signed URLs |
 | Auth hook | `hooks/useAuth.ts` | ✅ Built | W1 | Auth state & role selectors hook |
 | Event hook | `hooks/useEvent.ts` | ✅ Built | W1 | Event management hook (fetch/create/detail) |
 | Membership hook | `hooks/useMembership.ts` | ✅ Built | W1 | Join event, list members, approve/reject |
 | Enrollment hook | `hooks/useEnrollment.ts` | ✅ Built | W4 | Guest selfie enrollment state, upload progress, RPC execution |
 | Matches hook | `hooks/useMatches.ts` | ✅ Built | W4 | Match results stream, cursor pagination, optimistic "Not Me", high-res download |
+| Review queue hook | `hooks/useReviewQueue.ts` | ✅ Built | W5 | Queue stream, optimistic accept/reject moderation, count query |
 | Auth store | `store/authStore.ts` | ✅ Built | W1 | Zustand auth store |
 
 ### Worker Modules (apps/worker/app/)
@@ -138,7 +141,9 @@
 | Enrollments + matches | `20261012000000_enrollments_matches.sql` | ✅ Complete | W4 |
 | Save enrollment embeddings | `20261013000000_save_enrollment_embeddings.sql` | ✅ Complete | W4 |
 | Vector matching engine | `20261014000000_vector_matching_engine.sql` | ✅ Complete | W4 |
-| Audit log | `20261015000000_audit_log.sql` | 🔲 Planned | W5 |
+| Guest private gallery RPC | `20261015000000_get_my_photos_rpc.sql` | ✅ Complete | W4 |
+| Guest inquiries schema | `20261016000000_guest_feedback.sql` | ✅ Complete | W4 |
+| Review queue & audit log | `20261017000000_review_queue_moderation.sql` | ✅ Complete | W5 |
 
 ---
 

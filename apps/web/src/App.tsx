@@ -10,6 +10,7 @@ import { EventList } from './pages/EventList'
 import { CreateEvent } from './pages/CreateEvent'
 import { EventDetail } from './pages/EventDetail'
 import { Upload } from './pages/Upload'
+import { ReviewQueue } from './pages/ReviewQueue'
 import { JoinEvent } from './pages/JoinEvent'
 import { Enroll } from './pages/Enroll'
 import { MyPhotos } from './pages/MyPhotos'
@@ -68,6 +69,14 @@ export default function App() {
               element={
                 <AuthGuard requiredRole="photographer">
                   <Upload />
+                </AuthGuard>
+              }
+            />
+            <Route
+              path="/events/:id/review"
+              element={
+                <AuthGuard requiredRole="photographer">
+                  <ReviewQueue />
                 </AuthGuard>
               }
             />

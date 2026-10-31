@@ -9,6 +9,7 @@ import {
   Users,
   Sparkles,
   ShieldCheck,
+  ShieldAlert,
   Upload,
   Clock,
   Check,
@@ -20,6 +21,7 @@ import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs'
+import { fetchReviewQueueCount } from '../lib/moderation'
 
 export const EventDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>()
@@ -27,12 +29,14 @@ export const EventDetail: React.FC = () => {
   const { members, fetchEventMembers, approveMember, rejectMember } = useMembership()
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState('members')
+  const [reviewCount, setReviewCount] = useState<number>(0)
 
   useEffect(() => {
     if (id) {
       fetchEvent(id)
       fetchEventMembers(id)
       fetchPhotoStats(id)
+      fetchReviewQueueCount(id).then(({ count }) => setReviewCount(count))
     }
   }, [id, fetchEvent, fetchEventMembers, fetchPhotoStats])
 
@@ -160,7 +164,24 @@ export const EventDetail: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-3 self-start md:self-auto">
+          <div className="flex flex-wrap items-center gap-3 self-start md:self-auto">
+            <Button
+              variant="outline"
+              size="default"
+              asChild
+              className={`border-border hover:bg-surface-2 ${reviewCount > 0 ? 'border-warning/60 text-warning hover:border-warning' : ''}`}
+            >
+              <Link to={`/events/${currentEvent.id}/review`}>
+                <ShieldAlert className={`w-4 h-4 mr-2 ${reviewCount > 0 ? 'text-warning' : 'text-text-muted'}`} />
+                Review Queue
+                {reviewCount > 0 && (
+                  <Badge variant="warning" className="ml-2 font-mono text-[10px] px-1.5 py-0">
+                    {reviewCount}
+                  </Badge>
+                )}
+              </Link>
+            </Button>
+
             <Button variant="amber" size="default" asChild>
               <Link to={`/events/${currentEvent.id}/upload`}>
                 <Upload className="w-4 h-4 mr-2" />
@@ -170,6 +191,35 @@ export const EventDetail: React.FC = () => {
           </div>
         </div>
       </Card>
+
+      {/* Review Queue Pending Notice Banner */}
+      {reviewCount > 0 && (
+        <Card className="p-4 mb-8 bg-warning/10 border-warning/30 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="p-2 rounded-lg bg-warning/20 text-warning flex-shrink-0">
+              <ShieldAlert className="w-5 h-5" />
+            </div>
+            <div>
+              <h4 className="text-sm font-bold text-text-primary">
+                {reviewCount} Uncertain {reviewCount === 1 ? 'Match Requires' : 'Matches Require'} Review
+              </h4>
+              <p className="text-xs text-text-muted mt-0.5">
+                The ArcFace engine held low-confidence matches in the review queue. Confirm them to release photos to guests.
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            asChild
+            className="flex-shrink-0 border-warning text-warning hover:bg-warning/10"
+          >
+            <Link to={`/events/${currentEvent.id}/review`}>
+              Open Review Queue ({reviewCount})
+            </Link>
+          </Button>
+        </Card>
+      )}
 
       {/* Metric Tiles */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">

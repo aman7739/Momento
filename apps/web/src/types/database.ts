@@ -319,3 +319,50 @@ export interface BatchDownloadProgress {
   isDownloading: boolean;
 }
 
+export interface AuditLog {
+  id: string;
+  event_id: string;
+  actor_id: string | null;
+  action: string;
+  target_type: string;
+  target_id: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface ReviewQueueItem {
+  match_id: string;
+  photo_id: string;
+  face_id: string;
+  enrollment_id: string;
+  guest_user_id: string;
+  guest_name: string;
+  guest_avatar_url: string | null;
+  similarity: number;
+  status: MatchStatus;
+  created_at: string;
+  storage_path: string;
+  thumbnail_path: string;
+  thumbnail_url?: string;
+  original_url?: string;
+  photo_width: number | null;
+  photo_height: number | null;
+  face_bbox: BoundingBox | null;
+  face_quality: number | null;
+}
+
+export interface GetReviewQueueResult {
+  items: ReviewQueueItem[];
+  total_count: number;
+  event_id: string;
+  error?: string;
+}
+
+export interface ModerateMatchResult {
+  success: boolean;
+  match_id: string;
+  status: MatchStatus;
+  source: MatchSource;
+  error?: string;
+}
+

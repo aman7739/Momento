@@ -9,11 +9,11 @@
 
 | Field | Value |
 |---|---|
-| **Current Week** | Week 5 — Review & Deletion (Ready to Start) |
-| **Current Day** | Day 28 complete (Week 4 100% Certified & Tagged) |
+| **Current Week** | Week 5 — Review & Deletion (In Progress) |
+| **Current Day** | Day 29 complete |
 | **Git Tag** | `week-4` |
-| **Last Completed Task** | Week 4 Complete: Guest Selfie Enrollment, DPDP Consent Notice v1.0, 512-dim ArcFace embedding extraction, C-PRIV-02 raw selfie storage purge, pgvector two-threshold cosine matching engine (ADR-005), private discovery gallery with 15-min signed URLs (C-SEC-04/C-SEC-06), "Not Me" false positive removal, and missing photo inquiries |
-| **Next Action** | Week 5 (Day 29): Photographer review queue UI & match moderation backend |
+| **Last Completed Task** | Day 29: Photographer review queue UI, match moderation RPCs (`get_review_queue`, `moderate_match`, `get_review_queue_count`), `audit_log` table with RLS, bounding box overlay, cropped face preview, optimistic moderation updates, and EventDetail integration |
+| **Next Action** | Week 5 (Day 30): Guest consent withdrawal & cascade data deletion backend (FLOW.md Flow 8, C-PRIV-03) |
 | **Blockers** | None |
 
 ---
@@ -23,9 +23,9 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (96/96 passed across 11 test suites) |
-| Vite production build | `npm run build` | ✅ PASS (exit code 0, 1704 modules transformed) |
-| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests, `07_enrollments_matches_test.sql` 8 tests, `08_save_enrollment_embeddings_test.sql` 8 tests, `09_vector_matching_test.sql` 8 tests, `10_get_my_photos_test.sql` 9 tests, `11_guest_feedback_test.sql` 7 tests, `12_e2e_enrollment_matching_test.sql` 12 tests) |
+| Web test suite | `npm run test` | ✅ PASS (111/111 passed across 13 test suites) |
+| Vite production build | `npm run build` | ✅ PASS (exit code 0, 1708 modules transformed) |
+| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests, `07_enrollments_matches_test.sql` 8 tests, `08_save_enrollment_embeddings_test.sql` 8 tests, `09_vector_matching_test.sql` 8 tests, `10_get_my_photos_test.sql` 9 tests, `11_guest_feedback_test.sql` 7 tests, `12_e2e_enrollment_matching_test.sql` 12 tests, `13_review_queue_moderation_test.sql` 10 tests) |
 | Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (45/45 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
@@ -41,7 +41,7 @@
 | Week 2 — Upload | ✅ Complete | `week-2` | PASS | Storage buckets, photo upload pipeline, deduplication, jobs queue, full UI overhaul |
 | Week 3 — Worker | ✅ Complete | `week-3` | PASS | Worker containerization, Buffalo_L model setup, health probes, job engine, detection pipeline, daemon, E2E certified |
 | Week 4 — Enrollment | ✅ Complete | `week-4` | PASS | Guest selfie enrollment, DPDP notice v1.0, 3-7 selfies upload, ArcFace matching, private gallery, batch download, 100% certified |
-| Week 5 — Review & Deletion | 🔲 Not started | — | — | |
+| Week 5 — Review & Deletion | 🟡 In Progress | — | PASS | Day 29 complete: Review queue, match moderation & audit logging |
 | Week 6 — Evaluation | 🔲 Not started | — | — | |
 | Week 7 — Security | 🔲 Not started | — | — | |
 | Week 8 — Deployment | 🔲 Not started | — | — | |
@@ -709,19 +709,36 @@
   - Vite production build: 0 errors (`npm run build`)
   - SQL test suites written: 65 tests across 9 pgTAP files
 
+### Day 29 — 2026-10-31
+**What was done:**
+- Authored migration `supabase/migrations/20261017000000_review_queue_moderation.sql`:
+  - `audit_log` table with `target_type`, `target_id`, `actor_id`, `metadata`, and RLS policy (`audit_log_owner_select`).
+  - RPC `get_review_queue(p_event_id, p_limit, p_offset)` with owner verification, face bounding boxes, photo dimensions, guest profile info, and ordered by similarity DESC.
+  - RPC `moderate_match(p_match_id, p_action, p_notes)` enabling photographer to accept (`status = 'accepted'`, `source = 'photographer'`) or reject (`status = 'rejected'`, `source = 'photographer'`), automatically generating immutable audit log records.
+  - RPC `get_review_queue_count(p_event_id)` providing fast pending review counts.
+- Built UI and service modules in `apps/web`:
+  - `apps/web/src/types/database.ts`: added `AuditLog`, `ReviewQueueItem`, `GetReviewQueueResult`, `ModerateMatchResult`.
+  - `apps/web/src/lib/moderation.ts`: `fetchReviewQueue` (with 15-min signed thumbnail URLs per C-SEC-04), `moderateMatch`, and `fetchReviewQueueCount`.
+  - `apps/web/src/hooks/useReviewQueue.ts`: queue state management with optimistic accept/reject updates and rollback on error.
+  - `apps/web/src/components/ReviewCard.tsx`: darkroom precision card with calculated percentage bounding box overlay on full photo, cropped face avatar zoom circle, confidence pill, and Accept/Reject buttons.
+  - `apps/web/src/pages/ReviewQueue.tsx`: `/events/:id/review` page with header stats, clean empty state, temporary notification banners, and modal photo zoom inspection.
+  - `apps/web/src/pages/EventDetail.tsx`: integrated Review Queue badge and pending review notice banner.
+  - `apps/web/src/App.tsx`: wired `/events/:id/review` route protected by `AuthGuard`.
+- Authored automated test suites:
+  - `supabase/tests/13_review_queue_moderation_test.sql`: 10 pgTAP tests verifying table, RPCs, security boundary against strangers, accept/reject mutations, and audit logging.
+  - `apps/web/src/tests/moderation.test.ts`: 8 unit tests covering RPC callers, signed URL resolution, accept/reject actions, and error handling.
+  - `apps/web/src/tests/review_queue_ui.test.tsx`: 7 UI tests covering bounding box calculation, crop preview, button callbacks, and disabled states.
+- Verified Quality Gates:
+  - TypeScript: 0 errors (`npm run typecheck`)
+  - Web unit tests: 111/111 passing across 13 test suites (`npm run test`)
+  - Vite production build: 0 errors, 1708 modules cleanly transformed (`npm run build`)
+  - Worker unit tests: 45/45 passing (`python apps/worker/tests/run_tests.py`)
+
 **What was not done:**
-- Day 25: Guest private gallery backend & RPC (`get_my_photos`), signed thumbnail download URLs, and match status filtering (auto/accepted only).
+- Day 30: Guest consent withdrawal & cascade data deletion backend (FLOW.md Flow 8, C-PRIV-03).
 
 **Blockers / Decisions needed:**
-- None. Ready for Day 25.
-
-
-
-
-
-
-
-
+- None. Ready for Day 30.
 
 ---
 
