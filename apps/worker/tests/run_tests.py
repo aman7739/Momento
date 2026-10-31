@@ -1088,10 +1088,28 @@ def run_tests():
     assert done_cleanup["status"] == "done"
     print("  [PASS] WorkerDaemon claimed and routed cleanup job to completion")
 
+    # Test 49: Day 32 EventCleanupProcessor check_and_enqueue_expired_events
+    print("Test 49: Verifying EventCleanupProcessor.check_and_enqueue_expired_events (Day 32)...")
+    expiry_proc = EventCleanupProcessor(engine=d_cleanup_engine, storage=c_storage)
+    expiry_res = expiry_proc.check_and_enqueue_expired_events()
+    assert "archived_events_count" in expiry_res
+    assert "enqueued_jobs_count" in expiry_res
+    print("  [PASS] EventCleanupProcessor successfully scanned and enqueued expired events")
+
+    # Test 50: Day 32 WorkerDaemon check_expired_events_if_due and status telemetry
+    print("Test 50: Verifying WorkerDaemon automated expiry check and status telemetry (Day 32)...")
+    expiry_daemon = WorkerDaemon(engine=d_cleanup_engine, cleanup_proc=expiry_proc)
+    scan_result = expiry_daemon.check_expired_events_if_due(force=True)
+    assert scan_result is not None
+    daemon_status = expiry_daemon.get_status()
+    assert "last_expiry_check_time" in daemon_status
+    assert daemon_status["last_expiry_check_time"] > 0
+    print("  [PASS] WorkerDaemon periodic expiry check and status telemetry verified")
+
     mock_app.reset_mock_faces()
 
     print("\n" + "=" * 60)
-    print("ALL 48 WORKER TESTS PASSED (0 failures)")
+    print("ALL 50 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 

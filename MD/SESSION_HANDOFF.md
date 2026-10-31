@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 5 — Review & Deletion (In Progress) |
-| **Current Day** | Day 31 complete |
+| **Current Day** | Day 32 complete |
 | **Git Tag** | `week-4` |
-| **Last Completed Task** | Day 31: Event lifecycle management (close, reopen, archive, auto-expiry scanning) and background cleanup job (`close_event`, `reopen_event`, `archive_event`, `purge_event_data`, `check_and_enqueue_expired_events` RPCs), `EventCleanupProcessor` in `apps/worker/app/cleanup.py`, `StorageService.delete_event_storage`, `useEvent` lifecycle handlers, `EventDetail` lifecycle controls and dialogs, 132/132 web tests passing, 48/48 worker tests passing, pgTAP test suite `15_event_lifecycle_cleanup_test.sql` |
-| **Next Action** | Week 5 (Day 32): Data Retention Policies, Expiry Notifications & Compliance Auditing |
+| **Last Completed Task** | Day 32: Data retention policies, expiry notifications & compliance auditing (`set_event_retention_policy`, `get_audit_log`, `get_event_compliance_summary`, `get_upcoming_expiries`, `export_audit_trail` RPCs), `EventCleanupProcessor` expiry check, `WorkerDaemon` periodic expiry scanner, `AuditLogViewer.tsx`, `ExpiryNoticeBanner.tsx`, `useAudit.ts`, `lib/compliance.ts`, EventDetail integration, 142/142 web tests passing, 50/50 worker tests passing, pgTAP test suite `16_retention_audit_compliance_test.sql` |
+| **Next Action** | Week 5 (Day 33): End-to-End Review, Deletion & Lifecycle Certification |
 | **Blockers** | None |
 
 ---
@@ -23,10 +23,10 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (132/132 passed across 17 test suites) |
-| Vite production build | `npm run build` | ✅ PASS (exit code 0, 1710 modules transformed) |
-| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests, `07_enrollments_matches_test.sql` 8 tests, `08_save_enrollment_embeddings_test.sql` 8 tests, `09_vector_matching_test.sql` 8 tests, `10_get_my_photos_test.sql` 9 tests, `11_guest_feedback_test.sql` 7 tests, `12_e2e_enrollment_matching_test.sql` 12 tests, `13_review_queue_moderation_test.sql` 10 tests, `14_consent_withdrawal_test.sql` 10 tests, `15_event_lifecycle_cleanup_test.sql` 12 tests) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (48/48 tests passed) |
+| Web test suite | `npm run test` | ✅ PASS (142/142 passed across 19 test suites) |
+| Vite production build | `npm run build` | ✅ PASS (exit code 0, 1714 modules transformed) |
+| RLS tests | `supabase test db` | ✅ Written (`01_rls_test.sql` 9 tests, `02_photos_jobs_test.sql` 10 tests, `03_complete_upload_test.sql` 8 tests, `04_job_engine_test.sql` 8 tests, `05_faces_detection_test.sql` 8 tests, `06_thumbnail_faces_test.sql` 6 tests, `07_enrollments_matches_test.sql` 8 tests, `08_save_enrollment_embeddings_test.sql` 8 tests, `09_vector_matching_test.sql` 8 tests, `10_get_my_photos_test.sql` 9 tests, `11_guest_feedback_test.sql` 7 tests, `12_e2e_enrollment_matching_test.sql` 12 tests, `13_review_queue_moderation_test.sql` 10 tests, `14_consent_withdrawal_test.sql` 10 tests, `15_event_lifecycle_cleanup_test.sql` 12 tests, `16_retention_audit_compliance_test.sql` 12 tests) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (50/50 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
@@ -793,10 +793,46 @@
   - Worker unit tests: 48/48 passing (`python apps/worker/tests/run_tests.py`)
 
 **What was not done:**
-- Day 32: Data Retention Policies, Expiry Notifications & Compliance Auditing.
+- None. Day 31 is 100% complete.
 
 **Blockers / Decisions needed:**
 - None. Ready for Day 32.
+
+### Day 32 — 2026-10-31
+**What was done:**
+- Authored migration `supabase/migrations/20261020000000_retention_audit_compliance.sql`:
+  - Added `retention_days INT NOT NULL DEFAULT 90` to `public.events`.
+  - RPC `set_event_retention_policy(p_event_id, p_retention_days)`: Updates event retention duration, recomputes `expires_at`, enforces 1-365 days bounds, verifies event owner, and records `retention_policy_updated` in `public.audit_log`.
+  - RPC `get_audit_log(p_event_id, p_action_filter, p_limit, p_offset)`: Paged and filterable audit trail for photographers returning full actor details and metadata.
+  - RPC `get_event_compliance_summary(p_event_id)`: Aggregate DPDP compliance scorecard reporting consents granted/withdrawn, automatic vs moderated matches, photos/faces, retention duration, and countdown to auto-purge.
+  - RPC `get_upcoming_expiries(p_days_threshold)`: Discovers events expiring within the threshold for notifications to photographers and guests.
+  - RPC `export_audit_trail(p_event_id)`: Formats and exports complete chronological audit trail records for compliance archives.
+- Enhanced Worker Daemon & Cleanup Processor (`apps/worker`):
+  - `apps/worker/app/cleanup.py`: Added `check_and_enqueue_expired_events()` to `EventCleanupProcessor`.
+  - `apps/worker/app/daemon.py`: Added periodic automated expiry checking in `run_loop()` and exposed `last_expiry_check_time` in `get_status()`.
+  - `apps/worker/tests/run_tests.py`: Added Tests 49 and 50 verifying automated expiry scanning and daemon status telemetry. 50/50 worker tests pass.
+- Built UI and service modules in `apps/web`:
+  - `apps/web/src/types/database.ts`: Added `AuditLogEntry`, `GetAuditLogResult`, `EventComplianceSummary`, `UpcomingExpiryNotice`, `SetRetentionPolicyResult`, `ExportAuditTrailResult`.
+  - `apps/web/src/lib/compliance.ts`: Typed service client for audit and compliance RPCs.
+  - `apps/web/src/hooks/useAudit.ts`: Hook for audit log streams, filtering, compliance scorecards, retention policy updates, and JSON audit exports.
+  - `apps/web/src/components/ExpiryNoticeBanner.tsx`: Warning banner displaying upcoming expiry countdown and purge consequences.
+  - `apps/web/src/components/AuditLogViewer.tsx`: Interactive DPDP Article 8 compliance console featuring scorecard, retention duration buttons (30d, 60d, 90d, 180d), action filters, expandable metadata viewer, and "Export Audit JSON" button.
+  - `apps/web/src/pages/EventDetail.tsx`: Integrated `ExpiryNoticeBanner` when within 7 days of purge and added the "Audit Trail & Compliance" tab.
+- Authored automated test suites:
+  - `supabase/tests/16_retention_audit_compliance_test.sql`: 12 pgTAP tests verifying RPCs, stranger permission blocks, retention updates, audit logging, summary queries, and export generation.
+  - `apps/web/src/tests/retention_audit.test.ts`: 7 unit tests covering compliance client methods and error handling.
+  - `apps/web/src/tests/retention_audit_ui.test.tsx`: 3 UI tests covering `ExpiryNoticeBanner` urgency styling and `AuditLogViewer` interactions.
+- Verified Quality Gates:
+  - TypeScript: 0 errors (`npm run typecheck`)
+  - Web unit tests: 142/142 passing across 19 test suites (`npm run test`)
+  - Vite production build: 0 errors, 1714 modules cleanly transformed (`npm run build`)
+  - Worker unit tests: 50/50 passing (`python apps/worker/tests/run_tests.py`)
+
+**What was not done:**
+- Day 33: End-to-End Review, Deletion & Lifecycle Certification.
+
+**Blockers / Decisions needed:**
+- None. Ready for Day 33.
 
 ---
 

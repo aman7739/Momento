@@ -19,7 +19,8 @@ import {
   Archive,
   RotateCcw,
   Trash2,
-  AlertTriangle
+  AlertTriangle,
+  FileText
 } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
@@ -33,6 +34,8 @@ import {
   DialogFooter
 } from '../components/ui/dialog'
 import { fetchReviewQueueCount } from '../lib/moderation'
+import { AuditLogViewer } from '../components/AuditLogViewer'
+import { ExpiryNoticeBanner } from '../components/ExpiryNoticeBanner'
 
 export const EventDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>()
@@ -169,6 +172,29 @@ export const EventDetail: React.FC = () => {
     () => members.filter((m) => m.status === 'pending').length,
     [members]
   )
+
+  const expiryNotice = useMemo(() => {
+    if (!currentEvent || !currentEvent.expires_at || currentEvent.status === 'archived') return null
+    const expiresAt = new Date(currentEvent.expires_at).getTime()
+    const now = Date.now()
+    const diffMs = expiresAt - now
+    const daysRemaining = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)))
+    const hoursRemaining = Math.max(0, Math.floor(diffMs / (1000 * 60 * 60)))
+    if (daysRemaining <= 7) {
+      return {
+        event_id: currentEvent.id,
+        event_name: currentEvent.name,
+        status: currentEvent.status,
+        user_role: 'owner' as const,
+        expires_at: currentEvent.expires_at,
+        retention_days: currentEvent.retention_days || 90,
+        days_remaining: daysRemaining,
+        hours_remaining: hoursRemaining,
+        is_expired: diffMs <= 0
+      }
+    }
+    return null
+  }, [currentEvent])
 
   if (loading) {
     return (
@@ -425,6 +451,9 @@ export const EventDetail: React.FC = () => {
         </Card>
       )}
 
+      {/* Expiry Warning Notice (Day 32) */}
+      {expiryNotice && <ExpiryNoticeBanner notice={expiryNotice} />}
+
       {/* Metric Tiles */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
         <Card className="p-5 bg-surface/80 border-border">
@@ -493,6 +522,10 @@ export const EventDetail: React.FC = () => {
           <TabsTrigger value="privacy">
             <ShieldCheck className="w-3.5 h-3.5 mr-1.5" />
             Privacy & Governance
+          </TabsTrigger>
+          <TabsTrigger value="audit">
+            <FileText className="w-3.5 h-3.5 mr-1.5" />
+            Audit Trail &amp; Compliance
           </TabsTrigger>
         </TabsList>
 
@@ -799,6 +832,11 @@ export const EventDetail: React.FC = () => {
               </div>
             </div>
           </Card>
+        </TabsContent>
+
+        {/* Tab 4: Audit Trail & Compliance (Day 32) */}
+        <TabsContent value="audit">
+          <AuditLogViewer eventId={currentEvent.id} eventName={currentEvent.name} />
         </TabsContent>
       </Tabs>
 

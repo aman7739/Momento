@@ -24,6 +24,7 @@ export interface Event {
   event_date: string | null;
   code_expires_at: string | null;
   status: EventStatus;
+  retention_days?: number;
   expires_at: string | null;
   created_at: string;
 }
@@ -436,6 +437,97 @@ export interface CheckExpiredEventsResult {
   archived_events_count: number;
   enqueued_jobs_count: number;
   timestamp: string;
+  error?: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  event_id: string;
+  actor_id: string | null;
+  actor_name: string;
+  actor_avatar: string | null;
+  actor_role: string;
+  action: string;
+  target_type: string;
+  target_id: string | null;
+  metadata: Record<string, unknown>;
+  created_at: string;
+}
+
+export interface GetAuditLogResult {
+  entries: AuditLogEntry[];
+  total_count: number;
+  event_id: string;
+  error?: string;
+}
+
+export interface EventComplianceSummary {
+  event_id: string;
+  event_name: string;
+  status: EventStatus;
+  retention_days: number;
+  expires_at: string | null;
+  created_at: string;
+  days_remaining: number;
+  hours_remaining: number;
+  is_expired: boolean;
+  total_members: number;
+  consents_granted: number;
+  consents_withdrawn: number;
+  matches_auto: number;
+  matches_accepted: number;
+  matches_rejected: number;
+  matches_review: number;
+  photos_total: number;
+  faces_total: number;
+  audit_events_count: number;
+  error?: string;
+}
+
+export interface UpcomingExpiryNotice {
+  event_id: string;
+  event_name: string;
+  status: EventStatus;
+  user_role: 'owner' | 'member';
+  expires_at: string;
+  retention_days: number;
+  days_remaining: number;
+  hours_remaining: number;
+  is_expired: boolean;
+}
+
+export interface GetUpcomingExpiriesResult {
+  upcoming_expiries: UpcomingExpiryNotice[];
+  count: number;
+  error?: string;
+}
+
+export interface SetRetentionPolicyResult {
+  success: boolean;
+  event_id: string;
+  retention_days: number;
+  expires_at: string;
+  error?: string;
+}
+
+export interface ExportAuditTrailEntry {
+  audit_id: string;
+  timestamp: string;
+  actor: string;
+  actor_role: string;
+  action: string;
+  target_type: string;
+  target_id: string | null;
+  metadata: Record<string, unknown>;
+}
+
+export interface ExportAuditTrailResult {
+  event_id: string;
+  event_name: string;
+  export_timestamp: string;
+  exported_by: string;
+  total_entries: number;
+  audit_entries: ExportAuditTrailEntry[];
   error?: string;
 }
 

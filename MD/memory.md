@@ -56,6 +56,7 @@
 | 2026-10-31 | Day 29 complete: Photographer Review Queue & Match Moderation | W5 | Migration 20261017000000 (audit_log table, get_review_queue RPC, moderate_match RPC, get_review_queue_count RPC), ReviewQueue.tsx, ReviewCard.tsx, useReviewQueue hook, lib/moderation.ts, EventDetail integration, 111/111 web tests passing, 10 pgTAP tests |
 | 2026-10-31 | Day 30 complete: Consent Withdrawal & Cascade Data Deletion | W5 | Migration 20261018000000 (withdraw_consent, verify_deletion, leave_event RPCs, audit_log integration), scripts/verify_deletion.py, lib/consent.ts, useMatches.withdrawUserConsent, MyPhotos permanent deletion dialog, 121/121 web tests passing, 10 pgTAP tests |
 | 2026-10-31 | Day 31 complete: Event Lifecycle & Background Cleanup | W5 | Migration 20261019000000 (close_event, reopen_event, archive_event, purge_event_data, check_and_enqueue_expired_events), EventCleanupProcessor (apps/worker/app/cleanup.py), storage deletion across originals/thumbs/selfies, lib/events.ts, useEvent lifecycle methods, EventDetail lifecycle controls & confirmation dialogs, 132/132 web tests passing, 48/48 worker tests passing, 12 pgTAP tests (15_event_lifecycle_cleanup_test.sql) |
+| 2026-10-31 | Day 32 complete: Retention Policies, Expiry & Compliance | W5 | Migration 20261020000000 (retention_days, set_event_retention_policy, get_audit_log, get_event_compliance_summary, get_upcoming_expiries, export_audit_trail), EventCleanupProcessor & WorkerDaemon expiry scanning, AuditLogViewer.tsx, ExpiryNoticeBanner.tsx, lib/compliance.ts, useAudit.ts, 142/142 web tests passing, 50/50 worker tests passing, 12 pgTAP tests (16_retention_audit_compliance_test.sql) |
 
 
 ---
@@ -92,6 +93,8 @@
 | Consent notice | `components/ConsentNotice.tsx` | ✅ Built | W4 | DPDP biometric processing notice v1.0 |
 | Progress bar | `components/ProgressBar.tsx` | ✅ Built | W2 | Per-file + batch progress with status variants & aria |
 | Review card | `components/ReviewCard.tsx` | ✅ Built | W5 | Face box + controls, cropped face avatar, confidence badge |
+| Audit log viewer | `components/AuditLogViewer.tsx` | ✅ Built | W5 | DPDP Article 8 compliance console, scorecard, action filters, JSON export |
+| Expiry notice banner | `components/ExpiryNoticeBanner.tsx` | ✅ Built | W5 | Upcoming retention expiry warning banner with countdown and purge disclosure |
 | Selfie guide | `components/SelfieGuide.tsx` | ✅ Built | W4 | Multi-angle & lighting guidance overlay |
 | Event card | `components/EventCard.tsx` | 🔲 Planned | W1 | Summary card |
 | Status badge | `components/StatusBadge.tsx` | 🔲 Planned | W1 | Colored status pill |
@@ -104,12 +107,14 @@
 | Moderation helpers | `lib/moderation.ts` | ✅ Built | W5 | fetchReviewQueue, moderateMatch, fetchReviewQueueCount with 15-min signed URLs |
 | Consent helpers | `lib/consent.ts` | ✅ Built | W5 | withdrawConsent, verifyDataDeletion, leaveEvent RPC wrappers |
 | Event helpers | `lib/events.ts` | ✅ Built | W5 | closeEvent, reopenEvent, archiveEvent, purgeEventData, checkExpiredEvents |
+| Compliance helpers | `lib/compliance.ts` | ✅ Built | W5 | getAuditLog, getEventComplianceSummary, getUpcomingExpiries, setEventRetentionPolicy, exportAuditTrail |
 | Auth hook | `hooks/useAuth.ts` | ✅ Built | W1 | Auth state & role selectors hook |
 | Event hook | `hooks/useEvent.ts` | ✅ Built | W1 | Event management hook (fetch/create/detail/lifecycle) |
 | Membership hook | `hooks/useMembership.ts` | ✅ Built | W1 | Join event, list members, approve/reject |
 | Enrollment hook | `hooks/useEnrollment.ts` | ✅ Built | W4 | Guest selfie enrollment state, upload progress, RPC execution |
 | Matches hook | `hooks/useMatches.ts` | ✅ Built | W4 | Match results stream, cursor pagination, optimistic "Not Me", high-res download |
 | Review queue hook | `hooks/useReviewQueue.ts` | ✅ Built | W5 | Queue stream, optimistic accept/reject moderation, count query |
+| Audit hook | `hooks/useAudit.ts` | ✅ Built | W5 | Audit log stream, action filter, compliance scorecard, retention update, JSON export |
 | Auth store | `store/authStore.ts` | ✅ Built | W1 | Zustand auth store |
 
 ### Worker Modules (apps/worker/app/)
@@ -151,6 +156,7 @@
 | Review queue & audit log | `20261017000000_review_queue_moderation.sql` | ✅ Complete | W5 |
 | Consent withdrawal & deletion | `20261018000000_consent_withdrawal_deletion.sql` | ✅ Complete | W5 |
 | Event lifecycle & cleanup | `20261019000000_event_lifecycle_cleanup.sql` | ✅ Complete | W5 |
+| Retention & compliance audit | `20261020000000_retention_audit_compliance.sql` | ✅ Complete | W5 |
 
 
 ---

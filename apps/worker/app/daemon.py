@@ -42,6 +42,7 @@ class WorkerDaemon:
         self.last_poll_at: Optional[str] = None
         self.last_job_at: Optional[str] = None
         self.last_stale_reclaim_time: float = 0.0
+        self.last_expiry_check_time: float = 0.0
 
     def run_once(self, batch_size: Optional[int] = None) -> int:
         """
@@ -103,6 +104,25 @@ class WorkerDaemon:
             except Exception as e:
                 logger.warning("periodic_stale_reclaim_error", error=str(e))
 
+    def check_expired_events_if_due(self, force: bool = False):
+        """
+        Periodically runs automated event expiry scanning per FEATURE.md §9 and Day 32.
+        """
+        now = time.time()
+        interval = getattr(settings, "WORKER_EXPIRY_CHECK_INTERVAL_SECONDS", 3600)
+        if force or (now - self.last_expiry_check_time >= interval):
+            try:
+                result = self.cleanup_processor.check_and_enqueue_expired_events()
+                self.last_expiry_check_time = now
+                archived = result.get("archived_events_count", 0)
+                if archived > 0:
+                    logger.info("periodic_expired_events_archived", count=archived)
+                return result
+            except Exception as e:
+                logger.warning("periodic_expiry_check_error", error=str(e))
+                return None
+        return None
+
     async def run_loop(self):
         """
         Main asynchronous polling loop.
@@ -122,6 +142,9 @@ class WorkerDaemon:
             try:
                 # Periodic stale job recovery check
                 self.check_stale_jobs_if_due()
+
+                # Periodic expired events check (Day 32)
+                self.check_expired_events_if_due()
 
                 # Process batch
                 processed = self.run_once()
@@ -168,6 +191,7 @@ class WorkerDaemon:
             "total_batches_processed": self.total_batches_processed,
             "last_poll_at": self.last_poll_at,
             "last_job_at": self.last_job_at,
+            "last_expiry_check_time": self.last_expiry_check_time,
             "poll_interval_seconds": settings.WORKER_POLL_INTERVAL_SECONDS,
             "batch_size": settings.WORKER_BATCH_SIZE,
             "performance": worker_metrics.get_summary()

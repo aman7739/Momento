@@ -65,6 +65,28 @@ class EventCleanupProcessor:
             "deleted_photos": 0
         }
 
+    def check_and_enqueue_expired_events(self) -> Dict[str, Any]:
+        """
+        Calls check_and_enqueue_expired_events RPC to scan for events past expires_at,
+        transition them to 'archived', and enqueue cleanup jobs in public.jobs.
+        """
+        client = self.get_client()
+        if client is not None:
+            try:
+                res = client.rpc('check_and_enqueue_expired_events').execute()
+                data = res.data or {}
+                logger.info("expired_events_scan_completed", result=data)
+                return data
+            except Exception as e:
+                logger.error("error_calling_check_and_enqueue_expired_events", error=str(e))
+                return {"error": str(e), "archived_events_count": 0, "enqueued_jobs_count": 0}
+
+        return {
+            "archived_events_count": 0,
+            "enqueued_jobs_count": 0,
+            "timestamp": "mock-timestamp"
+        }
+
     def process_cleanup_job(self, job: Dict[str, Any]) -> Dict[str, Any]:
         """
         Executes an event cleanup job:
