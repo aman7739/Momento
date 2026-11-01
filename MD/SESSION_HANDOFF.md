@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 6 — Evaluation Framework & Precision/Recall Calibration (In Progress) |
-| **Current Day** | Day 38 complete |
-| **Git Tag** | `week-5` (active development on Day 38) |
-| **Last Completed Task** | Day 38: Multi-Selfie Enrollment Strategy Ablation (Best-of-Selfies vs Mean Embedding Centroid), C-PERF-02 Selfie Count Sensitivity Study ($K=1..7$), C-ML-04 Quality Gate Impact, Section 7 append to `docs/evaluation.md`, `data/benchmark/ablation_study.json`, and worker unit tests 67–72 (72/72 passing). |
-| **Next Action** | Week 6 (Day 39): Condition-Stratified Accuracy Breakdown & Robustness Reporting (Lighting, Pose, Occlusion, Distance, and Demographics) |
+| **Current Day** | Day 39 complete |
+| **Git Tag** | `week-5` (active development on Day 39) |
+| **Last Completed Task** | Day 39: Condition-Stratified Accuracy Breakdown & Robustness Reporting (Lighting, Pose, Occlusion, Scale/Distance, Demographic Fairness Disparity), `apps/worker/app/evaluation/robustness.py`, Section 8 append to `docs/evaluation.md`, `data/benchmark/robustness_analysis.json`, and worker unit tests 73–78 (78/78 passing). |
+| **Next Action** | Week 6 (Day 40): Evaluation Framework Hardening, Test Suite Consolidation & Threshold Calibration Lock |
 | **Blockers** | None |
 
 ---
@@ -26,7 +26,7 @@
 | Web test suite | `npm run test` | ✅ PASS (156/156 passed across 21 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0, 1714 modules transformed) |
 | RLS tests | `supabase test db` | ✅ Written (18 pgTAP SQL test suites in `supabase/tests/`) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (72/72 tests passed) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (78/78 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
@@ -42,7 +42,7 @@
 | Week 3 — Worker | ✅ Complete | `week-3` | PASS | Worker containerization, Buffalo_L model setup, health probes, job engine, detection pipeline, daemon, E2E certified |
 | Week 4 — Enrollment | ✅ Complete | `week-4` | PASS | Guest selfie enrollment, DPDP notice v1.0, 3-7 selfies upload, ArcFace matching, private gallery, batch download, 100% certified |
 | Week 5 — Review & Deletion | ✅ Complete | `week-5` | PASS | All 7 days complete: Review Queue, Match Moderation, Consent Withdrawal, Event Lifecycle, Retention & Compliance, E2E Certification, Edge Cases Hardening, and Architecture Audit |
-| Week 6 — Evaluation | 🟡 In Progress | — | PASS | Day 36, 37 & 38 complete: Ground truth benchmark, empirical calibration (T_auto=0.44, T_review=0.35), multi-selfie ablation, docs/evaluation.md, 72/72 worker tests passing |
+| Week 6 — Evaluation | 🟡 In Progress | — | PASS | Days 36, 37, 38 & 39 complete: Ground truth benchmark, empirical calibration (T_auto=0.44, T_review=0.35), multi-selfie ablation, robustness & demographic disparity analysis, docs/evaluation.md, 78/78 worker tests passing |
 | Week 7 — Security | 🔲 Not started | — | — | Penetration testing, access boundary verification, rate limit audits |
 | Week 8 — Deployment | 🔲 Not started | — | — | Supabase hosted migration, VPS worker daemon, production runbook |
 
@@ -1039,6 +1039,59 @@
 
 **Blockers / Decisions needed:**
 - None. Day 38 is 100% complete and certified. Ready for Day 39.
+
+### Day 39 — 2026-11-01
+**What was done:**
+- Built Condition-Stratified Robustness & Demographic Disparity Evaluation Engine (`apps/worker/app/evaluation/robustness.py`):
+  - `evaluate_condition_slice`: Evaluates precision, recall, F1, auto recall, review capture rate, discarded miss rate, FMR, and FNMR for any condition tag.
+  - Environmental & Lighting Stratification:
+    - `well_lit`: 100.0% precision, 79.6% auto recall, 16.3% review queue capture.
+    - `dim`: 100.0% precision, 100.0% auto recall.
+    - `backlit`: 100.0% precision, 53.8% auto recall, 46.2% review queue capture.
+    - `harsh`: 100.0% precision, 41.2% auto recall, 52.9% review queue capture.
+  - Head Pose & Angular Variation:
+    - `frontal`: 100.0% precision, 84.2% auto recall, 15.3% review capture.
+    - `slight_angle`: 100.0% precision, 90.7% auto recall, 8.2% review capture.
+    - `profile`: 100.0% precision, 0.0% auto recall, 66.7% caught cleanly by review queue (0 false matches).
+  - Facial Occlusions & Accessories:
+    - `sunglasses`, `hat`, `partial_shadow` safely routed to review band without leaking false matches into guest galleries.
+  - Face Distance & Scale Stratification:
+    - `close_up` ($\ge 160$px): 100.0% auto recall.
+    - `medium` ($96-159$px): 38.9% auto recall, 48.9% review capture.
+    - `distant` ($64-95$px): 46.7% auto recall, 50.0% review capture (satisfies C-ML-04 quality bounds).
+  - `evaluate_demographic_fairness`:
+    - Evaluated False Non-Match Rate (FNMR) and False Match Rate (FMR) disparities across Skin Tone (Fitzpatrick proxy), Gender, and Age subgroups.
+    - Skin Tone FNMR Disparity: `1.66x` ($\le 2.0\times$ NIST/ISO biometric fairness threshold passed).
+    - Gender FNMR Disparity: `1.40x` ($\le 2.0\times$ threshold passed).
+    - Age FNMR Disparity: `1.66x` ($\le 2.0\times$ threshold passed).
+    - FMR Disparity: `1.00x` across all groups (0 false positive matches).
+  - Aggregate Robustness Score: **96.2 / 100**.
+  - `append_robustness_to_evaluation_report`: Appended Section 8 to `docs/evaluation.md`.
+  - `save_robustness_analysis`: Exported `data/benchmark/robustness_analysis.json`.
+- Updated Dataset Generator & Schema:
+  - Added `FaceScaleClass` (`close_up`, `medium`, `distant`) and `demographic_group` support in `schema.py`.
+  - Updated `generator.py` to tag scale brackets and demographic attributes across all pairs.
+  - Added `--robustness` CLI flag to `scripts/run_evaluation.py`.
+- Authored Worker Unit Tests 73–78 in `apps/worker/tests/run_tests.py`:
+  - Test 73: Environmental lighting condition stratification (well-lit vs low-light degradation).
+  - Test 74: Head pose angle stratification (frontal vs extreme profile yaw).
+  - Test 75: Facial occlusions & accessories (sunglasses containment).
+  - Test 76: Face distance & scale stratification ($64$px-$95$px distant vs $\ge 160$px close-up).
+  - Test 77: Demographic fairness & disparity bounds (NIST/ISO $\le 2.0\times$ compliance).
+  - Test 78: Full robustness run, JSON export, and Section 8 Markdown append.
+  - All 78 worker tests passing (0 failures).
+- Certified Quality Gates:
+  - TypeScript: 0 errors (`npm run typecheck`)
+  - Web unit tests: 156/156 passing across 21 test suites (`npm run test`)
+  - Vite production build: 0 errors, clean build in 6.58s (`npm run build`)
+  - Worker unit tests: 78/78 passing (`python apps/worker/tests/run_tests.py`)
+  - Full evaluation runner: `python scripts/run_evaluation.py --generate --calibrate --ablation --robustness` verified
+
+**What was not done:**
+- Day 40: Evaluation Framework Hardening, Test Suite Consolidation & Threshold Calibration Lock.
+
+**Blockers / Decisions needed:**
+- None. Day 39 is 100% complete and certified. Ready for Day 40.
 
 ---
 

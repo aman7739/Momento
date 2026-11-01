@@ -14,7 +14,8 @@ from app.evaluation.schema import (
     BenchmarkPair,
     BenchmarkDataset,
     PairType,
-    Difficulty
+    Difficulty,
+    FaceScaleClass
 )
 from app.evaluation.generator import BenchmarkDatasetGenerator
 from app.evaluation.loader import GroundTruthLoader
@@ -36,6 +37,13 @@ from app.evaluation.ablation import (
     QualityGateResult,
     AblationStudyResult
 )
+from app.evaluation.robustness import (
+    RobustnessEngine,
+    StratifiedConditionMetric,
+    DemographicSubgroupMetric,
+    DemographicDisparityReport,
+    RobustnessAnalysisResult
+)
 
 __all__ = [
     "BoundingBox",
@@ -49,6 +57,7 @@ __all__ = [
     "BenchmarkDataset",
     "PairType",
     "Difficulty",
+    "FaceScaleClass",
     "BenchmarkDatasetGenerator",
     "GroundTruthLoader",
     "BenchmarkMetricsCalculator",
@@ -63,4 +72,9 @@ __all__ = [
     "SelfieCountPoint",
     "QualityGateResult",
     "AblationStudyResult",
+    "RobustnessEngine",
+    "StratifiedConditionMetric",
+    "DemographicSubgroupMetric",
+    "DemographicDisparityReport",
+    "RobustnessAnalysisResult",
 ]

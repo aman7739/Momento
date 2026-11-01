@@ -48,6 +48,12 @@ class Difficulty(str, Enum):
     HARD = "hard"                   # Extreme angle / sunglasses / backlit or visual lookalike
 
 
+class FaceScaleClass(str, Enum):
+    CLOSE_UP = "close_up"           # min_dim >= 160px (large portrait / selfie)
+    MEDIUM = "medium"               # 96px <= min_dim < 160px (medium shot / mid-distance)
+    DISTANT = "distant"             # 64px <= min_dim < 96px (crowd / distant guest)
+
+
 @dataclass
 class BoundingBox:
     """
@@ -58,6 +64,15 @@ class BoundingBox:
     y: float
     w: float
     h: float
+
+    @property
+    def scale_class(self) -> FaceScaleClass:
+        min_dim = min(self.w, self.h)
+        if min_dim >= 160.0:
+            return FaceScaleClass.CLOSE_UP
+        elif min_dim >= 96.0:
+            return FaceScaleClass.MEDIUM
+        return FaceScaleClass.DISTANT
 
     def to_dict(self) -> Dict[str, float]:
         return {"x": round(self.x, 2), "y": round(self.y, 2), "w": round(self.w, 2), "h": round(self.h, 2)}
@@ -154,6 +169,7 @@ class FaceAnnotation:
     embedding: Optional[List[float]] = None
     matchable: bool = True
     model_version: str = "insightface-buffalo_l-v1"
+    demographic_group: Optional[str] = None
 
     def __post_init__(self):
         if isinstance(self.lighting, str):
@@ -183,6 +199,7 @@ class FaceAnnotation:
             "quality_score": round(self.quality_score, 4),
             "matchable": self.matchable,
             "model_version": self.model_version,
+            "demographic_group": self.demographic_group,
             "embedding": self.embedding
         }
 
@@ -198,7 +215,8 @@ class FaceAnnotation:
             quality_score=float(data.get("quality_score", 0.85)),
             embedding=data.get("embedding"),
             matchable=bool(data.get("matchable", True)),
-            model_version=data.get("model_version", "insightface-buffalo_l-v1")
+            model_version=data.get("model_version", "insightface-buffalo_l-v1"),
+            demographic_group=data.get("demographic_group")
         )
 
 

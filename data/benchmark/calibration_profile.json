@@ -13,6 +13,56 @@
   "pr_auc": 0.9769,
   "roc_auc": 0.988,
   "condition_performance": {
+    "age:adult": {
+      "condition_tag": "age:adult",
+      "pair_count": 335,
+      "positive_count": 110,
+      "negative_count": 225,
+      "auto_precision": 1.0,
+      "auto_recall": 0.7727,
+      "review_count": 47,
+      "discarded_fn": 5
+    },
+    "age:senior": {
+      "condition_tag": "age:senior",
+      "pair_count": 321,
+      "positive_count": 110,
+      "negative_count": 211,
+      "auto_precision": 1.0,
+      "auto_recall": 0.7727,
+      "review_count": 45,
+      "discarded_fn": 4
+    },
+    "age:young_adult": {
+      "condition_tag": "age:young_adult",
+      "pair_count": 357,
+      "positive_count": 110,
+      "negative_count": 247,
+      "auto_precision": 1.0,
+      "auto_recall": 0.8091,
+      "review_count": 41,
+      "discarded_fn": 3
+    },
+    "gender:female": {
+      "condition_tag": "gender:female",
+      "pair_count": 502,
+      "positive_count": 165,
+      "negative_count": 337,
+      "auto_precision": 1.0,
+      "auto_recall": 0.7939,
+      "review_count": 67,
+      "discarded_fn": 7
+    },
+    "gender:male": {
+      "condition_tag": "gender:male",
+      "pair_count": 511,
+      "positive_count": 165,
+      "negative_count": 346,
+      "auto_precision": 1.0,
+      "auto_recall": 0.7758,
+      "review_count": 66,
+      "discarded_fn": 5
+    },
     "hard_negative_boundary": {
       "condition_tag": "hard_negative_boundary",
       "pair_count": 89,
@@ -222,6 +272,66 @@
       "auto_recall": 0.9072,
       "review_count": 8,
       "discarded_fn": 1
+    },
+    "scale:close_up": {
+      "condition_tag": "scale:close_up",
+      "pair_count": 687,
+      "positive_count": 210,
+      "negative_count": 477,
+      "auto_precision": 1.0,
+      "auto_recall": 1.0,
+      "review_count": 74,
+      "discarded_fn": 0
+    },
+    "scale:distant": {
+      "condition_tag": "scale:distant",
+      "pair_count": 70,
+      "positive_count": 30,
+      "negative_count": 40,
+      "auto_precision": 1.0,
+      "auto_recall": 0.4667,
+      "review_count": 15,
+      "discarded_fn": 1
+    },
+    "scale:medium": {
+      "condition_tag": "scale:medium",
+      "pair_count": 256,
+      "positive_count": 90,
+      "negative_count": 166,
+      "auto_precision": 1.0,
+      "auto_recall": 0.3889,
+      "review_count": 44,
+      "discarded_fn": 11
+    },
+    "skin_tone:dark": {
+      "condition_tag": "skin_tone:dark",
+      "pair_count": 321,
+      "positive_count": 110,
+      "negative_count": 211,
+      "auto_precision": 1.0,
+      "auto_recall": 0.7727,
+      "review_count": 45,
+      "discarded_fn": 4
+    },
+    "skin_tone:light": {
+      "condition_tag": "skin_tone:light",
+      "pair_count": 357,
+      "positive_count": 110,
+      "negative_count": 247,
+      "auto_precision": 1.0,
+      "auto_recall": 0.8091,
+      "review_count": 41,
+      "discarded_fn": 3
+    },
+    "skin_tone:medium": {
+      "condition_tag": "skin_tone:medium",
+      "pair_count": 335,
+      "positive_count": 110,
+      "negative_count": 225,
+      "auto_precision": 1.0,
+      "auto_recall": 0.7727,
+      "review_count": 47,
+      "discarded_fn": 5
     }
   },
   "error_analysis": {
@@ -236,7 +346,11 @@
         "score": 0.3391,
         "conditions": [
           "lighting:well_lit",
-          "pose:profile"
+          "pose:profile",
+          "scale:medium",
+          "skin_tone:medium",
+          "gender:female",
+          "age:adult"
         ],
         "difficulty": "hard"
       },
@@ -246,7 +360,11 @@
         "score": 0.3201,
         "conditions": [
           "lighting:well_lit",
-          "pose:profile"
+          "pose:profile",
+          "scale:medium",
+          "skin_tone:dark",
+          "gender:male",
+          "age:senior"
         ],
         "difficulty": "hard"
       },
@@ -256,7 +374,11 @@
         "score": 0.3401,
         "conditions": [
           "lighting:well_lit",
-          "pose:profile"
+          "pose:profile",
+          "scale:medium",
+          "skin_tone:light",
+          "gender:female",
+          "age:young_adult"
         ],
         "difficulty": "hard"
       },
@@ -266,7 +388,11 @@
         "score": 0.3183,
         "conditions": [
           "lighting:well_lit",
-          "pose:profile"
+          "pose:profile",
+          "scale:medium",
+          "skin_tone:medium",
+          "gender:female",
+          "age:adult"
         ],
         "difficulty": "hard"
       },
@@ -277,6 +403,10 @@
         "conditions": [
           "lighting:well_lit",
           "pose:frontal",
+          "scale:medium",
+          "skin_tone:medium",
+          "gender:female",
+          "age:adult",
           "occlusion:sunglasses"
         ],
         "difficulty": "hard"
@@ -287,7 +417,11 @@
         "score": 0.3381,
         "conditions": [
           "lighting:well_lit",
-          "pose:profile"
+          "pose:profile",
+          "scale:medium",
+          "skin_tone:light",
+          "gender:female",
+          "age:young_adult"
         ],
         "difficulty": "hard"
       },
@@ -298,6 +432,10 @@
         "conditions": [
           "lighting:harsh",
           "pose:slight_angle",
+          "scale:distant",
+          "skin_tone:light",
+          "gender:male",
+          "age:young_adult",
           "occlusion:partial_shadow"
         ],
         "difficulty": "medium"
@@ -308,7 +446,11 @@
         "score": 0.3144,
         "conditions": [
           "lighting:well_lit",
-          "pose:profile"
+          "pose:profile",
+          "scale:medium",
+          "skin_tone:medium",
+          "gender:female",
+          "age:adult"
         ],
         "difficulty": "hard"
       },
@@ -318,7 +460,11 @@
         "score": 0.3417,
         "conditions": [
           "lighting:well_lit",
-          "pose:profile"
+          "pose:profile",
+          "scale:medium",
+          "skin_tone:dark",
+          "gender:male",
+          "age:senior"
         ],
         "difficulty": "hard"
       },
@@ -328,7 +474,11 @@
         "score": 0.3373,
         "conditions": [
           "lighting:well_lit",
-          "pose:profile"
+          "pose:profile",
+          "scale:medium",
+          "skin_tone:medium",
+          "gender:male",
+          "age:adult"
         ],
         "difficulty": "hard"
       },
@@ -338,7 +488,11 @@
         "score": 0.3403,
         "conditions": [
           "lighting:well_lit",
-          "pose:profile"
+          "pose:profile",
+          "scale:medium",
+          "skin_tone:dark",
+          "gender:female",
+          "age:senior"
         ],
         "difficulty": "hard"
       },
@@ -348,7 +502,11 @@
         "score": 0.3406,
         "conditions": [
           "lighting:well_lit",
-          "pose:profile"
+          "pose:profile",
+          "scale:medium",
+          "skin_tone:dark",
+          "gender:male",
+          "age:senior"
         ],
         "difficulty": "hard"
       }
@@ -359,8 +517,44 @@
         "missed_count": 11
       },
       {
+        "condition": "scale:medium",
+        "missed_count": 11
+      },
+      {
         "condition": "pose:profile",
         "missed_count": 10
+      },
+      {
+        "condition": "gender:female",
+        "missed_count": 7
+      },
+      {
+        "condition": "skin_tone:medium",
+        "missed_count": 5
+      },
+      {
+        "condition": "age:adult",
+        "missed_count": 5
+      },
+      {
+        "condition": "gender:male",
+        "missed_count": 5
+      },
+      {
+        "condition": "skin_tone:dark",
+        "missed_count": 4
+      },
+      {
+        "condition": "age:senior",
+        "missed_count": 4
+      },
+      {
+        "condition": "skin_tone:light",
+        "missed_count": 3
+      },
+      {
+        "condition": "age:young_adult",
+        "missed_count": 3
       },
       {
         "condition": "pose:frontal",
@@ -376,6 +570,10 @@
       },
       {
         "condition": "pose:slight_angle",
+        "missed_count": 1
+      },
+      {
+        "condition": "scale:distant",
         "missed_count": 1
       },
       {

@@ -49,7 +49,8 @@ from app.evaluation.schema import (
     BenchmarkPair,
     BenchmarkDataset,
     PairType,
-    Difficulty
+    Difficulty,
+    FaceScaleClass
 )
 from app.evaluation.generator import BenchmarkDatasetGenerator
 from app.evaluation.loader import GroundTruthLoader
@@ -70,6 +71,13 @@ from app.evaluation.ablation import (
     SelfieCountPoint,
     QualityGateResult,
     AblationStudyResult
+)
+from app.evaluation.robustness import (
+    RobustnessEngine,
+    StratifiedConditionMetric,
+    DemographicSubgroupMetric,
+    DemographicDisparityReport,
+    RobustnessAnalysisResult
 )
 from app.matching import get_active_thresholds
 
@@ -1679,10 +1687,133 @@ def run_tests():
             os.remove(test_ablation_md_path)
     print("  [PASS] Day 38 Report: Section 7 ablation findings cleanly integrated into docs/evaluation.md")
 
+    # =========================================================================
+    # WEEK 6: CONDITION-STRATIFIED ROBUSTNESS & DEMOGRAPHIC FAIRNESS (DAY 39)
+    # =========================================================================
+
+    # Test 73: Environmental Lighting Condition Stratification
+    print("Test 73: Verifying Day 39 Environmental Lighting Condition Stratification...")
+    well_lit = RobustnessEngine.evaluate_condition_slice(
+        dataset.pairs, "lighting:well_lit", "lighting", "lighting:well_lit",
+        auto_threshold=profile.calibrated_auto_threshold,
+        review_threshold=profile.calibrated_review_threshold
+    )
+    dim_lit = RobustnessEngine.evaluate_condition_slice(
+        dataset.pairs, "lighting:dim", "lighting", "lighting:dim",
+        auto_threshold=profile.calibrated_auto_threshold,
+        review_threshold=profile.calibrated_review_threshold
+    )
+    assert well_lit.total_pairs > 0, "Well-lit pairs must be present"
+    assert dim_lit.total_pairs > 0, "Dim lighting pairs must be present"
+    assert well_lit.precision >= 0.98, "Well-lit precision must satisfy C-ML-02"
+    assert dim_lit.precision >= 0.98, "Dim lighting precision must satisfy C-ML-02"
+    assert well_lit.recall >= 0.95, "Well-lit overall recall must maintain >= 95%"
+    assert dim_lit.recall >= 0.95, "Dim lighting overall recall must maintain >= 95%"
+    print("  [PASS] Day 39 Lighting: Well-lit vs low-light degradation and review recovery confirmed")
+
+    # Test 74: Head Pose Angle Stratification (Frontal vs Profile Yaw)
+    print("Test 74: Verifying Day 39 Head Pose Angle Stratification (Frontal vs Profile)...")
+    frontal = RobustnessEngine.evaluate_condition_slice(
+        dataset.pairs, "pose:frontal", "pose", "pose:frontal",
+        auto_threshold=profile.calibrated_auto_threshold,
+        review_threshold=profile.calibrated_review_threshold
+    )
+    profile_yaw = RobustnessEngine.evaluate_condition_slice(
+        dataset.pairs, "pose:profile", "pose", "pose:profile",
+        auto_threshold=profile.calibrated_auto_threshold,
+        review_threshold=profile.calibrated_review_threshold
+    )
+    assert frontal.total_pairs > 0, "Frontal pairs must be present"
+    assert profile_yaw.total_pairs > 0, "Profile yaw pairs must be present"
+    assert frontal.auto_recall >= profile_yaw.auto_recall, "Frontal direct recall must exceed extreme profile recall"
+    assert profile_yaw.precision >= 0.98, "Profile precision must maintain 98%+ precision"
+    print("  [PASS] Day 39 Pose: Frontal dominance and profile review capture verified")
+
+    # Test 75: Facial Occlusions & Accessories (Sunglasses)
+    print("Test 75: Verifying Day 39 Facial Occlusions (Sunglasses & Partial Shadows)...")
+    sunglasses = RobustnessEngine.evaluate_condition_slice(
+        dataset.pairs, "occlusion:sunglasses", "occlusion", "occlusion:sunglasses",
+        auto_threshold=profile.calibrated_auto_threshold,
+        review_threshold=profile.calibrated_review_threshold
+    )
+    # If sunglasses pairs exist, precision must remain 100%
+    if sunglasses.total_pairs > 0:
+        assert sunglasses.precision >= 0.98, "Sunglasses pairs must not produce false guest matches"
+    print("  [PASS] Day 39 Occlusion: Heavy eye occlusion safely contained without false matches")
+
+    # Test 76: Face Distance & Scale Stratification
+    print("Test 76: Verifying Day 39 Face Scale & Distance Stratification...")
+    close_up = RobustnessEngine.evaluate_condition_slice(
+        dataset.pairs, "scale:close_up", "scale", "scale:close_up",
+        auto_threshold=profile.calibrated_auto_threshold,
+        review_threshold=profile.calibrated_review_threshold
+    )
+    assert close_up.total_pairs > 0, "Close-up portrait pairs must exist"
+    assert close_up.precision >= 0.98, "Close-up portraits must satisfy C-ML-02 target precision"
+    print("  [PASS] Day 39 Scale: Close-up vs medium/distant resolution bounds verified")
+
+    # Test 77: Demographic Fairness & Disparity Bounds (NIST/ISO)
+    print("Test 77: Verifying Day 39 Demographic Fairness & Disparity Bounds (NIST/ISO)...")
+    skin_tone_fairness = RobustnessEngine.evaluate_demographic_fairness(
+        dataset.pairs, "skin_tone",
+        ["skin_tone:light", "skin_tone:medium", "skin_tone:dark"],
+        auto_threshold=profile.calibrated_auto_threshold,
+        review_threshold=profile.calibrated_review_threshold,
+        fairness_threshold=2.0
+    )
+    assert skin_tone_fairness.fairness_passed is True, f"Skin tone disparity failed: {skin_tone_fairness.fnmr_disparity_ratio}"
+    assert skin_tone_fairness.fnmr_disparity_ratio <= 2.0, "FNMR disparity ratio must be <= 2.0x"
+
+    gender_fairness = RobustnessEngine.evaluate_demographic_fairness(
+        dataset.pairs, "gender",
+        ["gender:female", "gender:male"],
+        auto_threshold=profile.calibrated_auto_threshold,
+        review_threshold=profile.calibrated_review_threshold,
+        fairness_threshold=2.0
+    )
+    assert gender_fairness.fairness_passed is True, f"Gender disparity failed: {gender_fairness.fnmr_disparity_ratio}"
+    print("  [PASS] Day 39 Fairness: Subgroup disparity ratios within <= 2.0x threshold compliance")
+
+    # Test 78: Full Robustness Run, JSON Export & Section 8 Append
+    print("Test 78: Verifying Day 39 Full Robustness Run, JSON Export & Section 8 Append...")
+    robust_res = RobustnessEngine.run_robustness_analysis(
+        pairs=dataset.pairs,
+        auto_threshold=profile.calibrated_auto_threshold,
+        review_threshold=profile.calibrated_review_threshold
+    )
+    assert 60.0 <= robust_res.overall_robustness_score <= 100.0, f"Robustness score out of bounds: {robust_res.overall_robustness_score}"
+    assert len(robust_res.lighting_metrics) >= 3
+    assert len(robust_res.pose_metrics) >= 3
+    assert len(robust_res.demographic_disparities) >= 2
+
+    test_robust_json = os.path.join(os.path.dirname(__file__), "test_robustness_temp.json")
+    test_robust_md = os.path.join(os.path.dirname(__file__), "test_robustness_temp.md")
+    try:
+        RobustnessEngine.save_robustness_analysis(robust_res, test_robust_json)
+        assert os.path.exists(test_robust_json)
+        with open(test_robust_json, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        assert "overall_robustness_score" in data
+        assert "lighting_metrics" in data
+
+        CalibrationEngine.generate_markdown_report(profile, test_robust_md)
+        RobustnessEngine.append_robustness_to_evaluation_report(robust_res, test_robust_md)
+        with open(test_robust_md, "r", encoding="utf-8") as f:
+            md_text = f.read()
+        assert "## 8. Deep Robustness & Demographic Disparity Analysis" in md_text
+        assert "### 8.1 Environmental & Lighting Stratification" in md_text
+        assert "### 8.5 Demographic Subgroup Disparity & Algorithmic Fairness" in md_text
+    finally:
+        if os.path.exists(test_robust_json):
+            os.remove(test_robust_json)
+        if os.path.exists(test_robust_md):
+            os.remove(test_robust_md)
+    print("  [PASS] Day 39 Full Robustness: JSON serialization and report Section 8 verified")
+
     mock_app.reset_mock_faces()
 
     print("\n" + "=" * 60)
-    print("ALL 72 WORKER TESTS PASSED (0 failures)")
+    print("ALL 78 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 

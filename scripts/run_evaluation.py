@@ -20,6 +20,7 @@ from app.evaluation.loader import GroundTruthLoader
 from app.evaluation.metrics import BenchmarkMetricsCalculator
 from app.evaluation.calibration import CalibrationEngine, CalibrationProfile
 from app.evaluation.ablation import AblationEngine, AblationStudyResult
+from app.evaluation.robustness import RobustnessEngine, RobustnessAnalysisResult
 
 
 def main():
@@ -27,6 +28,7 @@ def main():
     parser.add_argument("--generate", action="store_true", help="Generate fresh synthetic benchmark dataset")
     parser.add_argument("--calibrate", action="store_true", help="Run full calibration and generate docs/evaluation.md")
     parser.add_argument("--ablation", action="store_true", help="Run strategy ablation study and append to docs/evaluation.md")
+    parser.add_argument("--robustness", action="store_true", help="Run condition robustness and demographic disparity analysis (Day 39)")
     parser.add_argument("--dataset", type=str, default=None, help="Path to JSON dataset to load")
     parser.add_argument("--subjects", type=int, default=30, help="Number of subjects for synthetic dataset")
     parser.add_argument("--photos-per-subject", type=int, default=12, help="Photos per subject")
@@ -191,6 +193,40 @@ def main():
 
         print(f"\n  * Ablation Artifact: {ablation_file}")
         print(f"  * Appended to:       {args.report_path}")
+
+    # 6. Deep Robustness & Demographic Disparity Analysis (Day 39)
+    if args.robustness or True:
+        print("\n" + "=" * 70)
+        print("Executing Deep Robustness & Demographic Disparity Analysis (Day 39)...")
+        print("=" * 70)
+        active_auto = profile.calibrated_auto_threshold if 'profile' in locals() else args.auto_thresh
+        active_review = profile.calibrated_review_threshold if 'profile' in locals() else args.review_thresh
+        robust_res = RobustnessEngine.run_robustness_analysis(
+            pairs=dataset.pairs,
+            auto_threshold=active_auto,
+            review_threshold=active_review
+        )
+        robust_file = os.path.join(args.export_dir, "robustness_analysis.json")
+        RobustnessEngine.save_robustness_analysis(robust_res, robust_file)
+        RobustnessEngine.append_robustness_to_evaluation_report(robust_res, args.report_path)
+
+        print(f"Robustness Analysis Complete:")
+        print(f"  - Aggregate Robustness Score: {robust_res.overall_robustness_score:.1f} / 100")
+        print(f"  - Environmental Lighting Breakdown ({len(robust_res.lighting_metrics)} conditions):")
+        for m in robust_res.lighting_metrics:
+            print(f"      [{m.condition_tag:<22}] Prec: {m.precision * 100:>5.1f}% | Auto Rec: {m.auto_recall * 100:>5.1f}% | Review: {m.review_capture_rate * 100:>5.1f}%")
+        print(f"  - Pose Variation Breakdown ({len(robust_res.pose_metrics)} angles):")
+        for m in robust_res.pose_metrics:
+            print(f"      [{m.condition_tag:<22}] Prec: {m.precision * 100:>5.1f}% | Auto Rec: {m.auto_recall * 100:>5.1f}% | Review: {m.review_capture_rate * 100:>5.1f}%")
+        print(f"  - Face Distance & Scale Breakdown ({len(robust_res.scale_metrics)} brackets):")
+        for m in robust_res.scale_metrics:
+            print(f"      [{m.condition_tag:<22}] Prec: {m.precision * 100:>5.1f}% | Auto Rec: {m.auto_recall * 100:>5.1f}% | Review: {m.review_capture_rate * 100:>5.1f}%")
+        print(f"  - Demographic Fairness & Disparities:")
+        for dim, rep in robust_res.demographic_disparities.items():
+            status = "PASSED" if rep.fairness_passed else "FLAGGED"
+            print(f"      [{dim.upper():<10}] Fairness: {status} | FNMR Disparity: {rep.fnmr_disparity_ratio:.2f}x | FMR Disparity: {rep.fmr_disparity_ratio:.2f}x")
+        print(f"\n  * Robustness Artifact: {robust_file}")
+        print(f"  * Appended to:         {args.report_path}")
 
     print("=" * 70)
     print("Evaluation completed successfully.")

@@ -106,11 +106,21 @@ class BenchmarkDatasetGenerator:
         all_photos: List[PhotoAnnotation] = []
         all_pairs: List[BenchmarkPair] = []
 
-        # 1. Create Subjects and Base Centroids
+        # 1. Create Subjects and Base Centroids with Demographic Profiles
+        subject_demographics: Dict[str, Dict[str, str]] = {}
+        skin_tones = ["skin_tone:light", "skin_tone:medium", "skin_tone:dark"]
+        genders = ["gender:female", "gender:male"]
+        ages = ["age:young_adult", "age:adult", "age:senior"]
+
         for i in range(1, num_subjects + 1):
             s_id, centroid = self.generate_subject_identity(i)
             subjects.append(s_id)
             centroids[s_id] = centroid
+            subject_demographics[s_id] = {
+                "skin_tone": skin_tones[(i - 1) % len(skin_tones)],
+                "gender": genders[(i - 1) % len(genders)],
+                "age": ages[(i - 1) % len(ages)]
+            }
 
         photo_counter = 1
         face_counter = 1
@@ -121,6 +131,7 @@ class BenchmarkDatasetGenerator:
         # 2. Generate Photos and Faces for Each Subject
         for s_id in subjects:
             centroid = centroids[s_id]
+            demo = subject_demographics[s_id]
 
             selfie_presets = [
                 # Selfie 1: Clean frontal reference
@@ -132,7 +143,8 @@ class BenchmarkDatasetGenerator:
                     "roll": self.rng.uniform(-3.0, 3.0),
                     "occlusions": [OcclusionTag.NONE],
                     "quality": self.rng.uniform(0.90, 0.96),
-                    "target_sim": 0.92
+                    "target_sim": 0.92,
+                    "box_w_range": (180.0, 280.0)
                 },
                 # Selfie 2: Slight right angle
                 {
@@ -143,7 +155,8 @@ class BenchmarkDatasetGenerator:
                     "roll": self.rng.uniform(-4.0, 4.0),
                     "occlusions": [OcclusionTag.NONE],
                     "quality": self.rng.uniform(0.85, 0.92),
-                    "target_sim": 0.86
+                    "target_sim": 0.86,
+                    "box_w_range": (180.0, 280.0)
                 },
                 # Selfie 3: Slight left angle
                 {
@@ -154,7 +167,8 @@ class BenchmarkDatasetGenerator:
                     "roll": self.rng.uniform(-4.0, 4.0),
                     "occlusions": [OcclusionTag.NONE],
                     "quality": self.rng.uniform(0.85, 0.92),
-                    "target_sim": 0.86
+                    "target_sim": 0.86,
+                    "box_w_range": (180.0, 280.0)
                 },
                 # Selfie 4: Elevated angle (pitch up)
                 {
@@ -165,7 +179,8 @@ class BenchmarkDatasetGenerator:
                     "roll": self.rng.uniform(-4.0, 4.0),
                     "occlusions": [OcclusionTag.NONE],
                     "quality": self.rng.uniform(0.82, 0.90),
-                    "target_sim": 0.84
+                    "target_sim": 0.84,
+                    "box_w_range": (180.0, 280.0)
                 },
                 # Selfie 5: Lowered angle (pitch down)
                 {
@@ -176,7 +191,8 @@ class BenchmarkDatasetGenerator:
                     "roll": self.rng.uniform(-4.0, 4.0),
                     "occlusions": [OcclusionTag.NONE],
                     "quality": self.rng.uniform(0.82, 0.90),
-                    "target_sim": 0.84
+                    "target_sim": 0.84,
+                    "box_w_range": (180.0, 280.0)
                 },
                 # Selfie 6: Natural tilt / smile
                 {
@@ -187,7 +203,8 @@ class BenchmarkDatasetGenerator:
                     "roll": self.rng.uniform(6.0, 14.0),
                     "occlusions": [OcclusionTag.NONE],
                     "quality": self.rng.uniform(0.80, 0.88),
-                    "target_sim": 0.83
+                    "target_sim": 0.83,
+                    "box_w_range": (180.0, 280.0)
                 },
                 # Selfie 7: Ambient indoor selfie
                 {
@@ -198,12 +215,13 @@ class BenchmarkDatasetGenerator:
                     "roll": self.rng.uniform(-14.0, -6.0),
                     "occlusions": [OcclusionTag.NONE],
                     "quality": self.rng.uniform(0.80, 0.88),
-                    "target_sim": 0.83
+                    "target_sim": 0.83,
+                    "box_w_range": (180.0, 280.0)
                 }
             ]
 
             event_presets = [
-                # Event 1: Clean well-lit portrait
+                # Event 1: Clean well-lit portrait (close-up)
                 {
                     "is_selfie": False,
                     "lighting": LightingCondition.WELL_LIT,
@@ -212,9 +230,10 @@ class BenchmarkDatasetGenerator:
                     "roll": self.rng.uniform(-5.0, 5.0),
                     "occlusions": [OcclusionTag.NONE],
                     "quality": self.rng.uniform(0.82, 0.92),
-                    "target_sim": 0.85
+                    "target_sim": 0.85,
+                    "box_w_range": (165.0, 240.0)
                 },
-                # Event 2: Low-light / evening reception (DIM)
+                # Event 2: Low-light / evening reception (DIM, medium distance)
                 {
                     "is_selfie": False,
                     "lighting": LightingCondition.DIM,
@@ -223,7 +242,8 @@ class BenchmarkDatasetGenerator:
                     "roll": self.rng.uniform(-8.0, 8.0),
                     "occlusions": [OcclusionTag.NONE],
                     "quality": self.rng.uniform(0.64, 0.76),
-                    "target_sim": 0.68
+                    "target_sim": 0.68,
+                    "box_w_range": (105.0, 155.0)
                 },
                 # Event 3: Candid side angle / profile yaw
                 {
@@ -234,9 +254,10 @@ class BenchmarkDatasetGenerator:
                     "roll": self.rng.uniform(-10.0, 10.0),
                     "occlusions": [OcclusionTag.NONE],
                     "quality": self.rng.uniform(0.58, 0.72),
-                    "target_sim": 0.40
+                    "target_sim": 0.40,
+                    "box_w_range": (115.0, 155.0)
                 },
-                # Event 4: Challenging backlit or harsh flash
+                # Event 4: Challenging backlit or harsh flash (distant guest)
                 {
                     "is_selfie": False,
                     "lighting": self.rng.choice([LightingCondition.BACKLIT, LightingCondition.HARSH]),
@@ -245,7 +266,8 @@ class BenchmarkDatasetGenerator:
                     "roll": self.rng.uniform(-10.0, 10.0),
                     "occlusions": [self.rng.choice([OcclusionTag.NONE, OcclusionTag.HAT, OcclusionTag.PARTIAL_SHADOW])],
                     "quality": self.rng.uniform(0.54, 0.70),
-                    "target_sim": 0.48
+                    "target_sim": 0.48,
+                    "box_w_range": (70.0, 92.0)
                 },
                 # Event 5: Sunglasses / accessories
                 {
@@ -256,7 +278,8 @@ class BenchmarkDatasetGenerator:
                     "roll": self.rng.uniform(-8.0, 8.0),
                     "occlusions": [OcclusionTag.SUNGLASSES],
                     "quality": self.rng.uniform(0.52, 0.68),
-                    "target_sim": 0.45
+                    "target_sim": 0.45,
+                    "box_w_range": (100.0, 150.0)
                 }
             ]
 
@@ -282,7 +305,8 @@ class BenchmarkDatasetGenerator:
 
                 # Generate realistic bounding box
                 img_w, img_h = 1920, 1080
-                box_w = self.rng.uniform(140.0, 320.0)
+                min_w, max_w = p.get("box_w_range", (140.0, 320.0))
+                box_w = self.rng.uniform(min_w, max_w)
                 box_h = box_w * self.rng.uniform(1.2, 1.4)
                 box_x = self.rng.uniform(100.0, img_w - box_w - 100.0)
                 box_y = self.rng.uniform(100.0, img_h - box_h - 100.0)
@@ -310,7 +334,8 @@ class BenchmarkDatasetGenerator:
                     occlusions=p["occlusions"],
                     quality_score=p["quality"],
                     embedding=embedding,
-                    matchable=True
+                    matchable=True,
+                    demographic_group=f"{demo['skin_tone']},{demo['gender']},{demo['age']}"
                 )
 
                 photo = PhotoAnnotation(
@@ -329,6 +354,7 @@ class BenchmarkDatasetGenerator:
         pair_counter = 1
         for s_id in subjects:
             faces = subject_faces[s_id]
+            demo = subject_demographics[s_id]
             # Pair primary reference selfie (index 0) with all other photos
             ref_photo, ref_face = faces[0]
             for test_photo, test_face in faces[1:]:
@@ -338,7 +364,11 @@ class BenchmarkDatasetGenerator:
                 # Classify difficulty & condition tags
                 cond_tags = [
                     f"lighting:{test_face.lighting.value}",
-                    f"pose:{test_face.pose.pose_class.value}"
+                    f"pose:{test_face.pose.pose_class.value}",
+                    f"scale:{test_face.bbox.scale_class.value}",
+                    demo["skin_tone"],
+                    demo["gender"],
+                    demo["age"]
                 ]
                 for occ in test_face.occlusions:
                     if occ != OcclusionTag.NONE:
@@ -380,10 +410,15 @@ class BenchmarkDatasetGenerator:
 
             sim = _cosine_similarity(face_a.embedding, face_b.embedding)
 
+            demo_b = subject_demographics[s_b]
             cond_tags = [
                 f"impostor_random",
                 f"lighting_a:{face_a.lighting.value}",
-                f"lighting_b:{face_b.lighting.value}"
+                f"lighting_b:{face_b.lighting.value}",
+                f"scale:{face_b.bbox.scale_class.value}",
+                demo_b["skin_tone"],
+                demo_b["gender"],
+                demo_b["age"]
             ]
 
             # Most random impostor pairs are easy negatives (sim < 0.25)
@@ -426,6 +461,7 @@ class BenchmarkDatasetGenerator:
                 photo_counter += 1
                 face_counter += 1
 
+                demo_lookalike = subject_demographics[s_b]
                 l_face = FaceAnnotation(
                     face_id=l_fid,
                     subject_id=s_b,
@@ -435,7 +471,8 @@ class BenchmarkDatasetGenerator:
                     occlusions=[OcclusionTag.NONE],
                     quality_score=0.85,
                     embedding=lookalike_emb,
-                    matchable=True
+                    matchable=True,
+                    demographic_group=f"{demo_lookalike['skin_tone']},{demo_lookalike['gender']},{demo_lookalike['age']}"
                 )
                 l_photo = PhotoAnnotation(
                     photo_id=l_pid,
@@ -459,7 +496,14 @@ class BenchmarkDatasetGenerator:
                     subject_b_id=s_b,
                     is_same_person=False,
                     pair_type=PairType.NEGATIVE,
-                    conditions=["impostor_lookalike", "hard_negative_boundary"],
+                    conditions=[
+                        "impostor_lookalike",
+                        "hard_negative_boundary",
+                        f"scale:{l_face.bbox.scale_class.value}",
+                        demo_lookalike["skin_tone"],
+                        demo_lookalike["gender"],
+                        demo_lookalike["age"]
+                    ],
                     difficulty=Difficulty.HARD,
                     similarity_score=sim
                 ))
