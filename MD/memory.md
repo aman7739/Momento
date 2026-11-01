@@ -60,6 +60,7 @@
 | 2026-10-31 | Day 33 complete: End-to-End Review, Deletion & Lifecycle Certification | W5 | 17_e2e_week5_lifecycle_test.sql (14 pgTAP tests across 6 stages), e2e_week5_lifecycle.test.ts (5-stage full web integration test), Worker tests 51 & 52 for C-PRIV-02 raw selfie purge & C-PRIV-03 cascade purge (52/52 passing), 143/143 web tests passing across 20 suites, clean typecheck (0 errors) & clean build |
 | 2026-11-01 | Day 34 complete: Edge Case Hardening, Failure Injection & Security Audit | W5 | Migration 20261021000000 (state machine checks for upload/enrollment/moderation on closed/archived events), StorageService.sweep_orphaned_files, 18_edge_case_security_hardening_test.sql (14 pgTAP tests), edge_cases_hardening.test.ts (13 web tests), Worker tests 53 & 54 (54/54 passing), 154/154 web tests passing across 21 suites, clean typecheck & build |
 | 2026-11-01 | Day 35 complete: Week 5 Retrospective & Certification (`git tag week-5`) | W5 | Full audit of constraints (C-PRIV-01..05, C-SEC-01..06, C-ENG-01..05), all 7 days of Week 5 complete: Review Queue, Moderation, Consent Deletion, Event Lifecycle, Retention & Compliance, E2E Certification, Edge Cases Hardening. 156/156 web tests passing, 54/54 worker tests passing, tagged week-5 |
+| 2026-11-01 | Day 36 complete: Evaluation Framework & Ground Truth Benchmark | W6 | Ground truth dataset schema & annotations, positive/negative/lookalike pair generator, CSV/JSON loader, threshold sweep metrics engine, scripts/run_evaluation.py, 60/60 worker tests passing |
 
 
 ---
@@ -135,6 +136,11 @@
 | Cleanup | `cleanup.py` | ✅ Built | W5 | EventCleanupProcessor: database purge & S3 bucket deletion |
 | Storage | `storage.py` | ✅ Built | W3/W4/W5 | Download/upload helpers (originals, thumbs, selfies) & delete_event_storage |
 | Config | `config.py` | ✅ Built | W3 | Pydantic settings |
+| Evaluation Schema | `evaluation/schema.py` | ✅ Built | W6 | Ground truth dataset annotations, BoundingBox, HeadPose, Quality, Pairs, Enums |
+| Evaluation Generator | `evaluation/generator.py` | ✅ Built | W6 | BenchmarkDatasetGenerator: 512-d unit vectors, multi-condition positive/negative pairs |
+| Evaluation Loader | `evaluation/loader.py` | ✅ Built | W6 | GroundTruthLoader: JSON & CSV format serialization, condition filtering, schema validation |
+| Evaluation Metrics | `evaluation/metrics.py` | ✅ Built | W6 | BenchmarkMetricsCalculator: PR curves, threshold sweeps, C-ML-02 search, ADR-005 evaluation |
+| Evaluation CLI | `scripts/run_evaluation.py` | ✅ Built | W6 | Standalone runner for evaluation benchmarks, threshold sweeps & condition breakdowns |
 
 ### Database Migrations (supabase/migrations/)
 

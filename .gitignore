@@ -25,6 +25,8 @@ build/
 
 # Biometric & sensitive data, model files, test media (C-SEC-02)
 test-photos/
+data/photos/
+data/raw/
 model-files/
 *.onnx
 *.pkl

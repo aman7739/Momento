@@ -4,6 +4,8 @@ Can be executed directly via: python apps/worker/tests/run_tests.py
 """
 import sys
 import os
+import math
+import json
 
 # Add apps/worker to Python path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
@@ -35,6 +37,26 @@ from app.imaging import (
     generate_thumbnail,
     generate_face_crop,
     get_image_dimensions
+)
+from app.evaluation.schema import (
+    BoundingBox,
+    HeadPose,
+    HeadPoseClass,
+    LightingCondition,
+    OcclusionTag,
+    FaceAnnotation,
+    PhotoAnnotation,
+    BenchmarkPair,
+    BenchmarkDataset,
+    PairType,
+    Difficulty
+)
+from app.evaluation.generator import BenchmarkDatasetGenerator
+from app.evaluation.loader import GroundTruthLoader
+from app.evaluation.metrics import (
+    BenchmarkMetricsCalculator,
+    MetricPoint,
+    TwoThresholdResult
 )
 
 
@@ -1215,10 +1237,237 @@ def run_tests():
     assert orphan_storage.get_mock_file(orphan_raw, bucket="originals") is None
     print("  [PASS] Day 34 Hardening: Storage orphan sweep accurately purged orphaned residuals while preserving active assets")
 
+    # =========================================================================
+    # WEEK 6: EVALUATION FRAMEWORK & BENCHMARKS (DAY 36 / C-ML-01 / C-ML-02)
+    # =========================================================================
+
+    # Test 55: Day 36 Labeled Ground Truth Benchmark Dataset Schema & Domain Annotations
+    print("Test 55: Verifying Day 36 Labeled Benchmark Dataset Schema & Domain Annotations...")
+    # BoundingBox validation
+    bbox = BoundingBox(x=120.5, y=200.0, w=150.0, h=180.0)
+    assert bbox.area() == 150.0 * 180.0
+    assert bbox.is_valid(min_dim=64.0) is True
+    assert bbox.to_xyxy() == [120.5, 200.0, 270.5, 380.0]
+    bbox_dict = bbox.to_dict()
+    bbox_roundtrip = BoundingBox.from_dict(bbox_dict)
+    assert bbox_roundtrip.x == 120.5 and bbox_roundtrip.w == 150.0
+
+    # HeadPose yaw/pitch/roll classification
+    pose_frontal = HeadPose(yaw=5.0, pitch=-8.0, roll=2.0)
+    assert pose_frontal.pose_class == HeadPoseClass.FRONTAL
+    pose_angle = HeadPose(yaw=22.0, pitch=10.0, roll=0.0)
+    assert pose_angle.pose_class == HeadPoseClass.SLIGHT_ANGLE
+    pose_profile = HeadPose(yaw=45.0, pitch=15.0, roll=-5.0)
+    assert pose_profile.pose_class == HeadPoseClass.PROFILE
+
+    # C-ML-04 quality gate enforcement on FaceAnnotation
+    good_face = FaceAnnotation(
+        face_id="f-good-01",
+        subject_id="subj-01",
+        bbox=bbox,
+        lighting=LightingCondition.WELL_LIT,
+        pose=pose_frontal,
+        occlusions=[OcclusionTag.NONE],
+        quality_score=0.88,
+        matchable=True
+    )
+    assert good_face.matchable is True
+
+    # Low quality face automatically marked unmatchable per C-ML-04
+    blurry_face = FaceAnnotation(
+        face_id="f-blurry-01",
+        subject_id="subj-01",
+        bbox=bbox,
+        lighting=LightingCondition.DIM,
+        pose=pose_frontal,
+        occlusions=[OcclusionTag.NONE],
+        quality_score=0.35, # Below 0.50
+        matchable=True
+    )
+    assert blurry_face.matchable is False, "Quality < 0.50 must force matchable=False per C-ML-04"
+
+    # Small face automatically marked unmatchable per C-ML-04
+    small_face = FaceAnnotation(
+        face_id="f-small-01",
+        subject_id="subj-01",
+        bbox=BoundingBox(x=10, y=10, w=32, h=32), # Smaller than 64px
+        lighting=LightingCondition.WELL_LIT,
+        pose=pose_frontal,
+        occlusions=[OcclusionTag.NONE],
+        quality_score=0.90,
+        matchable=True
+    )
+    assert small_face.matchable is False, "Dimensions < 64px must force matchable=False per C-ML-04"
+    print("  [PASS] Day 36 Schema: BoundingBox, HeadPose, OcclusionTag, and C-ML-04 quality scoring verified")
+
+    # Test 56: Day 36 BenchmarkDatasetGenerator Statistical Properties & Unit Normalization
+    print("Test 56: Verifying Day 36 BenchmarkDatasetGenerator properties & L2 vector normalization...")
+    generator = BenchmarkDatasetGenerator(seed=1337)
+    dataset = generator.generate_benchmark_dataset(
+        num_subjects=10,
+        photos_per_subject=5,
+        negative_pairs_multiplier=1.5,
+        include_lookalikes=True
+    )
+
+    assert len(dataset.subjects) == 10
+    assert len(dataset.photos) >= 50
+    assert len(dataset.pairs) > 0
+
+    # Verify all face embeddings have dimension 512 and unit L2 normalization
+    for photo in dataset.photos:
+        for face in photo.faces:
+            assert face.embedding is not None, "Generated faces must carry embeddings"
+            assert len(face.embedding) == 512, "ArcFace embeddings must be 512-dimensional"
+            norm = math.sqrt(sum(x * x for x in face.embedding))
+            assert abs(norm - 1.0) < 1e-4, f"Embeddings must be L2-normalized, got {norm}"
+
+    # Verify positive pairs consistency
+    positive_pairs = [p for p in dataset.pairs if p.is_same_person]
+    assert len(positive_pairs) == 10 * 4 # (5 photos - 1 reference selfie) * 10 subjects
+    for p in positive_pairs:
+        assert p.subject_a_id == p.subject_b_id
+        assert p.pair_type == PairType.POSITIVE
+        assert p.similarity_score is not None
+        assert p.similarity_score >= 0.25, f"Positive pair similarity unexpectedly low: {p.similarity_score}"
+
+    # Verify negative pairs consistency
+    negative_pairs = [p for p in dataset.pairs if not p.is_same_person]
+    assert len(negative_pairs) > len(positive_pairs)
+    for p in negative_pairs:
+        assert p.subject_a_id != p.subject_b_id
+        assert p.pair_type == PairType.NEGATIVE
+        assert p.similarity_score is not None
+    print("  [PASS] Day 36 Generator: Generated 512-d unit vectors with correct positive/negative pairs")
+
+    # Test 57: Day 36 Lookalike & Near-Boundary Impostor Negative Generation (ADR-005)
+    print("Test 57: Verifying Day 36 Lookalike & near-boundary impostor negative pairs...")
+    lookalike_pairs = [p for p in dataset.pairs if "impostor_lookalike" in p.conditions]
+    assert len(lookalike_pairs) > 0, "Generator should synthesize near-boundary lookalike pairs"
+    for lp in lookalike_pairs:
+        assert lp.is_same_person is False
+        assert lp.difficulty == Difficulty.HARD
+        # Lookalikes should have elevated similarity in [0.30, 0.45] to test review queue
+        assert 0.28 <= lp.similarity_score <= 0.46, f"Lookalike similarity outside stress range: {lp.similarity_score}"
+
+    # Random impostors should have much lower similarity (near orthogonal in 512-d)
+    random_impostors = [p for p in dataset.pairs if "impostor_random" in p.conditions]
+    avg_random_sim = sum(p.similarity_score for p in random_impostors) / len(random_impostors)
+    assert avg_random_sim < 0.25, f"Random impostor average similarity unexpectedly high: {avg_random_sim}"
+    print("  [PASS] Day 36 Generator: Near-boundary lookalikes [0.30, 0.45] and random impostors (<0.25) verified")
+
+    # Test 58: Day 36 GroundTruthLoader Serialization & Deserialization (JSON & CSV Formats)
+    print("Test 58: Verifying Day 36 GroundTruthLoader JSON and CSV round-trips...")
+    # JSON round-trip
+    dataset_dict = dataset.to_dict()
+    json_str = json.dumps(dataset_dict)
+    loaded_from_json = GroundTruthLoader.load_from_json(json_str)
+    assert loaded_from_json.name == dataset.name
+    assert len(loaded_from_json.subjects) == len(dataset.subjects)
+    assert len(loaded_from_json.photos) == len(dataset.photos)
+    assert len(loaded_from_json.pairs) == len(dataset.pairs)
+
+    # CSV round-trip
+    test_csv_path = os.path.join(os.path.dirname(__file__), "test_ground_truth_temp.csv")
+    try:
+        GroundTruthLoader.save_pairs_to_csv(dataset.pairs, test_csv_path)
+        assert os.path.exists(test_csv_path)
+        loaded_pairs_from_csv = GroundTruthLoader.load_pairs_from_csv(test_csv_path)
+        assert len(loaded_pairs_from_csv) == len(dataset.pairs)
+
+        for orig_p, loaded_p in zip(dataset.pairs[:5], loaded_pairs_from_csv[:5]):
+            assert orig_p.pair_id == loaded_p.pair_id
+            assert orig_p.is_same_person == loaded_p.is_same_person
+            assert orig_p.pair_type == loaded_p.pair_type
+            assert abs(orig_p.similarity_score - loaded_p.similarity_score) < 1e-3
+    finally:
+        if os.path.exists(test_csv_path):
+            os.remove(test_csv_path)
+    print("  [PASS] Day 36 Loader: Full fidelity JSON and CSV serialization/deserialization confirmed")
+
+    # Test 59: Day 36 Condition-Stratified Slicing & Filtering
+    print("Test 59: Verifying Day 36 Condition-stratified filtering & dataset slicing...")
+    # Filter by difficulty
+    hard_pairs = GroundTruthLoader.filter_pairs(dataset.pairs, difficulty=Difficulty.HARD)
+    assert len(hard_pairs) > 0
+    for hp in hard_pairs:
+        assert hp.difficulty == Difficulty.HARD
+
+    # Filter by condition substring
+    dim_pairs = GroundTruthLoader.filter_pairs(dataset.pairs, condition_substring="lighting:dim")
+    assert len(dim_pairs) > 0
+    for dp in dim_pairs:
+        assert any("lighting:dim" in c for c in dp.conditions)
+
+    # Filter by similarity range
+    boundary_pairs = GroundTruthLoader.filter_pairs(
+        dataset.pairs,
+        min_similarity=0.35,
+        max_similarity=0.50
+    )
+    assert len(boundary_pairs) > 0
+    for bp in boundary_pairs:
+        assert 0.35 <= bp.similarity_score <= 0.50
+    print("  [PASS] Day 36 Filtering: Condition, difficulty, and similarity range filtering verified")
+
+    # Test 60: Day 36 Precision/Recall Sweep & C-ML-01/C-ML-02 Empirical Calibration
+    print("Test 60: Verifying Day 36 Precision/Recall curve & C-ML-01/C-ML-02 empirical calibration...")
+    # 1. Sweep thresholds from 0.20 to 0.80
+    sweep_results = BenchmarkMetricsCalculator.sweep_thresholds(
+        pairs=dataset.pairs,
+        start=0.20,
+        stop=0.80,
+        step=0.05
+    )
+    assert len(sweep_results) >= 12
+    # Verify precision is monotonically non-decreasing (or 1.0) as threshold rises
+    precisions = [pt.precision for pt in sweep_results]
+    for i in range(len(precisions) - 1):
+        if sweep_results[i+1].tp + sweep_results[i+1].fp > 0:
+            assert precisions[i] <= precisions[i+1] + 0.05, "Precision should trend upwards as threshold tightens"
+
+    # Verify recall decreases as threshold increases
+    recalls = [pt.recall for pt in sweep_results]
+    for i in range(len(recalls) - 1):
+        assert recalls[i] >= recalls[i+1], "Recall should decrease as threshold tightens"
+
+    # 2. C-ML-02 Target Precision search (>= 98% precision)
+    target_pt = BenchmarkMetricsCalculator.find_threshold_for_target_precision(
+        pairs=dataset.pairs,
+        target_precision=0.98,
+        min_threshold=0.20,
+        max_threshold=0.80
+    )
+    assert target_pt is not None, "Should identify an empirical threshold satisfying target precision"
+    assert target_pt.precision >= 0.98, f"Target threshold must achieve >= 98% precision, got {target_pt.precision}"
+    assert target_pt.recall > 0.50, f"Target threshold should maintain viable recall, got {target_pt.recall}"
+
+    # 3. ADR-005 Two-threshold partition conservation
+    two_res = BenchmarkMetricsCalculator.evaluate_two_threshold_system(
+        pairs=dataset.pairs,
+        auto_threshold=0.50,
+        review_threshold=0.35
+    )
+    total_positives = sum(1 for p in dataset.pairs if p.is_same_person)
+    total_negatives = sum(1 for p in dataset.pairs if not p.is_same_person)
+
+    # Positive conservation: auto_tp + review_tp + discarded_fn == total_positives
+    assert two_res.auto_tp + two_res.review_tp + two_res.discarded_fn == total_positives
+    # Negative conservation: auto_fp + review_fp + discarded_tn == total_negatives
+    assert two_res.auto_fp + two_res.review_fp + two_res.discarded_tn == total_negatives
+    # Auto-accept should have near-zero false positives
+    assert two_res.auto_fp == 0, "At 0.50 auto threshold, false positives should be 0 on this dataset"
+
+    # Condition breakdown calculation
+    cond_breakdown = BenchmarkMetricsCalculator.breakdown_by_condition(dataset.pairs, threshold=0.50)
+    assert "pose:frontal" in cond_breakdown
+    assert cond_breakdown["pose:frontal"]["precision"] >= 0.95
+    print("  [PASS] Day 36 Calibration: Threshold sweep, C-ML-02 target precision, and ADR-005 two-threshold confirmed")
+
     mock_app.reset_mock_faces()
 
     print("\n" + "=" * 60)
-    print("ALL 54 WORKER TESTS PASSED (0 failures)")
+    print("ALL 60 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 

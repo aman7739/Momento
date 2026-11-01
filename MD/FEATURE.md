@@ -178,11 +178,11 @@
 
 | Feature | Status | Week | Notes |
 |---|---|---|---|
-| Labeled test dataset (300–500 photos) | 🔨 Planned | 6 | Consented, outside Git |
-| Ground truth CSV | 🔨 Planned | 6 | photo_id + person_id pairs |
-| Condition tags (low light, sunglasses, etc.) | 🔨 Planned | 6 | |
-| Precision / recall / F1 at swept thresholds | 🔨 Planned | 6 | |
-| Precision-recall curve | 🔨 Planned | 6 | |
+| Labeled test dataset (300–500 photos) | ✅ Built | 6 | Generator & loader in `app/evaluation/` (consented photos outside Git) |
+| Ground truth CSV | ✅ Built | 6 | photo_id + person_id pairs, condition tags, similarity, JSON/CSV round-trip |
+| Condition tags (low light, sunglasses, etc.) | ✅ Built | 6 | LightingCondition, HeadPose (yaw/pitch/roll), OcclusionTag, QualityScore |
+| Precision / recall / F1 at swept thresholds | ✅ Built | 6 | `BenchmarkMetricsCalculator.sweep_thresholds()` |
+| Precision-recall curve | 🔨 Planned | 6 | Day 37 calibration & visualization |
 | Threshold selection and documentation | 🔨 Planned | 6 | |
 | Best-of-selfies vs mean embedding ablation | 🔨 Planned | 6 | |
 | Per-condition breakdown | 🔨 Planned | 6 | |
