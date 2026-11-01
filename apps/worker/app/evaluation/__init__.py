@@ -23,6 +23,12 @@ from app.evaluation.metrics import (
     MetricPoint,
     TwoThresholdResult
 )
+from app.evaluation.calibration import (
+    CalibrationEngine,
+    CalibrationProfile,
+    ConditionPerformance,
+    ErrorAnalysisResult
+)
 
 __all__ = [
     "BoundingBox",
@@ -41,4 +47,8 @@ __all__ = [
     "BenchmarkMetricsCalculator",
     "MetricPoint",
     "TwoThresholdResult",
+    "CalibrationEngine",
+    "CalibrationProfile",
+    "ConditionPerformance",
+    "ErrorAnalysisResult",
 ]

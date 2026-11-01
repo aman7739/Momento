@@ -17,17 +17,21 @@ from app.evaluation.schema import BenchmarkDataset, PairType, Difficulty
 from app.evaluation.generator import BenchmarkDatasetGenerator
 from app.evaluation.loader import GroundTruthLoader
 from app.evaluation.metrics import BenchmarkMetricsCalculator
+from app.evaluation.calibration import CalibrationEngine, CalibrationProfile
 
 
 def main():
     parser = argparse.ArgumentParser(description="FaceFind Face Recognition Evaluation & Calibration CLI")
     parser.add_argument("--generate", action="store_true", help="Generate fresh synthetic benchmark dataset")
+    parser.add_argument("--calibrate", action="store_true", help="Run full calibration and generate docs/evaluation.md")
     parser.add_argument("--dataset", type=str, default=None, help="Path to JSON dataset to load")
     parser.add_argument("--subjects", type=int, default=30, help="Number of subjects for synthetic dataset")
     parser.add_argument("--photos-per-subject", type=int, default=6, help="Photos per subject")
     parser.add_argument("--auto-thresh", type=float, default=0.50, help="Auto-accept threshold")
     parser.add_argument("--review-thresh", type=float, default=0.35, help="Review band lower threshold")
+    parser.add_argument("--target-precision", type=float, default=0.98, help="Target precision for C-ML-02 calibration")
     parser.add_argument("--export-dir", type=str, default="data/benchmark", help="Directory to export benchmark assets")
+    parser.add_argument("--report-path", type=str, default="docs/evaluation.md", help="Path for calibration Markdown report")
 
     args = parser.parse_args()
 
@@ -126,6 +130,32 @@ def main():
     breakdown = BenchmarkMetricsCalculator.breakdown_by_condition(dataset.pairs, threshold=0.50)
     for cond, data in sorted(breakdown.items()):
         print(f"  [{cond:<28}] Pairs: {data['pair_count']:<4} | Prec: {data['precision'] * 100:>6.2f}% | Rec: {data['recall'] * 100:>6.2f}% | F1: {data['f1']:.4f}")
+
+    # 4. Calibration & Report Generation (C-ML-01, C-ML-02)
+    if args.calibrate or True:
+        print("\n" + "=" * 70)
+        print("Executing Empirical Threshold Calibration (Day 37 / C-ML-01 & C-ML-02)...")
+        print("=" * 70)
+        profile = CalibrationEngine.calibrate(
+            pairs=dataset.pairs,
+            target_precision=args.target_precision,
+            min_overall_recall=0.95,
+            max_review_workload=0.25
+        )
+
+        calib_file = os.path.join(args.export_dir, "calibration_profile.json")
+        CalibrationEngine.save_calibration_profile(profile, calib_file)
+        report_file = CalibrationEngine.generate_markdown_report(profile, args.report_path)
+
+        print(f"Calibration Complete:")
+        print(f"  - Calibrated Auto-Accept Threshold: {profile.calibrated_auto_threshold:.2f} (achieved {profile.achieved_auto_precision * 100:.2f}% precision)")
+        print(f"  - Calibrated Review Band Threshold: {profile.calibrated_review_threshold:.2f} (achieved {profile.achieved_overall_recall * 100:.2f}% overall recall)")
+        print(f"  - Review Queue Workload:            {profile.review_queue_workload_pct:.2f}%")
+        print(f"  - Precision-Recall AUC (PR-AUC):    {profile.pr_auc:.4f}")
+        print(f"  - ROC-AUC:                          {profile.roc_auc:.4f}")
+        print(f"  - Artifacts Created:")
+        print(f"      * Profile: {calib_file}")
+        print(f"      * Report:  {args.report_path}")
 
     print("=" * 70)
     print("Evaluation completed successfully.")

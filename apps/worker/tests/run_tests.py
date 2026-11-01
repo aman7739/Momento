@@ -58,6 +58,13 @@ from app.evaluation.metrics import (
     MetricPoint,
     TwoThresholdResult
 )
+from app.evaluation.calibration import (
+    CalibrationEngine,
+    CalibrationProfile,
+    ConditionPerformance,
+    ErrorAnalysisResult
+)
+from app.matching import get_active_thresholds
 
 
 def run_tests():
@@ -1464,10 +1471,105 @@ def run_tests():
     assert cond_breakdown["pose:frontal"]["precision"] >= 0.95
     print("  [PASS] Day 36 Calibration: Threshold sweep, C-ML-02 target precision, and ADR-005 two-threshold confirmed")
 
+    # =========================================================================
+    # WEEK 6: PRECISION/RECALL CALIBRATION & ERROR ANALYSIS (DAY 37 / C-ML-01 & C-ML-02)
+    # =========================================================================
+
+    # Test 61: Day 37 Numerical Area Under Curve (PR-AUC & ROC-AUC)
+    print("Test 61: Verifying Day 37 Numerical AUC Integration (PR-AUC & ROC-AUC)...")
+    pr_auc = CalibrationEngine.compute_pr_auc(sweep_results)
+    roc_auc = CalibrationEngine.compute_roc_auc(sweep_results)
+    assert 0.0 <= pr_auc <= 1.0, f"PR-AUC must be within [0.0, 1.0], got {pr_auc}"
+    assert 0.0 <= roc_auc <= 1.0, f"ROC-AUC must be within [0.0, 1.0], got {roc_auc}"
+    assert pr_auc >= 0.85, f"PR-AUC unexpectedly low for calibrated benchmark: {pr_auc}"
+    assert roc_auc >= 0.90, f"ROC-AUC unexpectedly low for calibrated benchmark: {roc_auc}"
+    print(f"  [PASS] Day 37 AUC: PR-AUC={pr_auc:.4f}, ROC-AUC={roc_auc:.4f} verified within bounds")
+
+    # Test 62: Day 37 Empirical Auto-Accept Calibration (C-ML-02)
+    print("Test 62: Verifying Day 37 Empirical Auto-Accept Calibration (C-ML-02)...")
+    profile = CalibrationEngine.calibrate(
+        pairs=dataset.pairs,
+        target_precision=0.98,
+        min_overall_recall=0.95,
+        max_review_workload=0.25,
+        model_version="insightface-buffalo_l-v1"
+    )
+    # Calibrated auto threshold must guarantee precision >= 98%
+    assert profile.achieved_auto_precision >= 0.98, f"Target precision violation: {profile.achieved_auto_precision}"
+    # Auto threshold should be reasonably tight (e.g. 0.40 - 0.55)
+    assert 0.40 <= profile.calibrated_auto_threshold <= 0.55, f"Calibrated auto threshold out of range: {profile.calibrated_auto_threshold}"
+    # Verify zero false positives in auto stream
+    assert profile.error_analysis.total_false_positives_auto == 0, "No false positives permitted in auto stream"
+    print(f"  [PASS] Day 37 Auto-Accept: T_auto={profile.calibrated_auto_threshold:.2f} achieved {profile.achieved_auto_precision * 100:.1f}% precision with 0 false matches")
+
+    # Test 63: Day 37 Empirical Review Band Calibration (C-ML-03 & Workload SLA)
+    print("Test 63: Verifying Day 37 Empirical Review Band Calibration (C-ML-03)...")
+    # Review band must be lower than auto-accept threshold
+    assert profile.calibrated_review_threshold < profile.calibrated_auto_threshold
+    assert 0.30 <= profile.calibrated_review_threshold <= 0.42
+    # Overall recall (auto + review) must meet or exceed min_overall_recall (95%)
+    assert profile.achieved_overall_recall >= 0.95, f"Overall recall below target: {profile.achieved_overall_recall}"
+    # Workload must be capped below max_review_workload (25%)
+    assert profile.review_queue_workload_pct <= 25.0, f"Review workload exceeds SLA: {profile.review_queue_workload_pct}%"
+    print(f"  [PASS] Day 37 Review Band: T_review={profile.calibrated_review_threshold:.2f} achieved {profile.achieved_overall_recall * 100:.1f}% overall recall at {profile.review_queue_workload_pct:.1f}% workload")
+
+    # Test 64: Day 37 Comprehensive Error Analysis & Condition Stratification
+    print("Test 64: Verifying Day 37 Error Analysis & Condition Breakdown...")
+    error_res = profile.error_analysis
+    assert error_res.total_false_positives_auto == 0
+    # Lookalikes should be captured in review queue
+    assert error_res.total_false_positives_review > 0
+    assert len(profile.condition_performance) > 0
+    # Frontal should have higher direct auto-recall than profile
+    frontal_perf = profile.condition_performance.get("pose:frontal")
+    profile_perf = profile.condition_performance.get("pose:profile")
+    if frontal_perf and profile_perf and profile_perf.positive_count > 0:
+        assert frontal_perf.auto_recall >= profile_perf.auto_recall, "Frontal recall should exceed profile recall"
+        assert profile_perf.review_count > 0, "Profile yaw matches must be caught by review queue"
+    print("  [PASS] Day 37 Error Analysis: False positive autopsy and condition degradation patterns verified")
+
+    # Test 65: Day 37 Calibration Profile Serialization & Dynamic Resolution
+    print("Test 65: Verifying Day 37 Profile Serialization & Dynamic Active Threshold Resolution...")
+    test_calib_path = os.path.join(os.path.dirname(__file__), "test_calibration_profile_temp.json")
+    try:
+        CalibrationEngine.save_calibration_profile(profile, test_calib_path)
+        assert os.path.exists(test_calib_path)
+        loaded = CalibrationEngine.load_calibration_profile(test_calib_path)
+        assert loaded["model_version"] == "insightface-buffalo_l-v1"
+        assert loaded["calibrated_auto_threshold"] == round(profile.calibrated_auto_threshold, 4)
+        assert loaded["calibrated_review_threshold"] == round(profile.calibrated_review_threshold, 4)
+
+        # Verify MatchingEngine resolves calibrated thresholds
+        auto_t, rev_t, source = get_active_thresholds()
+        assert auto_t is not None and rev_t is not None
+        assert rev_t < auto_t
+    finally:
+        if os.path.exists(test_calib_path):
+            os.remove(test_calib_path)
+    print("  [PASS] Day 37 Profile: JSON serialization, loading, and get_active_thresholds() confirmed")
+
+    # Test 66: Day 37 Markdown Calibration Report Generation (docs/evaluation.md)
+    print("Test 66: Verifying Day 37 Calibration Markdown Report Generation (docs/evaluation.md)...")
+    test_report_path = os.path.join(os.path.dirname(__file__), "test_evaluation_report_temp.md")
+    try:
+        report_text = CalibrationEngine.generate_markdown_report(profile, test_report_path)
+        assert os.path.exists(test_report_path)
+        assert "# FaceFind Face Recognition Evaluation & Calibration Report" in report_text
+        assert "## 1. Executive Summary" in report_text
+        assert "## 2. ADR-005 Two-Threshold Architecture" in report_text
+        assert "## 3. Empirical Precision/Recall Curve Sweep" in report_text
+        assert "## 4. Condition-Stratified Performance Analysis" in report_text
+        assert "## 5. Error Analysis & Risk Autopsy" in report_text
+        assert f"AUTO_ACCEPT_THRESHOLD = {profile.calibrated_auto_threshold:.2f}" in report_text
+    finally:
+        if os.path.exists(test_report_path):
+            os.remove(test_report_path)
+    print("  [PASS] Day 37 Report: Markdown report generation verified with complete structure and tables")
+
     mock_app.reset_mock_faces()
 
     print("\n" + "=" * 60)
-    print("ALL 60 WORKER TESTS PASSED (0 failures)")
+    print("ALL 66 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 

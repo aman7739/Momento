@@ -6,8 +6,10 @@ Applies two-threshold classification:
 - Review band: 0.35 <= similarity < 0.50 (held for photographer review queue)
 - Below 0.35: not matched
 """
-from typing import Dict, Any, List, Optional
+from typing import Dict, Any, List, Optional, Tuple
 import time
+import os
+import json
 from app.config import settings
 from app.jobs import job_engine, JobEngine
 from app.logger import get_logger
@@ -17,6 +19,30 @@ logger = get_logger(__name__)
 # Two-threshold defaults per ADR-005 & Key Numbers in memory.md
 AUTO_ACCEPT_THRESHOLD = 0.50
 REVIEW_BAND_LOWER = 0.35
+
+
+def get_active_thresholds() -> Tuple[float, float, str]:
+    """
+    Resolves the operational thresholds according to C-ML-01:
+    1. Looks for empirical calibration profile on disk.
+    2. Falls back to settings.MATCH_AUTO_ACCEPT_THRESHOLD / MATCH_REVIEW_THRESHOLD.
+    3. Falls back to default placeholders (0.50, 0.35).
+    Returns (auto_thresh, review_thresh, source).
+    """
+    calib_file = getattr(settings, "MATCH_CALIBRATION_FILE", "data/benchmark/calibration_profile.json")
+    if calib_file and os.path.exists(calib_file):
+        try:
+            with open(calib_file, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                auto_t = float(data.get("calibrated_auto_threshold", AUTO_ACCEPT_THRESHOLD))
+                review_t = float(data.get("calibrated_review_threshold", REVIEW_BAND_LOWER))
+                return auto_t, review_t, f"calibrated:{data.get('model_version', 'insightface')}"
+        except Exception:
+            pass
+
+    auto_cfg = getattr(settings, "MATCH_AUTO_ACCEPT_THRESHOLD", AUTO_ACCEPT_THRESHOLD)
+    review_cfg = getattr(settings, "MATCH_REVIEW_THRESHOLD", REVIEW_BAND_LOWER)
+    return float(auto_cfg), float(review_cfg), "config"
 
 
 def compute_cosine_similarity(vec1: List[float], vec2: List[float]) -> float:
@@ -57,16 +83,23 @@ class MatchingEngine:
     def process_match_job(
         self,
         job: Dict[str, Any],
-        auto_threshold: float = AUTO_ACCEPT_THRESHOLD,
-        review_threshold: float = REVIEW_BAND_LOWER
+        auto_threshold: Optional[float] = None,
+        review_threshold: Optional[float] = None
     ) -> Dict[str, Any]:
         """
         Executes a 'match' job claimed from the queue:
         1. Validates payload
-        2. Calls match_enrollment_against_photos RPC (or mock search)
-        3. Persists matches with status 'auto' or 'review'
-        4. Marks job as 'done'
+        2. Resolves empirical thresholds (C-ML-01) if not explicitly provided
+        3. Calls match_enrollment_against_photos RPC (or mock search)
+        4. Persists matches with status 'auto' or 'review'
+        5. Marks job as 'done'
         """
+        if auto_threshold is None or review_threshold is None:
+            active_auto, active_rev, _ = get_active_thresholds()
+            if auto_threshold is None:
+                auto_threshold = active_auto
+            if review_threshold is None:
+                review_threshold = active_rev
         job_id = job.get("id")
         event_id = job.get("event_id")
         payload = job.get("payload", {})
