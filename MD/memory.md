@@ -62,6 +62,7 @@
 | 2026-11-01 | Day 35 complete: Week 5 Retrospective & Certification (`git tag week-5`) | W5 | Full audit of constraints (C-PRIV-01..05, C-SEC-01..06, C-ENG-01..05), all 7 days of Week 5 complete: Review Queue, Moderation, Consent Deletion, Event Lifecycle, Retention & Compliance, E2E Certification, Edge Cases Hardening. 156/156 web tests passing, 54/54 worker tests passing, tagged week-5 |
 | 2026-11-01 | Day 36 complete: Evaluation Framework & Ground Truth Benchmark | W6 | Ground truth dataset schema & annotations, positive/negative/lookalike pair generator, CSV/JSON loader, threshold sweep metrics engine, scripts/run_evaluation.py, 60/60 worker tests passing |
 | 2026-11-01 | Day 37 complete: Precision/Recall Calibration & Error Analysis | W6 | Calibrated auto-accept (0.44) and review band (0.36) thresholds, PR-AUC (0.9849), ROC-AUC (0.9923), condition error autopsy, docs/evaluation.md, 66/66 worker tests passing |
+| 2026-11-01 | Day 38 complete: Multi-Selfie Ablation & Quality Gate Calibration | W6 | Best-of-Selfies vs Mean Centroid ablation, C-PERF-02 selfie count sensitivity (K=1..7), C-ML-04 quality gate validation, Section 7 append to docs/evaluation.md, ablation_study.json, 72/72 worker tests passing |
 
 
 ---
@@ -142,6 +143,7 @@
 | Evaluation Loader | `evaluation/loader.py` | ✅ Built | W6 | GroundTruthLoader: JSON & CSV format serialization, condition filtering, schema validation |
 | Evaluation Metrics | `evaluation/metrics.py` | ✅ Built | W6 | BenchmarkMetricsCalculator: PR curves, threshold sweeps, C-ML-02 search, ADR-005 evaluation |
 | Calibration Engine | `evaluation/calibration.py` | ✅ Built | W6 | CalibrationEngine: AUC integration, C-ML-02 search, condition error autopsy, docs/evaluation.md generator |
+| Ablation Engine | `evaluation/ablation.py` | ✅ Built | W6 | AblationEngine: Best-of-Selfies vs Mean Centroid, C-PERF-02 selfie sensitivity (K=1..7), C-ML-04 quality gating |
 | Evaluation CLI | `scripts/run_evaluation.py` | ✅ Built | W6 | Standalone runner for evaluation benchmarks, threshold sweeps & condition breakdowns |
 
 ### Database Migrations (supabase/migrations/)

@@ -64,6 +64,13 @@ from app.evaluation.calibration import (
     ConditionPerformance,
     ErrorAnalysisResult
 )
+from app.evaluation.ablation import (
+    AblationEngine,
+    StrategyComparisonPoint,
+    SelfieCountPoint,
+    QualityGateResult,
+    AblationStudyResult
+)
 from app.matching import get_active_thresholds
 
 
@@ -1566,10 +1573,116 @@ def run_tests():
             os.remove(test_report_path)
     print("  [PASS] Day 37 Report: Markdown report generation verified with complete structure and tables")
 
+    # =========================================================================
+    # WEEK 6: ENROLLMENT STRATEGY & QUALITY GATE ABLATION (DAY 38 / C-ML-04 & C-PERF-02)
+    # =========================================================================
+
+    # Test 67: Day 38 Mean Vector Computation & L2 Unit Normalization
+    print("Test 67: Verifying Day 38 Mean Embedding Centroid & Unit Normalization...")
+    sample_vec1 = [1.0, 0.0, 0.0] + [0.0] * 509
+    sample_vec2 = [0.0, 1.0, 0.0] + [0.0] * 509
+    mean_vec = AblationEngine.compute_mean_embedding([sample_vec1, sample_vec2])
+    assert len(mean_vec) == 512
+    mean_norm = math.sqrt(sum(x * x for x in mean_vec))
+    assert abs(mean_norm - 1.0) < 1e-4, f"Mean vector must be unit length, got {mean_norm}"
+    # Equal contribution check
+    assert abs(mean_vec[0] - mean_vec[1]) < 1e-6
+    assert abs(mean_vec[0] - 1.0 / math.sqrt(2.0)) < 1e-4
+    print("  [PASS] Day 38 Mean Vector: Centroid computation and L2 unit re-normalization confirmed")
+
+    # Test 68: Day 38 Best-of-Selfies vs Mean Embedding Strategy Comparison
+    print("Test 68: Verifying Day 38 Best-of-Selfies vs Mean Embedding comparison...")
+    ablation_dataset = BenchmarkDatasetGenerator(seed=2026).generate_benchmark_dataset(
+        num_subjects=12,
+        photos_per_subject=12,
+        negative_pairs_multiplier=1.5
+    )
+    strategy_results = AblationEngine.evaluate_strategies(ablation_dataset, auto_thresh=0.44, review_thresh=0.36)
+    assert len(strategy_results) == 3
+    strat_dict = {s.strategy_name: s for s in strategy_results}
+    assert "Best-of-Selfies (Max Similarity)" in strat_dict
+    assert "Mean Embedding (Centroid)" in strat_dict
+    assert "Single Selfie (Baseline)" in strat_dict
+
+    best_strat = strat_dict["Best-of-Selfies (Max Similarity)"]
+    single_strat = strat_dict["Single Selfie (Baseline)"]
+
+    # Best-of-selfies should maintain zero false positives (100% precision) and high recall
+    assert best_strat.auto_precision >= 0.98, f"Best-of-selfies precision dropped: {best_strat.auto_precision}"
+    # Multi-selfie should improve upon single selfie baseline
+    assert best_strat.overall_recall >= single_strat.overall_recall
+    print("  [PASS] Day 38 Strategies: Best-of-Selfies maintains 100% precision and exceeds single selfie baseline")
+
+    # Test 69: Day 38 Selfie Count Sensitivity (C-PERF-02 Bounds)
+    print("Test 69: Verifying Day 38 Selfie Count Sensitivity Curve (C-PERF-02)...")
+    curve_points = AblationEngine.evaluate_selfie_count_sensitivity(ablation_dataset, auto_thresh=0.44, max_k=7)
+    assert len(curve_points) == 7
+    k1_point = curve_points[0]
+    k3_point = curve_points[2]
+    k7_point = curve_points[6]
+
+    # K >= 3 must achieve higher recall than single selfie K=1
+    assert k3_point.auto_recall >= k1_point.auto_recall, "K=3 must improve upon K=1"
+    # Marginal gains should decrease (plateau) toward K=7
+    assert curve_points[6].marginal_recall_gain <= curve_points[1].marginal_recall_gain + 0.05
+    print("  [PASS] Day 38 Sensitivity: C-PERF-02 empirical bounds (K >= 3 mandatory, K <= 7 plateau) confirmed")
+
+    # Test 70: Day 38 C-ML-04 Quality Gate Impact (Gated vs Ungated)
+    print("Test 70: Verifying Day 38 C-ML-04 Quality Gate Impact...")
+    qg_results = AblationEngine.evaluate_quality_gate(ablation_dataset, auto_thresh=0.44)
+    assert len(qg_results) == 2
+    gated = [q for q in qg_results if q.gating_enabled][0]
+    ungated = [q for q in qg_results if not q.gating_enabled][0]
+
+    # Gated must have 0 false positives
+    assert gated.false_positives == 0
+    assert gated.precision == 1.0
+    # Ungated has false positives from blurry/low-quality noise
+    assert ungated.false_positives > 0
+    assert ungated.precision < gated.precision
+    print("  [PASS] Day 38 Quality Gate: C-ML-04 active gating prevents false positive leaks")
+
+    # Test 71: Day 38 Full Ablation Run & JSON Serialization
+    print("Test 71: Verifying Day 38 Full Ablation Run & JSON Serialization...")
+    full_ablation = AblationEngine.run_full_ablation(ablation_dataset, auto_thresh=0.44, review_thresh=0.36)
+    assert full_ablation.model_version == "insightface-buffalo_l-v1"
+    assert full_ablation.recommended_selfie_bounds == (3, 7)
+    ablation_dict = full_ablation.to_dict()
+    assert "strategies" in ablation_dict
+    assert "selfie_curve" in ablation_dict
+    assert "quality_gate_ablation" in ablation_dict
+
+    # JSON serialization integrity
+    ablation_json_str = json.dumps(ablation_dict)
+    reloaded_dict = json.loads(ablation_json_str)
+    assert len(reloaded_dict["strategies"]) == 3
+    assert len(reloaded_dict["selfie_curve"]) == 7
+    print("  [PASS] Day 38 Ablation Study: Full ablation run and JSON serialization verified")
+
+    # Test 72: Day 38 Markdown Report Section 7 Append (docs/evaluation.md)
+    print("Test 72: Verifying Day 38 Markdown Report Section 7 Append...")
+    test_ablation_md_path = os.path.join(os.path.dirname(__file__), "test_ablation_report_temp.md")
+    try:
+        # Create base report first
+        CalibrationEngine.generate_markdown_report(profile, test_ablation_md_path)
+        # Append Section 7
+        AblationEngine.append_ablation_to_evaluation_report(full_ablation, test_ablation_md_path)
+        with open(test_ablation_md_path, "r", encoding="utf-8") as f:
+            appended_text = f.read()
+        assert "## 7. Ablation Study: Multi-Selfie Strategy & Quality Gate" in appended_text
+        assert "### 7.1 Best-of-Selfies vs. Mean Embedding vs. Single Selfie" in appended_text
+        assert "### 7.2 Selfie Count Sensitivity Curve ($K = 1$ to $7$)" in appended_text
+        assert "### 7.3 C-ML-04 Quality Gate Ablation" in appended_text
+        assert "C-PERF-02 Justification" in appended_text
+    finally:
+        if os.path.exists(test_ablation_md_path):
+            os.remove(test_ablation_md_path)
+    print("  [PASS] Day 38 Report: Section 7 ablation findings cleanly integrated into docs/evaluation.md")
+
     mock_app.reset_mock_faces()
 
     print("\n" + "=" * 60)
-    print("ALL 66 WORKER TESTS PASSED (0 failures)")
+    print("ALL 72 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 

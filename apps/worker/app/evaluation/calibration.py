@@ -121,11 +121,18 @@ class CalibrationEngine:
     def compute_pr_auc(points: List[MetricPoint]) -> float:
         """
         Computes Area Under the Precision-Recall Curve (PR-AUC)
-        using the trapezoidal rule over sorted recall values.
+        using the trapezoidal rule over sorted recall values,
+        anchored at recall=0.0 with the highest-threshold precision.
         """
+        if not points:
+            return 0.0
         # Sort points by recall ascending
         sorted_pts = sorted(points, key=lambda p: p.recall)
         auc = 0.0
+        if sorted_pts[0].recall > 0.0:
+            # Area from recall=0 to lowest observed recall point
+            auc += sorted_pts[0].recall * sorted_pts[0].precision
+
         for i in range(len(sorted_pts) - 1):
             r1 = sorted_pts[i].recall
             r2 = sorted_pts[i + 1].recall

@@ -8,6 +8,7 @@ Usage:
 """
 import sys
 import os
+import json
 import argparse
 
 # Add apps/worker to sys.path
@@ -18,15 +19,17 @@ from app.evaluation.generator import BenchmarkDatasetGenerator
 from app.evaluation.loader import GroundTruthLoader
 from app.evaluation.metrics import BenchmarkMetricsCalculator
 from app.evaluation.calibration import CalibrationEngine, CalibrationProfile
+from app.evaluation.ablation import AblationEngine, AblationStudyResult
 
 
 def main():
     parser = argparse.ArgumentParser(description="FaceFind Face Recognition Evaluation & Calibration CLI")
     parser.add_argument("--generate", action="store_true", help="Generate fresh synthetic benchmark dataset")
     parser.add_argument("--calibrate", action="store_true", help="Run full calibration and generate docs/evaluation.md")
+    parser.add_argument("--ablation", action="store_true", help="Run strategy ablation study and append to docs/evaluation.md")
     parser.add_argument("--dataset", type=str, default=None, help="Path to JSON dataset to load")
     parser.add_argument("--subjects", type=int, default=30, help="Number of subjects for synthetic dataset")
-    parser.add_argument("--photos-per-subject", type=int, default=6, help="Photos per subject")
+    parser.add_argument("--photos-per-subject", type=int, default=12, help="Photos per subject")
     parser.add_argument("--auto-thresh", type=float, default=0.50, help="Auto-accept threshold")
     parser.add_argument("--review-thresh", type=float, default=0.35, help="Review band lower threshold")
     parser.add_argument("--target-precision", type=float, default=0.98, help="Target precision for C-ML-02 calibration")
@@ -156,6 +159,38 @@ def main():
         print(f"  - Artifacts Created:")
         print(f"      * Profile: {calib_file}")
         print(f"      * Report:  {args.report_path}")
+
+    # 5. Ablation Study Execution (Day 38)
+    if args.ablation or True:
+        print("\n" + "=" * 70)
+        print("Executing Multi-Selfie Enrollment Strategy & Quality Gate Ablation (Day 38)...")
+        print("=" * 70)
+        ablation_res = AblationEngine.run_full_ablation(
+            dataset=dataset,
+            auto_thresh=profile.calibrated_auto_threshold if 'profile' in locals() else args.auto_thresh,
+            review_thresh=profile.calibrated_review_threshold if 'profile' in locals() else args.review_thresh
+        )
+        ablation_file = os.path.join(args.export_dir, "ablation_study.json")
+        with open(ablation_file, "w", encoding="utf-8") as f:
+            json.dump(ablation_res.to_dict(), f, indent=2)
+
+        AblationEngine.append_ablation_to_evaluation_report(ablation_res, args.report_path)
+
+        print("Ablation 1: Matching Strategy Comparison:")
+        for s in ablation_res.strategies:
+            print(f"  [{s.strategy_name:<34}] Prec: {s.auto_precision * 100:>5.1f}% | Recall: {s.auto_recall * 100:>5.1f}% | Profile Recall: {s.extreme_pose_recall * 100:>5.1f}%")
+
+        print("\nAblation 2: Selfie Count Sensitivity (C-PERF-02 Bounds):")
+        for p in ablation_res.selfie_curve:
+            print(f"  [K = {p.selfie_count}] Direct Recall: {p.auto_recall * 100:>5.1f}% | Overall: {p.overall_recall * 100:>5.1f}% | Marginal Gain: +{p.marginal_recall_gain * 100:.1f}%")
+
+        print("\nAblation 3: C-ML-04 Quality Gate Impact:")
+        for q in ablation_res.quality_gate_ablation:
+            tag = "Gated (C-ML-04)" if q.gating_enabled else "Ungated (Raw)"
+            print(f"  [{tag:<16}] Prec: {q.precision * 100:>6.2f}% | Recall: {q.recall * 100:>5.1f}% | False Positives: {q.false_positives}")
+
+        print(f"\n  * Ablation Artifact: {ablation_file}")
+        print(f"  * Appended to:       {args.report_path}")
 
     print("=" * 70)
     print("Evaluation completed successfully.")

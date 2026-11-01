@@ -1,0 +1,118 @@
+{
+  "model_version": "insightface-buffalo_l-v1",
+  "recommended_strategy": "Best-of-Selfies (Max Similarity)",
+  "recommended_selfie_bounds": [
+    3,
+    7
+  ],
+  "strategies": [
+    {
+      "strategy_name": "Best-of-Selfies (Max Similarity)",
+      "auto_precision": 1.0,
+      "auto_recall": 0.3473,
+      "overall_recall": 0.5983,
+      "review_workload_pct": 8.93,
+      "f1_score": 0.5155,
+      "extreme_pose_recall": 0.8,
+      "dim_lighting_recall": 1.0
+    },
+    {
+      "strategy_name": "Mean Embedding (Centroid)",
+      "auto_precision": 1.0,
+      "auto_recall": 0.3933,
+      "overall_recall": 0.6109,
+      "review_workload_pct": 7.67,
+      "f1_score": 0.5646,
+      "extreme_pose_recall": 0.8667,
+      "dim_lighting_recall": 1.0
+    },
+    {
+      "strategy_name": "Single Selfie (Baseline)",
+      "auto_precision": 1.0,
+      "auto_recall": 0.3305,
+      "overall_recall": 0.5774,
+      "review_workload_pct": 8.79,
+      "f1_score": 0.4969,
+      "extreme_pose_recall": 0.6667,
+      "dim_lighting_recall": 1.0
+    }
+  ],
+  "selfie_curve": [
+    {
+      "selfie_count": 1,
+      "auto_recall": 0.3305,
+      "overall_recall": 0.4132,
+      "precision": 1.0,
+      "f1_score": 0.4969,
+      "marginal_recall_gain": 0.3305
+    },
+    {
+      "selfie_count": 2,
+      "auto_recall": 0.3305,
+      "overall_recall": 0.4132,
+      "precision": 1.0,
+      "f1_score": 0.4969,
+      "marginal_recall_gain": 0.0
+    },
+    {
+      "selfie_count": 3,
+      "auto_recall": 0.3347,
+      "overall_recall": 0.4184,
+      "precision": 1.0,
+      "f1_score": 0.5016,
+      "marginal_recall_gain": 0.0042
+    },
+    {
+      "selfie_count": 4,
+      "auto_recall": 0.3389,
+      "overall_recall": 0.4236,
+      "precision": 1.0,
+      "f1_score": 0.5062,
+      "marginal_recall_gain": 0.0042
+    },
+    {
+      "selfie_count": 5,
+      "auto_recall": 0.3473,
+      "overall_recall": 0.4341,
+      "precision": 1.0,
+      "f1_score": 0.5155,
+      "marginal_recall_gain": 0.0084
+    },
+    {
+      "selfie_count": 6,
+      "auto_recall": 0.3473,
+      "overall_recall": 0.4341,
+      "precision": 1.0,
+      "f1_score": 0.5155,
+      "marginal_recall_gain": 0.0
+    },
+    {
+      "selfie_count": 7,
+      "auto_recall": 0.3473,
+      "overall_recall": 0.4341,
+      "precision": 1.0,
+      "f1_score": 0.5155,
+      "marginal_recall_gain": 0.0
+    }
+  ],
+  "quality_gate_ablation": [
+    {
+      "gating_enabled": true,
+      "total_faces_evaluated": 449,
+      "unmatchable_faces_flagged": 0,
+      "precision": 1.0,
+      "recall": 0.7533,
+      "false_positives": 0,
+      "f1_score": 0.8593
+    },
+    {
+      "gating_enabled": false,
+      "total_faces_evaluated": 449,
+      "unmatchable_faces_flagged": 0,
+      "precision": 0.9125,
+      "recall": 0.782,
+      "false_positives": 14,
+      "f1_score": 0.8422
+    }
+  ]
+}

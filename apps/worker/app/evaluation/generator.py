@@ -94,18 +94,12 @@ class BenchmarkDatasetGenerator:
         num_subjects: int = 25,
         photos_per_subject: int = 6,
         negative_pairs_multiplier: float = 1.5,
-        include_lookalikes: bool = True
+        include_lookalikes: bool = True,
+        num_selfies: Optional[int] = None
     ) -> BenchmarkDataset:
         """
         Constructs a comprehensive, labeled benchmark dataset.
-        
-        Condition matrix per subject:
-        - Photo 1 (Selfie 1): Clean frontal reference (well_lit, frontal, no occlusion, quality 0.90)
-        - Photo 2 (Selfie 2): Natural selfie reference (well_lit, slight angle, no occlusion, quality 0.86)
-        - Photo 3 (Event 1): Standard event portrait (well_lit, frontal, quality 0.85) -> Easy Positive (~0.82-0.88 sim)
-        - Photo 4 (Event 2): Low light / evening reception (dim, slight angle, quality 0.68) -> Med Positive (~0.62-0.72 sim)
-        - Photo 5 (Event 3): Side profile / candids (well_lit, profile yaw 40°, quality 0.65) -> Med/Hard Positive (~0.48-0.58 sim)
-        - Photo 6 (Event 4): Challenging event (backlit or sunglasses, quality 0.58) -> Hard Positive (~0.40-0.52 sim)
+        Combines reference selfies (C-PERF-02 bounds) with event photos across condition variations.
         """
         subjects: List[str] = []
         centroids: Dict[str, List[float]] = {}
@@ -128,28 +122,88 @@ class BenchmarkDatasetGenerator:
         for s_id in subjects:
             centroid = centroids[s_id]
 
-            # Condition presets for varied photographic environments
-            presets = [
+            selfie_presets = [
+                # Selfie 1: Clean frontal reference
+                {
+                    "is_selfie": True,
+                    "lighting": LightingCondition.WELL_LIT,
+                    "yaw": self.rng.uniform(-6.0, 6.0),
+                    "pitch": self.rng.uniform(-4.0, 4.0),
+                    "roll": self.rng.uniform(-3.0, 3.0),
+                    "occlusions": [OcclusionTag.NONE],
+                    "quality": self.rng.uniform(0.90, 0.96),
+                    "target_sim": 0.92
+                },
+                # Selfie 2: Slight right angle
+                {
+                    "is_selfie": True,
+                    "lighting": LightingCondition.WELL_LIT,
+                    "yaw": self.rng.uniform(14.0, 22.0),
+                    "pitch": self.rng.uniform(-6.0, 6.0),
+                    "roll": self.rng.uniform(-4.0, 4.0),
+                    "occlusions": [OcclusionTag.NONE],
+                    "quality": self.rng.uniform(0.85, 0.92),
+                    "target_sim": 0.86
+                },
+                # Selfie 3: Slight left angle
+                {
+                    "is_selfie": True,
+                    "lighting": LightingCondition.WELL_LIT,
+                    "yaw": self.rng.uniform(-22.0, -14.0),
+                    "pitch": self.rng.uniform(-6.0, 6.0),
+                    "roll": self.rng.uniform(-4.0, 4.0),
+                    "occlusions": [OcclusionTag.NONE],
+                    "quality": self.rng.uniform(0.85, 0.92),
+                    "target_sim": 0.86
+                },
+                # Selfie 4: Elevated angle (pitch up)
                 {
                     "is_selfie": True,
                     "lighting": LightingCondition.WELL_LIT,
                     "yaw": self.rng.uniform(-8.0, 8.0),
-                    "pitch": self.rng.uniform(-5.0, 5.0),
+                    "pitch": self.rng.uniform(10.0, 18.0),
                     "roll": self.rng.uniform(-4.0, 4.0),
                     "occlusions": [OcclusionTag.NONE],
-                    "quality": self.rng.uniform(0.88, 0.96),
-                    "target_sim": 0.88
+                    "quality": self.rng.uniform(0.82, 0.90),
+                    "target_sim": 0.84
                 },
+                # Selfie 5: Lowered angle (pitch down)
                 {
                     "is_selfie": True,
                     "lighting": LightingCondition.WELL_LIT,
-                    "yaw": self.rng.uniform(10.0, 22.0),
-                    "pitch": self.rng.uniform(-10.0, 10.0),
-                    "roll": self.rng.uniform(-5.0, 5.0),
+                    "yaw": self.rng.uniform(-8.0, 8.0),
+                    "pitch": self.rng.uniform(-18.0, -10.0),
+                    "roll": self.rng.uniform(-4.0, 4.0),
                     "occlusions": [OcclusionTag.NONE],
                     "quality": self.rng.uniform(0.82, 0.90),
-                    "target_sim": 0.82
+                    "target_sim": 0.84
                 },
+                # Selfie 6: Natural tilt / smile
+                {
+                    "is_selfie": True,
+                    "lighting": LightingCondition.WELL_LIT,
+                    "yaw": self.rng.uniform(8.0, 15.0),
+                    "pitch": self.rng.uniform(-6.0, 6.0),
+                    "roll": self.rng.uniform(6.0, 14.0),
+                    "occlusions": [OcclusionTag.NONE],
+                    "quality": self.rng.uniform(0.80, 0.88),
+                    "target_sim": 0.83
+                },
+                # Selfie 7: Ambient indoor selfie
+                {
+                    "is_selfie": True,
+                    "lighting": LightingCondition.WELL_LIT,
+                    "yaw": self.rng.uniform(-15.0, -8.0),
+                    "pitch": self.rng.uniform(-6.0, 6.0),
+                    "roll": self.rng.uniform(-14.0, -6.0),
+                    "occlusions": [OcclusionTag.NONE],
+                    "quality": self.rng.uniform(0.80, 0.88),
+                    "target_sim": 0.83
+                }
+            ]
+
+            event_presets = [
+                # Event 1: Clean well-lit portrait
                 {
                     "is_selfie": False,
                     "lighting": LightingCondition.WELL_LIT,
@@ -157,40 +211,67 @@ class BenchmarkDatasetGenerator:
                     "pitch": self.rng.uniform(-8.0, 8.0),
                     "roll": self.rng.uniform(-5.0, 5.0),
                     "occlusions": [OcclusionTag.NONE],
-                    "quality": self.rng.uniform(0.80, 0.92),
-                    "target_sim": 0.84
+                    "quality": self.rng.uniform(0.82, 0.92),
+                    "target_sim": 0.85
                 },
+                # Event 2: Low-light / evening reception (DIM)
                 {
                     "is_selfie": False,
                     "lighting": LightingCondition.DIM,
-                    "yaw": self.rng.uniform(-20.0, 20.0),
+                    "yaw": self.rng.uniform(-18.0, 18.0),
                     "pitch": self.rng.uniform(-12.0, 12.0),
                     "roll": self.rng.uniform(-8.0, 8.0),
                     "occlusions": [OcclusionTag.NONE],
-                    "quality": self.rng.uniform(0.62, 0.74),
-                    "target_sim": 0.66
+                    "quality": self.rng.uniform(0.64, 0.76),
+                    "target_sim": 0.68
                 },
+                # Event 3: Candid side angle / profile yaw
                 {
                     "is_selfie": False,
                     "lighting": LightingCondition.WELL_LIT,
-                    "yaw": self.rng.choice([-1, 1]) * self.rng.uniform(36.0, 55.0), # Profile
+                    "yaw": self.rng.choice([-1, 1]) * self.rng.uniform(36.0, 52.0),
                     "pitch": self.rng.uniform(-15.0, 15.0),
                     "roll": self.rng.uniform(-10.0, 10.0),
                     "occlusions": [OcclusionTag.NONE],
                     "quality": self.rng.uniform(0.58, 0.72),
-                    "target_sim": 0.52
+                    "target_sim": 0.40
                 },
+                # Event 4: Challenging backlit or harsh flash
                 {
                     "is_selfie": False,
                     "lighting": self.rng.choice([LightingCondition.BACKLIT, LightingCondition.HARSH]),
-                    "yaw": self.rng.uniform(-25.0, 25.0),
+                    "yaw": self.rng.uniform(-22.0, 22.0),
                     "pitch": self.rng.uniform(-15.0, 15.0),
                     "roll": self.rng.uniform(-10.0, 10.0),
-                    "occlusions": [self.rng.choice([OcclusionTag.SUNGLASSES, OcclusionTag.HAT, OcclusionTag.PARTIAL_SHADOW])],
+                    "occlusions": [self.rng.choice([OcclusionTag.NONE, OcclusionTag.HAT, OcclusionTag.PARTIAL_SHADOW])],
+                    "quality": self.rng.uniform(0.54, 0.70),
+                    "target_sim": 0.48
+                },
+                # Event 5: Sunglasses / accessories
+                {
+                    "is_selfie": False,
+                    "lighting": LightingCondition.WELL_LIT,
+                    "yaw": self.rng.uniform(-20.0, 20.0),
+                    "pitch": self.rng.uniform(-12.0, 12.0),
+                    "roll": self.rng.uniform(-8.0, 8.0),
+                    "occlusions": [OcclusionTag.SUNGLASSES],
                     "quality": self.rng.uniform(0.52, 0.68),
-                    "target_sim": 0.46
+                    "target_sim": 0.45
                 }
             ]
+
+            # Determine composition of selfies vs events
+            if num_selfies is not None:
+                k_selfies = min(len(selfie_presets), max(1, num_selfies))
+                k_events = max(1, photos_per_subject - k_selfies)
+            elif photos_per_subject <= 6:
+                k_selfies = min(2, photos_per_subject - 1)
+                k_events = photos_per_subject - k_selfies
+            else:
+                k_selfies = min(7, photos_per_subject - 3)
+                k_events = photos_per_subject - k_selfies
+
+            presets = selfie_presets[:k_selfies] + event_presets[:k_events]
 
             # Generate photos for this subject based on presets
             for idx, p in enumerate(presets[:photos_per_subject]):

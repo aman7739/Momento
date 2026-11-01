@@ -29,6 +29,13 @@ from app.evaluation.calibration import (
     ConditionPerformance,
     ErrorAnalysisResult
 )
+from app.evaluation.ablation import (
+    AblationEngine,
+    StrategyComparisonPoint,
+    SelfieCountPoint,
+    QualityGateResult,
+    AblationStudyResult
+)
 
 __all__ = [
     "BoundingBox",
@@ -51,4 +58,9 @@ __all__ = [
     "CalibrationProfile",
     "ConditionPerformance",
     "ErrorAnalysisResult",
+    "AblationEngine",
+    "StrategyComparisonPoint",
+    "SelfieCountPoint",
+    "QualityGateResult",
+    "AblationStudyResult",
 ]

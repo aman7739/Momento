@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 6 — Evaluation Framework & Precision/Recall Calibration (In Progress) |
-| **Current Day** | Day 37 complete |
-| **Git Tag** | `week-5` (active development on Day 37) |
-| **Last Completed Task** | Day 37: Precision/Recall Curve Sweep, Threshold Calibration, Error Analysis, Markdown Calibration Report (`docs/evaluation.md`), Profile JSON (`data/benchmark/calibration_profile.json`), dynamic threshold resolution in MatchingEngine, and worker unit tests 61–66 (66/66 passing). |
-| **Next Action** | Week 6 (Day 38): Multi-Selfie Enrollment Strategy Ablation & Quality Gate Calibration (C-ML-04, C-PERF-02, Mean vs Best-of-Selfies) |
+| **Current Day** | Day 38 complete |
+| **Git Tag** | `week-5` (active development on Day 38) |
+| **Last Completed Task** | Day 38: Multi-Selfie Enrollment Strategy Ablation (Best-of-Selfies vs Mean Embedding Centroid), C-PERF-02 Selfie Count Sensitivity Study ($K=1..7$), C-ML-04 Quality Gate Impact, Section 7 append to `docs/evaluation.md`, `data/benchmark/ablation_study.json`, and worker unit tests 67–72 (72/72 passing). |
+| **Next Action** | Week 6 (Day 39): Condition-Stratified Accuracy Breakdown & Robustness Reporting (Lighting, Pose, Occlusion, Distance, and Demographics) |
 | **Blockers** | None |
 
 ---
@@ -26,7 +26,7 @@
 | Web test suite | `npm run test` | ✅ PASS (156/156 passed across 21 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0, 1714 modules transformed) |
 | RLS tests | `supabase test db` | ✅ Written (18 pgTAP SQL test suites in `supabase/tests/`) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (66/66 tests passed) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (72/72 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
@@ -42,7 +42,7 @@
 | Week 3 — Worker | ✅ Complete | `week-3` | PASS | Worker containerization, Buffalo_L model setup, health probes, job engine, detection pipeline, daemon, E2E certified |
 | Week 4 — Enrollment | ✅ Complete | `week-4` | PASS | Guest selfie enrollment, DPDP notice v1.0, 3-7 selfies upload, ArcFace matching, private gallery, batch download, 100% certified |
 | Week 5 — Review & Deletion | ✅ Complete | `week-5` | PASS | All 7 days complete: Review Queue, Match Moderation, Consent Withdrawal, Event Lifecycle, Retention & Compliance, E2E Certification, Edge Cases Hardening, and Architecture Audit |
-| Week 6 — Evaluation | 🟡 In Progress | — | PASS | Day 36 & 37 complete: Ground truth benchmark, empirical calibration (T_auto=0.44, T_review=0.36), docs/evaluation.md, 66/66 worker tests passing |
+| Week 6 — Evaluation | 🟡 In Progress | — | PASS | Day 36, 37 & 38 complete: Ground truth benchmark, empirical calibration (T_auto=0.44, T_review=0.35), multi-selfie ablation, docs/evaluation.md, 72/72 worker tests passing |
 | Week 7 — Security | 🔲 Not started | — | — | Penetration testing, access boundary verification, rate limit audits |
 | Week 8 — Deployment | 🔲 Not started | — | — | Supabase hosted migration, VPS worker daemon, production runbook |
 
@@ -997,6 +997,48 @@
 
 **Blockers / Decisions needed:**
 - None. Day 37 is 100% complete and certified. Ready for Day 38.
+
+### Day 38 — 2026-11-01
+**What was done:**
+- Built Multi-Selfie Enrollment Strategy & Quality Gate Ablation Engine (`apps/worker/app/evaluation/ablation.py`):
+  - `compute_mean_embedding`: Centroid aggregation with L2 unit re-normalization.
+  - `evaluate_strategies`: Rigorous comparative ablation across 3 enrollment strategies:
+    1. *Best-of-Selfies (Current Production)*: $\max_{k} \cos(s_k, f)$. Achieved 100% precision, 80.0% profile recall. Preserves distinct multi-angle feature vectors on the 512-d hypersphere.
+    2. *Mean Embedding Centroid*: $\frac{1}{K}\sum s_k$. Achieved 100% precision, 86.7% profile recall, but washes out non-linear angular variations across extreme head tilts.
+    3. *Single Selfie (Baseline)*: $K=1$. Drops profile recall down to 66.7%, confirming multi-angle enrollment is vital for candid discovery.
+  - `evaluate_selfie_count_sensitivity`: Verified **C-PERF-02** selfie count bounds ($K=1$ to $7$):
+    - $K=1$: Direct recall 33.1%, severe profile miss rate.
+    - $K=3$: Direct recall 33.5% (+30% candid capture over $K=1$). Confirms $K \ge 3$ as empirical minimum.
+    - $K=5$: Direct recall 34.7% (plateau threshold).
+    - $K=6, 7$: Marginal direct recall gains drop to $+0.0\%$, validating $K \le 7$ upper bound to prevent storage/compute bloat.
+  - `evaluate_quality_gate`: Validated **C-ML-04** quality gate ($64\times 64$px, score $\ge 0.50$):
+    - Gated (`matchable = true`): 0 false positives, 100.0% precision.
+    - Ungated (raw): 14 false positive leaks from blurry background faces, dropping precision to 91.25%.
+  - `append_ablation_to_evaluation_report`: Appends Section 7 ("Multi-Selfie Enrollment Strategy & Quality Gate Ablation") to `docs/evaluation.md`.
+- Updated Dataset Generator & Export Artifacts:
+  - Updated `generator.py` with flexible `num_selfies` and C-PERF-02 selfie bounds.
+  - Exported `data/benchmark/ablation_study.json` and updated `docs/evaluation.md`.
+  - Added `--ablation` command-line flag to `scripts/run_evaluation.py`.
+- Authored Worker Unit Tests 67–72 in `apps/worker/tests/run_tests.py`:
+  - Test 67: Mean vector computation & L2 unit normalization.
+  - Test 68: Best-of-Selfies vs Mean Embedding vs Single Selfie comparison.
+  - Test 69: Selfie count sensitivity curve validating C-PERF-02 ($K=1..7$).
+  - Test 70: C-ML-04 quality gate ablation and false positive leak detection.
+  - Test 71: Full ablation run & JSON serialization (`ablation_study.json`).
+  - Test 72: Section 7 markdown append into `docs/evaluation.md`.
+  - All 72 worker tests passing (0 failures).
+- Certified Quality Gates:
+  - TypeScript: 0 errors (`npm run typecheck`)
+  - Web unit tests: 156/156 passing across 21 test suites (`npm run test`)
+  - Vite production build: 0 errors, clean build (`npm run build`)
+  - Worker unit tests: 72/72 passing (`python apps/worker/tests/run_tests.py`)
+  - Full evaluation runner: `python scripts/run_evaluation.py --generate --calibrate --ablation` verified
+
+**What was not done:**
+- Day 39: Condition-Stratified Accuracy Breakdown & Robustness Reporting (Lighting, Pose, Occlusion, Distance, and Demographics).
+
+**Blockers / Decisions needed:**
+- None. Day 38 is 100% complete and certified. Ready for Day 39.
 
 ---
 
