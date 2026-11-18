@@ -1,20 +1,24 @@
 """
 Structured Logging utility for FaceFind Worker
 Uses structlog when available, with lightweight fallback for standard library logging.
-Enforces C-SEC-06 and THREAT.md §2 biometric data redaction (embeddings/vectors never logged).
+Enforces C-SEC-01, C-SEC-06 and THREAT.md §2 biometric data and credential redaction.
 """
 from typing import Any, Dict
 
 def sanitize_log_dict(d: Dict[str, Any]) -> Dict[str, Any]:
     """
-    Strips raw biometric embeddings and vector arrays per C-SEC-06 & THREAT.md §2.
-    Ensures biometric features never leak into server stdout, log aggregators, or crash dumps.
+    Strips raw biometric embeddings, vector arrays, and secret tokens per C-SEC-01, C-SEC-06 & THREAT.md §2.
+    Ensures biometric features, JWTs, and API credentials never leak into stdout, log aggregators, or crash dumps.
     """
     clean = {}
     for k, v in d.items():
         k_lower = str(k).lower()
         if k_lower in ("embedding", "vector", "embeddings", "vectors"):
             clean[k] = "[REDACTED_BIOMETRIC_DATA]"
+        elif k_lower in ("authorization", "bearer", "token", "access_token", "refresh_token", "apikey", "api_key", "service_key", "secret", "password"):
+            clean[k] = "[REDACTED_SECRET]"
+        elif isinstance(v, str) and (v.startswith("Bearer ") or v.startswith("eyJ") or "token=" in v):
+            clean[k] = "[REDACTED_SECRET_TOKEN]"
         elif isinstance(v, dict):
             clean[k] = sanitize_log_dict(v)
         elif isinstance(v, (list, tuple)):

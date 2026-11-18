@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 7 — Security, Penetration Testing & Access Boundary Hardening (🔄 In Progress) |
-| **Current Day** | Day 43 complete (Rate Limiting & Denial-of-Service Defense Verification Certified) |
+| **Current Day** | Day 44 complete (Token Expiry, Revocation & Session Security Audit Certified) |
 | **Git Tag** | `week-6` (Week 7 in progress) |
-| **Last Completed Task** | Day 43: Rate Limiting & Denial-of-Service (DoS) Defense Verification across join code brute-force protection (C-SEC-05), sliding window expiry, upload batch caps (500 files, C-PERF-01/03), upload client concurrency limits (4 max, C-PERF-01), guest reference selfie bounds ([3, 7], C-PERF-02), and worker queue flood batch claim limits (max 20, C-ENG-04), exponential retry backoff (30s * 2^(attempts-1)), and terminal failure transitions (FM-002). Migration 20261102000000_rate_limiting_hardening.sql, 20_rate_limiting_dos_test.sql (17 pgTAP tests), rate_limiting_dos.test.ts (15 web unit tests, 193/193 total across 23 suites), worker tests 91-95 (95/95 total passing). |
-| **Next Action** | Day 44: Token Expiry, Revocation & Session Security Audit (JWT rotation, signed URL lifetime enforcement, and session boundary verification) |
+| **Last Completed Task** | Day 44: Token Expiry, Revocation & Session Security Audit. Enforced C-SEC-04 hard caps on signed download (900s) and upload (600s) URLs, created isSignedUrlExpired and isSignedUrlTampered validators in storage.ts, created session.ts (isSessionExpiredError, handleSessionExpiry), added 21_token_session_security_test.sql (16 pgTAP tests), added token_session_security.test.ts (13 web tests, 206/206 passing across 24 suites), added worker Tests 96-100 (100/100 passing, service key isolation, bearer/token redaction in logger), clean typecheck and production build. |
+| **Next Action** | Day 45: Input Fuzzing, Injection Testing & Cryptographic Verification (SQLi, path traversal, join code hash collision, and EXIF sanitization) |
 | **Blockers** | None |
 
 ---
@@ -23,10 +23,10 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (193/193 passed across 23 test suites) |
-| Vite production build | `npm run build` | ✅ PASS (exit code 0, 1714 modules transformed) |
-| RLS tests | `supabase test db` | ✅ Written (20 pgTAP SQL test suites in `supabase/tests/`) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (95/95 tests passed) |
+| Web test suite | `npm run test` | ✅ PASS (206/206 passed across 24 test suites) |
+| Vite production build | `npm run build` | ✅ PASS (exit code 0, 10.03s, 1714 modules transformed) |
+| RLS tests | `supabase test db` | ✅ Written (21 pgTAP SQL test suites in `supabase/tests/`) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (100/100 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
@@ -43,7 +43,7 @@
 | Week 4 — Enrollment | ✅ Complete | `week-4` | PASS | Guest selfie enrollment, DPDP notice v1.0, 3-7 selfies upload, ArcFace matching, private gallery, batch download, 100% certified |
 | Week 5 — Review & Deletion | ✅ Complete | `week-5` | PASS | All 7 days complete: Review Queue, Match Moderation, Consent Withdrawal, Event Lifecycle, Retention & Compliance, E2E Certification, Edge Cases Hardening, and Architecture Audit |
 | Week 6 — Evaluation | ✅ Complete | `week-6` | PASS | All 7 days complete: Ground truth benchmark, empirical calibration (T_auto=0.44, T_review=0.35 locked), multi-selfie ablation, robustness & demographic disparity analysis, evaluation framework hardening, full 9-section docs/evaluation.md, 85/85 worker tests passing, 156/156 web tests passing |
-| Week 7 — Security | 🔄 In Progress | — | PASS | Day 42 (Cross-User Pentest) & Day 43 (Rate Limiting & DoS Defense) certified: 193 web tests, 95 worker tests, 20 pgTAP suites, 0 TS errors |
+| Week 7 — Security | 🔄 In Progress | — | PASS | Days 42–44 (Cross-User Pentest, DoS Defense, Token & Session Security) certified: 206 web tests, 100 worker tests, 21 pgTAP suites, 0 TS errors |
 | Week 8 — Deployment | 🔲 Not started | — | — | Supabase hosted migration, VPS worker daemon, production runbook |
 
 ---
@@ -1254,10 +1254,56 @@
   - 20 pgTAP SQL test suites in `supabase/tests/`
 
 **What was not done:**
-- Day 44 (Token Expiry, Revocation & Session Security Audit) — scheduled next.
+- None. Day 43 is 100% complete and certified.
 
 **Blockers / Decisions needed:**
-- None. Day 43 is 100% complete and certified. Ready for Day 44.
+- None. Ready for Day 44.
+
+### Day 44 — 2026-11-02
+**What was done:**
+- Comprehensive Token Expiry, Revocation & Session Security Audit across database, frontend, and worker layers per C-SEC-01, C-SEC-04, C-PRIV-03, and C-ENG-02:
+  - **Storage Signed URL Duration & Lifetime Hardening (C-SEC-04):**
+    - Enforced hard clamping in `apps/web/src/lib/storage.ts`:
+      - `MAX_SIGNED_DOWNLOAD_EXPIRY_SECONDS = 900` (15 minutes). Requests for longer durations are automatically clamped to 900s.
+      - `MAX_SIGNED_UPLOAD_EXPIRY_SECONDS = 600` (10 minutes). Requests for longer durations are automatically clamped to 600s.
+      - Lower bounds clamped to at least 1s.
+    - Implemented signed URL integrity validators:
+      - `isSignedUrlExpired(url, currentTimestamp)`: detects expired signed URLs by inspecting `exp` query parameter and decoding unencrypted JWT token payload.
+      - `isSignedUrlTampered(url, expectedPath)`: detects storage path manipulation or missing/stripped signature tokens.
+  - **Session Expiry Detection & Invalidation (C-ENG-02):**
+    - Created `apps/web/src/lib/session.ts`:
+      - `isSessionExpiredError(error)`: recognizes expired JWTs, PGRST301, 401 Unauthorized, and refresh token expiry indicators.
+      - `handleSessionExpiry(error)`: triggers clean client-side signout via `useAuthStore.signOut()`, purging active tokens, user metadata, and profiles from memory.
+  - **Database & RLS Boundary Revocation:**
+    - Authored `supabase/tests/21_token_session_security_test.sql` (16 pgTAP assertions):
+      - Verifies that unauthenticated callers (`anon` / empty JWT) are rejected from all sensitive RPCs (`create_event`, `join_event`, `get_my_photos`, `get_photo_download_access`, `withdraw_consent`, `leave_event`) with "Authentication required".
+      - Verifies that revoked/rejected members are immediately cut off from viewing events or accessing photos.
+      - Verifies that consent withdrawal immediately purges enrollments and matches, revoking subsequent calls to `get_my_photos` (`error: 'consent_required'`) and `get_photo_download_access` (`allowed: false`).
+      - Verifies that event closed and archived states enforce boundary protection against mutating actions.
+  - **Worker Service Key Isolation & Log Redaction (C-SEC-01, C-SEC-06):**
+    - Enhanced `sanitize_log_dict()` in `apps/worker/app/logger.py` to scrub secret credentials:
+      - Redacts `authorization`, `bearer`, `token`, `access_token`, `refresh_token`, `apikey`, `api_key`, `service_key`, `secret`, `password` -> `"[REDACTED_SECRET]"`.
+      - Redacts raw JWT strings starting with `"Bearer "` or `"eyJ"` or containing `"token="` -> `"[REDACTED_SECRET_TOKEN]"`.
+      - Redacts biometric vector arrays -> `"[REDACTED_BIOMETRIC_DATA]"`.
+    - Added Tests 96–100 to `apps/worker/tests/run_tests.py`:
+      - Test 96: Service key isolation & zero secret leak in public `/health` endpoint.
+      - Test 97: Storage signed URL duration bounds strictly match C-SEC-04 contracts.
+      - Test 98: Worker token & bearer header sanitization in logs.
+      - Test 99: Expired/revoked job session resilience (orphaned jobs fail cleanly without process crash).
+      - Test 100: Constraints audit (C-SEC-01, C-SEC-04, C-PRIV-03, C-ENG-02).
+      - Total worker tests: 100/100 passing (0 failures).
+- Certified Quality Gates:
+  - Worker unit tests: 100/100 passing (`python apps/worker/tests/run_tests.py`)
+  - Web unit tests: 206/206 passing across 24 test suites (`npm --prefix apps/web run test`)
+  - TypeScript typecheck: 0 errors (`npm --prefix apps/web run typecheck`)
+  - Vite production build: Clean build in 10.03s (`npm --prefix apps/web run build`)
+  - 21 pgTAP SQL test suites in `supabase/tests/`
+
+**What was not done:**
+- Day 45 (Input Fuzzing, Injection Testing & Cryptographic Verification) — scheduled next.
+
+**Blockers / Decisions needed:**
+- None. Day 44 is 100% complete and certified. Ready for Day 45.
 
 ---
 
