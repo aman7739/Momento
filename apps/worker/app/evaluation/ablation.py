@@ -224,7 +224,7 @@ class AblationEngine:
             # Sample 2x negatives
             import random
             rng = random.Random(42)
-            neg_comparisons = total_positives * 2
+            neg_comparisons = total_positives * 2 if len(dataset.subjects) >= 2 else 0
 
             for _ in range(neg_comparisons):
                 total_comparisons += 1

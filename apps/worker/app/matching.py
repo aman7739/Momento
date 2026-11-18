@@ -16,9 +16,17 @@ from app.logger import get_logger
 
 logger = get_logger(__name__)
 
-# Two-threshold defaults per ADR-005 & Key Numbers in memory.md
-AUTO_ACCEPT_THRESHOLD = 0.50
-REVIEW_BAND_LOWER = 0.35
+# Calibrated operational thresholds locked on Day 40 per C-ML-01, C-ML-02, and ADR-005
+CALIBRATED_AUTO_ACCEPT_THRESHOLD = 0.44
+CALIBRATED_REVIEW_BAND_LOWER = 0.35
+
+# Legacy / Development starting placeholders (ADR-005)
+PLACEHOLDER_AUTO_ACCEPT_THRESHOLD = 0.50
+PLACEHOLDER_REVIEW_BAND_LOWER = 0.35
+
+# Production active defaults (locked to calibrated empirical optimum)
+AUTO_ACCEPT_THRESHOLD = CALIBRATED_AUTO_ACCEPT_THRESHOLD
+REVIEW_BAND_LOWER = CALIBRATED_REVIEW_BAND_LOWER
 
 
 def get_active_thresholds() -> Tuple[float, float, str]:

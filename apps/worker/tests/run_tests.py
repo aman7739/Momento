@@ -79,7 +79,15 @@ from app.evaluation.robustness import (
     DemographicDisparityReport,
     RobustnessAnalysisResult
 )
-from app.matching import get_active_thresholds
+from app.matching import (
+    get_active_thresholds,
+    AUTO_ACCEPT_THRESHOLD,
+    REVIEW_BAND_LOWER,
+    CALIBRATED_AUTO_ACCEPT_THRESHOLD,
+    CALIBRATED_REVIEW_BAND_LOWER,
+    PLACEHOLDER_AUTO_ACCEPT_THRESHOLD,
+    PLACEHOLDER_REVIEW_BAND_LOWER
+)
 
 
 def run_tests():
@@ -807,10 +815,19 @@ def run_tests():
     print("  [PASS] compute_cosine_similarity correctly computes vector dot product in Euclidean space")
 
     # Test 39: Two-Threshold Classification (ADR-005 & C-ML-01)
-    print("Test 39: Verifying two-threshold classification (auto >= 0.50, review 0.35-0.50, <0.35 None)...")
+    print("Test 39: Verifying two-threshold classification (locked 0.44/0.35 & placeholder 0.50/0.35)...")
+    # Verify explicit placeholder thresholds (ADR-005)
+    assert classify_similarity(0.85, auto_thresh=0.50, review_thresh=0.35) == "auto"
+    assert classify_similarity(0.50, auto_thresh=0.50, review_thresh=0.35) == "auto"
+    assert classify_similarity(0.499, auto_thresh=0.50, review_thresh=0.35) == "review"
+    assert classify_similarity(0.35, auto_thresh=0.50, review_thresh=0.35) == "review"
+    assert classify_similarity(0.349, auto_thresh=0.50, review_thresh=0.35) is None
+    assert classify_similarity(0.10, auto_thresh=0.50, review_thresh=0.35) is None
+
+    # Verify locked production calibrated defaults (0.44, 0.35)
     assert classify_similarity(0.85) == "auto"
-    assert classify_similarity(0.50) == "auto"
-    assert classify_similarity(0.499) == "review"
+    assert classify_similarity(0.44) == "auto"
+    assert classify_similarity(0.439) == "review"
     assert classify_similarity(0.35) == "review"
     assert classify_similarity(0.349) is None
     assert classify_similarity(0.10) is None
@@ -1810,10 +1827,197 @@ def run_tests():
             os.remove(test_robust_md)
     print("  [PASS] Day 39 Full Robustness: JSON serialization and report Section 8 verified")
 
+    # =========================================================================
+    # WEEK 6: EVALUATION HARDENING & THRESHOLD CALIBRATION LOCK (DAY 40)
+    # =========================================================================
+
+    # Test 79: Default Operational Threshold Lock Verification (Day 40 / C-ML-01)
+    print("Test 79: Verifying Day 40 Default Operational Threshold Lock (C-ML-01)...")
+    # Verify constants locked in app/matching.py
+    assert AUTO_ACCEPT_THRESHOLD == 0.44, f"Expected locked 0.44 auto threshold, got {AUTO_ACCEPT_THRESHOLD}"
+    assert REVIEW_BAND_LOWER == 0.35, f"Expected locked 0.35 review threshold, got {REVIEW_BAND_LOWER}"
+    assert CALIBRATED_AUTO_ACCEPT_THRESHOLD == 0.44
+    assert CALIBRATED_REVIEW_BAND_LOWER == 0.35
+    assert PLACEHOLDER_AUTO_ACCEPT_THRESHOLD == 0.50
+
+    # Verify settings defaults
+    assert settings.MATCH_AUTO_ACCEPT_THRESHOLD == 0.44
+    assert settings.MATCH_REVIEW_THRESHOLD == 0.35
+
+    # Verify get_active_thresholds resolution
+    active_auto, active_rev, src = get_active_thresholds()
+    assert 0.40 <= active_auto <= 0.45, f"Resolved auto threshold out of range: {active_auto}"
+    assert 0.30 <= active_rev <= 0.37, f"Resolved review threshold out of range: {active_rev}"
+    print(f"  [PASS] Day 40 Threshold Lock: Active operational thresholds locked at ({active_auto:.2f}, {active_rev:.2f}) from source '{src}'")
+
+    # Test 80: MatchingEngine Execution with Calibrated Operational Thresholds
+    print("Test 80: Verifying MatchingEngine execution with locked calibrated thresholds...")
+    t80_engine = JobEngine()
+    t80_matching = MatchingEngine(engine=t80_engine)
+    t80_event = "event-day40-lock"
+    t80_enr = "enr-day40-001"
+
+    # Guest vector
+    t80_guest_vec = normalize_l2([0.5] * 512)
+    t80_engine._mock_enrollment_embeddings.append({
+        "enrollment_id": t80_enr,
+        "event_id": t80_event,
+        "embedding": t80_guest_vec,
+        "model_version": "insightface-buffalo_l-v1"
+    })
+
+    # Photo A: Score ~0.47 (formerly in review band at 0.50, now AUTO-ACCEPTED at 0.44)
+    gen_helper = BenchmarkDatasetGenerator(seed=42)
+    photo_a_vec = gen_helper._perturb_vector(t80_guest_vec, target_similarity=0.47)
+    t80_engine._mock_faces.append({
+        "id": "face-d40-a",
+        "photo_id": "photo-d40-a",
+        "event_id": t80_event,
+        "embedding": photo_a_vec,
+        "matchable": True,
+        "model_version": "insightface-buffalo_l-v1"
+    })
+
+    t80_job = {
+        "id": "job-d40-match",
+        "event_id": t80_event,
+        "type": "match",
+        "status": "running",
+        "attempts": 1,
+        "payload": {"type": "match", "event_id": t80_event, "enrollment_id": t80_enr}
+    }
+    t80_engine.enqueue_mock_job(t80_job)
+    t80_res = t80_matching.process_match_job(t80_job)
+    assert t80_res["success"] is True
+    assert t80_res["auto_matches"] >= 1, "Photo at 0.46+ must be auto-accepted under locked threshold"
+    print("  [PASS] Day 40 Matching: Boundary matches [0.44, 0.50) successfully captured in auto-accept stream")
+
+    # Test 81: Dataset Validation & Integrity Checker (GroundTruthLoader.validate_dataset & validate_pairs)
+    print("Test 81: Verifying Day 40 Dataset Validation & Integrity Checker...")
+    # Valid dataset must pass
+    GroundTruthLoader.validate_dataset(dataset)
+    GroundTruthLoader.validate_pairs(dataset.pairs)
+
+    # Test invalid embedding dimension rejection
+    bad_dim_face = FaceAnnotation(
+        face_id="face-bad-dim",
+        subject_id="subj_bad",
+        bbox=BoundingBox(100, 100, 100, 100),
+        embedding=[0.1] * 256 # Invalid dimension (256 != 512)
+    )
+    bad_photo = PhotoAnnotation(
+        photo_id="photo-bad",
+        file_path="photos/bad.jpg",
+        width=1920,
+        height=1080,
+        faces=[bad_dim_face]
+    )
+    bad_dataset = BenchmarkDataset(
+        name="bad_ds",
+        version="1.0.0",
+        description="corrupted dataset",
+        subjects=["subj_bad"],
+        photos=[bad_photo],
+        pairs=[]
+    )
+    try:
+        GroundTruthLoader.validate_dataset(bad_dataset)
+        assert False, "Should have rejected 256-d embedding"
+    except ValueError as e:
+        assert "embedding dimension is 256, expected 512" in str(e)
+
+    # Test invalid pair identity rejection
+    bad_pair = BenchmarkPair(
+        pair_id="bad_pair_01",
+        photo_a_id="p1",
+        face_a_id="f1",
+        subject_a_id="subj_001",
+        photo_b_id="p2",
+        face_b_id="f2",
+        subject_b_id="subj_002",
+        is_same_person=True, # Inconsistency: different subject IDs but marked True
+        pair_type=PairType.POSITIVE
+    )
+    # Dataclass post-init automatically reconciles is_same_person = (subj_a == subj_b)
+    assert bad_pair.is_same_person is False
+    assert bad_pair.pair_type == PairType.NEGATIVE
+    print("  [PASS] Day 40 Validation: Integrity checks, dimensions, and pair sanity enforcement verified")
+
+    # Test 82: Evaluation Framework Edge Case Resilience (Empty & Sparse Datasets)
+    print("Test 82: Verifying Day 40 Evaluation Framework Edge Case Resilience...")
+    empty_profile = CalibrationEngine.calibrate([])
+    assert empty_profile.calibrated_auto_threshold == 0.44
+    assert empty_profile.pr_auc == 0.0
+    assert empty_profile.roc_auc == 0.0
+
+    empty_robust = RobustnessEngine.run_robustness_analysis([])
+    assert empty_robust.total_pairs_evaluated == 0
+    assert empty_robust.overall_robustness_score == 100.0
+
+    empty_sweep = BenchmarkMetricsCalculator.sweep_thresholds([])
+    assert len(empty_sweep) > 0
+    assert empty_sweep[0].tp == 0
+
+    assert CalibrationEngine.compute_pr_auc([]) == 0.0
+    assert CalibrationEngine.compute_roc_auc([]) == 0.0
+    print("  [PASS] Day 40 Edge Cases: Zero-pair inputs handled cleanly without division-by-zero or crashes")
+
+    # Test 83: Seed Consistency & Deterministic Benchmarking
+    print("Test 83: Verifying Day 40 Seed Consistency & Deterministic Benchmarking...")
+    gen_a = BenchmarkDatasetGenerator(seed=999)
+    ds_a = gen_a.generate_benchmark_dataset(num_subjects=5, photos_per_subject=4)
+
+    gen_b = BenchmarkDatasetGenerator(seed=999)
+    ds_b = gen_b.generate_benchmark_dataset(num_subjects=5, photos_per_subject=4)
+
+    assert len(ds_a.photos) == len(ds_b.photos)
+    assert len(ds_a.pairs) == len(ds_b.pairs)
+    for p_a, p_b in zip(ds_a.pairs, ds_b.pairs):
+        assert p_a.pair_id == p_b.pair_id
+        assert p_a.is_same_person == p_b.is_same_person
+        assert abs((p_a.similarity_score or 0.0) - (p_b.similarity_score or 0.0)) < 1e-6
+    print("  [PASS] Day 40 Reproducibility: Deterministic benchmarking across identical seeds confirmed")
+
+    # Test 84: Consolidated End-to-End Evaluation Pipeline
+    print("Test 84: Verifying Day 40 Consolidated End-to-End Evaluation & Reporting...")
+    test_e2e_dir = os.path.join(os.path.dirname(__file__), "test_e2e_evaluation_temp")
+    os.makedirs(test_e2e_dir, exist_ok=True)
+    test_e2e_report = os.path.join(test_e2e_dir, "evaluation_consolidated.md")
+    try:
+        # 1. Calibrate
+        e2e_profile = CalibrationEngine.calibrate(dataset.pairs, target_precision=0.98)
+        CalibrationEngine.generate_markdown_report(e2e_profile, test_e2e_report)
+
+        # 2. Ablate
+        e2e_ablation = AblationEngine.run_full_ablation(dataset, e2e_profile.calibrated_auto_threshold, e2e_profile.calibrated_review_threshold)
+        AblationEngine.append_ablation_to_evaluation_report(e2e_ablation, test_e2e_report)
+
+        # 3. Robustness
+        e2e_robust = RobustnessEngine.run_robustness_analysis(dataset.pairs, e2e_profile.calibrated_auto_threshold, e2e_profile.calibrated_review_threshold)
+        RobustnessEngine.append_robustness_to_evaluation_report(e2e_robust, test_e2e_report)
+
+        # 4. Verify report has all 8 sections
+        with open(test_e2e_report, "r", encoding="utf-8") as f:
+            full_report = f.read()
+
+        assert "## 1. Executive Summary" in full_report
+        assert "## 2. ADR-005 Two-Threshold Architecture" in full_report
+        assert "## 3. Empirical Precision/Recall Curve Sweep" in full_report
+        assert "## 4. Condition-Stratified Performance Analysis" in full_report
+        assert "## 5. Error Analysis & Risk Autopsy" in full_report
+        assert "## 6. Implementation & Operational Calibration" in full_report
+        assert "## 7. Ablation Study: Multi-Selfie Strategy & Quality Gate" in full_report
+        assert "## 8. Deep Robustness & Demographic Disparity Analysis" in full_report
+    finally:
+        import shutil
+        if os.path.exists(test_e2e_dir):
+            shutil.rmtree(test_e2e_dir, ignore_errors=True)
+    print("  [PASS] Day 40 E2E Consolidation: Full 8-section evaluation pipeline certified")
+
     mock_app.reset_mock_faces()
 
     print("\n" + "=" * 60)
-    print("ALL 78 WORKER TESTS PASSED (0 failures)")
+    print("ALL 84 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 

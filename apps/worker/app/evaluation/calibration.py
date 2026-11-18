@@ -150,6 +150,8 @@ class CalibrationEngine:
         plotting True Positive Rate (Recall) vs False Positive Rate (FAR)
         with standard (0,0) and (1,1) boundary anchors.
         """
+        if not points:
+            return 0.0
         curve_pts = [(0.0, 0.0)]
         for p in points:
             curve_pts.append((p.far, p.recall))
@@ -290,6 +292,26 @@ class CalibrationEngine:
         - C-ML-03: False match > missed match severity: review band captures uncertain matches.
         - ADR-005: Auto-accept + Review band balance.
         """
+        if not pairs:
+            # Return safe default profile for empty input
+            return CalibrationProfile(
+                model_version=model_version,
+                target_precision=target_precision,
+                calibrated_auto_threshold=0.44,
+                calibrated_review_threshold=0.35,
+                placeholder_auto_threshold=0.50,
+                placeholder_review_threshold=0.35,
+                achieved_auto_precision=1.0,
+                achieved_auto_recall=0.0,
+                achieved_overall_recall=0.0,
+                review_queue_workload_pct=0.0,
+                pr_auc=0.0,
+                roc_auc=0.0,
+                condition_performance={},
+                error_analysis=ErrorAnalysisResult(0, 0, 0, [], [], []),
+                sweep_table=[]
+            )
+
         # 1. Sweep thresholds from 0.05 to 0.95 with 0.01 step for high precision
         sweep_pts = BenchmarkMetricsCalculator.sweep_thresholds(
             pairs=pairs,

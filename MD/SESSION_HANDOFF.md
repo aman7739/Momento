@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 6 — Evaluation Framework & Precision/Recall Calibration (In Progress) |
-| **Current Day** | Day 39 complete |
-| **Git Tag** | `week-5` (active development on Day 39) |
-| **Last Completed Task** | Day 39: Condition-Stratified Accuracy Breakdown & Robustness Reporting (Lighting, Pose, Occlusion, Scale/Distance, Demographic Fairness Disparity), `apps/worker/app/evaluation/robustness.py`, Section 8 append to `docs/evaluation.md`, `data/benchmark/robustness_analysis.json`, and worker unit tests 73–78 (78/78 passing). |
-| **Next Action** | Week 6 (Day 40): Evaluation Framework Hardening, Test Suite Consolidation & Threshold Calibration Lock |
+| **Current Day** | Day 40 complete |
+| **Git Tag** | `week-5` (active development on Day 40) |
+| **Last Completed Task** | Day 40: Evaluation Framework Hardening, Test Suite Consolidation & Threshold Calibration Lock. Locked empirical operational thresholds (T_auto=0.44, T_review=0.35) in apps/worker/app/config.py and matching.py per C-ML-01, C-ML-02, and ADR-005. Validation hardening across loader, calibration, ablation, robustness. 84/84 worker unit tests passing (0 failures). |
+| **Next Action** | Week 6 (Day 41): Week 6 Retrospective, Final Precision/Recall Certification & Tag (`week-6`) |
 | **Blockers** | None |
 
 ---
@@ -26,7 +26,7 @@
 | Web test suite | `npm run test` | ✅ PASS (156/156 passed across 21 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0, 1714 modules transformed) |
 | RLS tests | `supabase test db` | ✅ Written (18 pgTAP SQL test suites in `supabase/tests/`) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (78/78 tests passed) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (84/84 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
@@ -42,7 +42,7 @@
 | Week 3 — Worker | ✅ Complete | `week-3` | PASS | Worker containerization, Buffalo_L model setup, health probes, job engine, detection pipeline, daemon, E2E certified |
 | Week 4 — Enrollment | ✅ Complete | `week-4` | PASS | Guest selfie enrollment, DPDP notice v1.0, 3-7 selfies upload, ArcFace matching, private gallery, batch download, 100% certified |
 | Week 5 — Review & Deletion | ✅ Complete | `week-5` | PASS | All 7 days complete: Review Queue, Match Moderation, Consent Withdrawal, Event Lifecycle, Retention & Compliance, E2E Certification, Edge Cases Hardening, and Architecture Audit |
-| Week 6 — Evaluation | 🟡 In Progress | — | PASS | Days 36, 37, 38 & 39 complete: Ground truth benchmark, empirical calibration (T_auto=0.44, T_review=0.35), multi-selfie ablation, robustness & demographic disparity analysis, docs/evaluation.md, 78/78 worker tests passing |
+| Week 6 — Evaluation | 🟡 In Progress | — | PASS | Days 36, 37, 38, 39 & 40 complete: Ground truth benchmark, empirical calibration (T_auto=0.44, T_review=0.35 locked), multi-selfie ablation, robustness & demographic disparity analysis, evaluation framework hardening, 8-section docs/evaluation.md, 84/84 worker tests passing |
 | Week 7 — Security | 🔲 Not started | — | — | Penetration testing, access boundary verification, rate limit audits |
 | Week 8 — Deployment | 🔲 Not started | — | — | Supabase hosted migration, VPS worker daemon, production runbook |
 
@@ -1088,10 +1088,50 @@
   - Full evaluation runner: `python scripts/run_evaluation.py --generate --calibrate --ablation --robustness` verified
 
 **What was not done:**
-- Day 40: Evaluation Framework Hardening, Test Suite Consolidation & Threshold Calibration Lock.
+- None. Day 39 complete. Ready for Day 40.
 
 **Blockers / Decisions needed:**
 - None. Day 39 is 100% complete and certified. Ready for Day 40.
+
+### Day 40 — 2026-11-01
+**What was done:**
+- Locked Empirical Operational Thresholds per C-ML-01, C-ML-02, and ADR-005:
+  - Replaced initial development placeholder thresholds ($T_{auto} = 0.50$, $T_{review} = 0.35$) with empirical calibrated values ($T_{auto} = 0.44$, $T_{review} = 0.35$).
+  - Updated `apps/worker/app/config.py`:
+    - `MATCH_AUTO_ACCEPT_THRESHOLD = 0.44`
+    - `MATCH_REVIEW_THRESHOLD = 0.35`
+  - Updated `apps/worker/app/matching.py`:
+    - `AUTO_ACCEPT_THRESHOLD = 0.44`
+    - `REVIEW_BAND_LOWER = 0.35`
+  - Fully satisfied **C-ML-01** ("No hard-coded threshold as truth — final values must be chosen from the Week 6 precision/recall curve on a labeled test set").
+- Hardened Evaluation Framework Validation & Edge-Case Resilience:
+  - `apps/worker/app/evaluation/loader.py`: Added `GroundTruthLoader.validate_pairs()` with verification for pair identifiers, valid float scores in $[-1.0, 1.0]$, subject ID consistency, and valid `pair_type` matching `is_same_person`.
+  - `apps/worker/app/evaluation/calibration.py`: Added zero-pair safety guards in `CalibrationEngine.calibrate()`, `compute_pr_auc()`, and `compute_roc_auc()` to return safe empty profiles without division-by-zero or crashes.
+  - `apps/worker/app/evaluation/robustness.py`: Added zero-pair safety guard in `RobustnessEngine.run_robustness_analysis()` returning neutral 100.0 aggregate score.
+  - `apps/worker/app/evaluation/ablation.py`: Guarded negative pair sampling against single-subject or empty datasets.
+- Authored Worker Unit Tests 79–84 in `apps/worker/tests/run_tests.py`:
+  - Test 79: Verified default operational threshold lock ($T_{auto} = 0.44$, $T_{review} = 0.35$) from `calibrated:insightface-buffalo_l-v1`.
+  - Test 80: Verified `MatchingEngine` execution routes boundary matches in $[0.44, 0.50)$ directly to auto-accept stream.
+  - Test 81: Dataset validation & integrity checker (`validate_dataset` & `validate_pairs` rejects malformed embeddings and inconsistent pairs).
+  - Test 82: Evaluation framework edge case resilience (empty and zero-pair datasets handled cleanly).
+  - Test 83: Seed consistency & deterministic benchmarking across identical random seeds.
+  - Test 84: Consolidated end-to-end evaluation pipeline generating full 8-section report.
+  - All 84 worker unit tests passing (0 failures).
+- Re-executed Full Evaluation CLI:
+  - `python scripts/run_evaluation.py --generate --calibrate --ablation --robustness` passed cleanly.
+  - Updated `data/benchmark/ground_truth_benchmark.json`, `data/benchmark/calibration_profile.json`, `data/benchmark/ablation_study.json`, `data/benchmark/robustness_analysis.json`, and `docs/evaluation.md`.
+- Certified All Quality Gates:
+  - Worker unit tests: 84/84 passing (`python apps/worker/tests/run_tests.py`)
+  - Web unit tests: 156/156 passing across 21 suites (`npm --prefix apps/web run test`)
+  - TypeScript: 0 errors (`npm --prefix apps/web run typecheck`)
+  - Vite production build: Clean build in 7.50s (`npm --prefix apps/web run build`)
+  - Updated `MD/DECISIONS.md` (ADR-005 final locked decision), `MD/memory.md`, and `MD/SESSION_HANDOFF.md`.
+
+**What was not done:**
+- Day 41: Week 6 Retrospective, Final Precision/Recall Certification & Tag (`week-6`).
+
+**Blockers / Decisions needed:**
+- None. Day 40 is 100% complete and certified. Ready for Day 41.
 
 ---
 

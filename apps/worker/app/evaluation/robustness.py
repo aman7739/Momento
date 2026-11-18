@@ -366,6 +366,21 @@ class RobustnessEngine:
         Executes full condition stratification, demographic parity analysis,
         and generates operational mitigation recommendations.
         """
+        if not pairs:
+            return RobustnessAnalysisResult(
+                calibrated_auto_threshold=auto_threshold,
+                calibrated_review_threshold=review_threshold,
+                total_pairs_evaluated=0,
+                overall_robustness_score=100.0,
+                lighting_metrics=[],
+                pose_metrics=[],
+                occlusion_metrics=[],
+                scale_metrics=[],
+                demographic_disparities={},
+                adverse_conditions_summary=[],
+                mitigation_recommendations=[]
+            )
+
         # 1. Environmental & Lighting Stratification
         lighting_tags = [
             ("lighting:well_lit", "Well Lit (Studio/Daylight)"),

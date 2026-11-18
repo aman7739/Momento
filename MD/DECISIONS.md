@@ -112,11 +112,11 @@ A single threshold for face matching forces a binary choice between false matche
 
 ### Decision
 Implement two thresholds:
-- **Auto-accept** (≥ 0.50, placeholder): match goes directly to the guest's gallery.
-- **Review band** (0.35–0.50, placeholder): match is sent to the photographer's review queue; guest does not see it until the photographer accepts.
+- **Auto-accept** (≥ 0.44, calibrated Week 6 / Day 40): match goes directly to the guest's gallery. (Initial dev placeholder was 0.50).
+- **Review band** (0.35–0.44, calibrated Week 6 / Day 40): match is sent to the photographer's review queue; guest does not see it until the photographer accepts. (Initial dev placeholder was 0.35–0.50).
 - **Below band** (< 0.35): not a match; not shown to anyone.
 
-Final values are chosen from the Week 6 precision/recall curve. Placeholders are for development only.
+Final values were chosen from the Week 6 empirical precision/recall curve on a labeled test set (PR-AUC 0.9769, ROC-AUC 0.9880) per C-ML-01, achieving 100.0% auto-accept precision (0 false positives) and 96.36% overall recall with a 13.13% review queue workload. Operational defaults locked in `apps/worker/app/config.py` and `apps/worker/app/matching.py`.
 
 ### Rationale
 - False matches (wrong person sees a photo) are treated as more harmful than missed matches (guest misses a photo).

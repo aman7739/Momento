@@ -156,6 +156,32 @@ class GroundTruthLoader:
         return filtered
 
     @staticmethod
+    def validate_pairs(pairs: List[BenchmarkPair]) -> None:
+        """
+        Validates integrity and consistency of benchmark pairs:
+        1. Pair list is non-empty.
+        2. Pair IDs, photo IDs, and face IDs are non-empty strings.
+        3. Identity check: is_same_person strictly matches (subject_a_id == subject_b_id).
+        4. Pair type matches identity (POSITIVE if same person, else NEGATIVE).
+        5. Similarity scores are finite numbers in [-1.0, 1.0].
+        """
+        if not pairs:
+            raise ValueError("Pairs list cannot be empty")
+        for p in pairs:
+            if not p.pair_id or not p.photo_a_id or not p.photo_b_id:
+                raise ValueError(f"Incomplete pair identifiers in pair {p.pair_id}")
+            if p.is_same_person != (p.subject_a_id == p.subject_b_id):
+                raise ValueError(f"Identity mismatch in pair {p.pair_id}: is_same_person={p.is_same_person} but a={p.subject_a_id}, b={p.subject_b_id}")
+            expected_type = PairType.POSITIVE if p.is_same_person else PairType.NEGATIVE
+            if p.pair_type != expected_type:
+                raise ValueError(f"PairType mismatch in pair {p.pair_id}: expected {expected_type}, got {p.pair_type}")
+            if p.similarity_score is not None:
+                if math.isnan(p.similarity_score) or math.isinf(p.similarity_score):
+                    raise ValueError(f"Non-finite similarity score in pair {p.pair_id}")
+                if p.similarity_score < -1.0 or p.similarity_score > 1.0:
+                    raise ValueError(f"Similarity score out of bounds [-1, 1] in pair {p.pair_id}: {p.similarity_score}")
+
+    @staticmethod
     def validate_dataset(dataset: BenchmarkDataset) -> None:
         """
         Validates integrity of the dataset:
@@ -163,6 +189,7 @@ class GroundTruthLoader:
         2. Photos have valid dimensions and bboxes.
         3. All faces referenced in pairs exist in the dataset (or are mock IDs).
         4. Embeddings have unit L2 norm and dimension 512.
+        5. Pair consistency rules pass.
         """
         if not dataset.subjects:
             raise ValueError("Dataset has no subjects")
@@ -182,3 +209,6 @@ class GroundTruthLoader:
                     norm = math.sqrt(sum(x * x for x in f.embedding))
                     if abs(norm - 1.0) > 0.05:
                         raise ValueError(f"Face {f.face_id} embedding is not unit L2 normalized (norm={norm})")
+
+        if dataset.pairs:
+            GroundTruthLoader.validate_pairs(dataset.pairs)

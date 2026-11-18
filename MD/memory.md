@@ -64,6 +64,7 @@
 | 2026-11-01 | Day 37 complete: Precision/Recall Calibration & Error Analysis | W6 | Calibrated auto-accept (0.44) and review band (0.36) thresholds, PR-AUC (0.9849), ROC-AUC (0.9923), condition error autopsy, docs/evaluation.md, 66/66 worker tests passing |
 | 2026-11-01 | Day 38 complete: Multi-Selfie Ablation & Quality Gate Calibration | W6 | Best-of-Selfies vs Mean Centroid ablation, C-PERF-02 selfie count sensitivity (K=1..7), C-ML-04 quality gate validation, Section 7 append to docs/evaluation.md, ablation_study.json, 72/72 worker tests passing |
 | 2026-11-01 | Day 39 complete: Robustness & Demographic Disparity Analysis | W6 | Condition stratification across lighting, pose, occlusions, scale, and demographic parity (NIST/ISO <=2.0x passed), Section 8 append to docs/evaluation.md, robustness_analysis.json, 78/78 worker tests passing |
+| 2026-11-01 | Day 40 complete: Threshold Calibration Lock & Test Suite Consolidation | W6 | Locked empirical operational thresholds (T_auto=0.44, T_review=0.35) in apps/worker/app/config.py & matching.py per C-ML-01/C-ML-02/ADR-005; validation hardening in loader, calibration, ablation, robustness; consolidated 8-section pipeline; 84/84 worker tests passing (0 failures), 156/156 web tests passing |
 
 
 ---
@@ -135,7 +136,7 @@
 | Selfie enrollment | `enrollment.py` | ✅ Built | W4 | GuestEnrollmentProcessor, ArcFace extraction, C-PRIV-02 selfie purge |
 | Worker daemon | `daemon.py` | ✅ Built | W3/W4/W5 | Polling loop, adaptive backoff, detect, enroll, match & cleanup routing |
 | Telemetry | `metrics.py` | ✅ Built | W3 | Latency benchmarking, quality ratios |
-| Matching | `matching.py` | ✅ Built | W4 | Two-threshold matching engine (auto >=0.50, review 0.35-0.50) |
+| Matching | `matching.py` | ✅ Built | W4/W6 | Two-threshold matching engine (calibrated & locked: auto >=0.44, review 0.35-0.44) |
 | Cleanup | `cleanup.py` | ✅ Built | W5 | EventCleanupProcessor: database purge & S3 bucket deletion |
 | Storage | `storage.py` | ✅ Built | W3/W4/W5 | Download/upload helpers (originals, thumbs, selfies) & delete_event_storage |
 | Config | `config.py` | ✅ Built | W3 | Pydantic settings |
@@ -234,8 +235,8 @@ queued → running → done
 
 | Metric | Placeholder | Final Value (Week 6) |
 |---|---|---|
-| Auto-accept threshold | 0.50 | **0.44** (C-ML-02 target precision 100%, 0 FP) |
-| Review band lower | 0.35 | **0.36** (C-ML-03 overall recall 96.0%, 11.7% queue) |
+| Auto-accept threshold | 0.50 | **0.44** (C-ML-02 target precision 100.0%, 0 FP) |
+| Review band lower | 0.35 | **0.35** (C-ML-03 overall recall 96.36%, 13.1% queue) |
 | Review band upper | 0.50 | **0.44** (matches auto-accept boundary) |
 | Selfie minimum | 3 | Fixed |
 | Selfie maximum | 7 | Fixed |

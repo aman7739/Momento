@@ -19,8 +19,8 @@ try:
         EMBEDDING_DIM: int = 512
         DETECTION_INPUT_SIZE: int = 640
 
-        # Matching thresholds calibrated per C-ML-01 & C-ML-02 (Week 6 / Day 37)
-        MATCH_AUTO_ACCEPT_THRESHOLD: float = 0.50
+        # Matching thresholds calibrated per C-ML-01 & C-ML-02 (Week 6 / Day 37 & Day 40 Lock)
+        MATCH_AUTO_ACCEPT_THRESHOLD: float = 0.44
         MATCH_REVIEW_THRESHOLD: float = 0.35
         MATCH_CALIBRATION_FILE: str = "data/benchmark/calibration_profile.json"
 
@@ -55,7 +55,7 @@ except ImportError:
         EMBEDDING_DIM: int = int(os.getenv("EMBEDDING_DIM", "512"))
         DETECTION_INPUT_SIZE: int = int(os.getenv("DETECTION_INPUT_SIZE", "640"))
 
-        MATCH_AUTO_ACCEPT_THRESHOLD: float = float(os.getenv("MATCH_AUTO_ACCEPT_THRESHOLD", "0.50"))
+        MATCH_AUTO_ACCEPT_THRESHOLD: float = float(os.getenv("MATCH_AUTO_ACCEPT_THRESHOLD", "0.44"))
         MATCH_REVIEW_THRESHOLD: float = float(os.getenv("MATCH_REVIEW_THRESHOLD", "0.35"))
         MATCH_CALIBRATION_FILE: str = os.getenv("MATCH_CALIBRATION_FILE", "data/benchmark/calibration_profile.json")
 
