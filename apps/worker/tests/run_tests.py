@@ -29,7 +29,13 @@ from app.detection import (
 from app.storage import StorageService
 from app.processor import PhotoDetectionProcessor
 from app.enrollment import GuestEnrollmentProcessor
-from app.matching import MatchingEngine, compute_cosine_similarity, classify_similarity
+from app.matching import (
+    MatchingEngine,
+    compute_cosine_similarity,
+    classify_similarity,
+    AUTO_ACCEPT_THRESHOLD,
+    REVIEW_BAND_LOWER
+)
 from app.daemon import WorkerDaemon
 from app.metrics import worker_metrics
 from app.imaging import (
@@ -2014,10 +2020,46 @@ def run_tests():
             shutil.rmtree(test_e2e_dir, ignore_errors=True)
     print("  [PASS] Day 40 E2E Consolidation: Full 8-section evaluation pipeline certified")
 
+    # Test 85: Day 41 Week 6 Final Precision/Recall Certification & Constraints Audit
+    print("Test 85: Verifying Day 41 Week 6 Final Certification & Constraints Audit...")
+    test_d41_dir = os.path.join(os.path.dirname(__file__), "test_d41_cert_temp")
+    os.makedirs(test_d41_dir, exist_ok=True)
+    test_d41_report = os.path.join(test_d41_dir, "evaluation_certified.md")
+    try:
+        d41_profile = CalibrationEngine.calibrate(dataset.pairs, target_precision=0.98)
+        CalibrationEngine.generate_markdown_report(d41_profile, test_d41_report)
+        CalibrationEngine.append_certification_to_report(d41_profile, test_d41_report)
+
+        with open(test_d41_report, "r", encoding="utf-8") as f:
+            d41_content = f.read()
+
+        assert "## 9. Week 6 Final Certification & Constraints Audit" in d41_content
+        assert "C-ML-01" in d41_content
+        assert "C-ML-02" in d41_content
+        assert "C-ML-03" in d41_content
+        assert "C-ML-04" in d41_content
+        assert "C-PERF-02" in d41_content
+        assert "C-ENG-05" in d41_content
+        assert "ADR-005" in d41_content
+        assert "week-6" in d41_content
+
+        # Verify operational constants match empirical calibration
+        assert settings.MATCH_AUTO_ACCEPT_THRESHOLD == 0.44
+        assert settings.MATCH_REVIEW_THRESHOLD == 0.35
+        assert AUTO_ACCEPT_THRESHOLD == 0.44
+        assert REVIEW_BAND_LOWER == 0.35
+        assert 0.40 <= d41_profile.calibrated_auto_threshold <= 0.46
+        assert 0.30 <= d41_profile.calibrated_review_threshold <= 0.37
+    finally:
+        import shutil
+        if os.path.exists(test_d41_dir):
+            shutil.rmtree(test_d41_dir, ignore_errors=True)
+    print("  [PASS] Day 41 Certification: Full ML & Evaluation constraint audit certified for week-6 release")
+
     mock_app.reset_mock_faces()
 
     print("\n" + "=" * 60)
-    print("ALL 84 WORKER TESTS PASSED (0 failures)")
+    print("ALL 85 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 

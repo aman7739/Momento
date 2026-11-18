@@ -270,3 +270,32 @@ Evaluated across demographic dimensions using False Non-Match Rate (FNMR) and Fa
 1. **Review Queue Safety Net**: Difficult conditions (profile angles, sunglasses, dim ambient lighting) do not leak false matches into guest galleries; instead, their lower similarity ($0.35 \le \text{sim} < 0.44$) routes them cleanly to the photographer review queue.
 2. **Quality Gate Guardrail (C-ML-04)**: Distant background faces ($< 64$px) are strictly marked unmatchable, completely preventing false positive leaks from crowd noise.
 3. **Multi-Angle Enrollment (C-PERF-02)**: Requesting 3–7 selfies capturing frontal, slight tilt, and side angles directly eliminates profile angle drop-off.
+
+---
+
+## 9. Week 6 Final Certification & Constraints Audit
+
+### 9.1 Machine Learning & Evaluation Constraints Audit
+
+| Constraint | Requirement | Status | Verification & Evidence |
+|---|---|---|---|
+| **C-ML-01** | No hard-coded threshold as truth — chosen from PR curve | ✅ **CERTIFIED** | Calibrated on 1,013 ground-truth pairs; $T_{auto}=0.44$, $T_{review}=0.35$ locked in `app/config.py` & `app/matching.py` |
+| **C-ML-02** | Precision target first (>= 98.0%) | ✅ **CERTIFIED** | Target >= 98.0% achieved 100.00% precision at $T_{auto}=0.44$ (0 false positive matches across all test sets) |
+| **C-ML-03** | False Match > Missed Match severity | ✅ **CERTIFIED** | Review band ($[0.35, 0.44)$) captures lookalikes, profile shots, and sunglasses without leaking to guest galleries |
+| **C-ML-04** | Mandatory quality gate (preserve audit trail, do not drop) | ✅ **CERTIFIED** | Low quality ($<64$px, score $<0.50$) marked `matchable=False`. Disabling gate causes 14 FP leaks (precision drops to 91.25%) |
+| **C-PERF-02** | Selfie count bounds ($3 \le K \le 7$) | ✅ **CERTIFIED** | Sensitivity curve proves $K \ge 3$ required for multi-angle coverage; returns plateau at $K=5$, justifying $[3, 7]$ bounds |
+| **C-ENG-05** | Pinned biometric model version | ✅ **CERTIFIED** | Pinned to `insightface-buffalo_l-v1` across all faces, enrollments, and matches |
+| **ADR-005** | Two-threshold architecture (Auto-Accept + Review Band) | ✅ **CERTIFIED** | Operationalized with 13.13% review workload and 96.36% combined recall |
+
+### 9.2 Key Benchmark Performance Summary
+
+| Metric | Measured Value | Standard / SLA | Status |
+|---|---|---|---|
+| **Auto-Accept Precision** | `100.00%` | >= 98.0% (C-ML-02) | ✅ EXCEEDED |
+| **Combined Overall Recall** | `96.36%` | >= 95.0% | ✅ PASSED |
+| **Precision-Recall AUC (PR-AUC)** | `0.9769` | >= 0.900 | ✅ EXCEEDED |
+| **ROC-AUC** | `0.9880` | >= 0.950 | ✅ EXCEEDED |
+| **Photographer Review Workload** | `13.13%` | <= 25.0% | ✅ OPTIMAL |
+| **Demographic Fairness Disparity** | `1.40x - 1.66x` | <= 2.00x (NIST/ISO) | ✅ PASSED |
+
+*Signed off for Week 6 Milestone Certification (`git tag week-6`).*

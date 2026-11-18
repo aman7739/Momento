@@ -21,21 +21,21 @@
 ### 2.1 In Scope (v1.0)
 | Feature | Status |
 |---|---|
-| Photographer auth & event creation | ✅ Planned (Week 1) |
-| Join codes (hashed, rate-limited, expiring) | ✅ Planned (Week 1) |
-| Bulk photo upload with deduplication | ✅ Planned (Week 2) |
+| Photographer auth & event creation | ✅ Complete (Week 1) |
+| Join codes (hashed, rate-limited, expiring) | ✅ Complete (Week 1) |
+| Bulk photo upload with deduplication | ✅ Complete (Week 2) |
 | Face detection & 512-dim embedding pipeline | ✅ Complete (Week 3) |
 | Consent screen (DPDP-compliant) | ✅ Complete (Week 4) |
 | Selfie enrollment (3–7 selfies) | ✅ Complete (Week 4) |
-| Two-threshold matching engine | ✅ Complete (Week 4) |
+| Two-threshold matching engine | ✅ Complete (Week 4/6, Calibrated & Locked) |
 | Personal photo gallery (My Photos) | ✅ Complete (Week 4) |
-| Photographer review queue | 🔨 Planned (Week 5) |
+| Photographer review queue | ✅ Complete (Week 5) |
 | Guest feedback ("Not me" / "Missing photo") | ✅ Complete (Week 4) |
-| Consent withdrawal & data deletion | ✅ Planned (Week 5) |
-| Event lifecycle (close, revoke, expiry, cleanup) | ✅ Planned (Week 5) |
-| Evaluation framework (precision/recall) | ✅ Planned (Week 6) |
-| Security & access control tests | ✅ Planned (Week 7) |
-| Deployment (Supabase hosted + VPS worker) | ✅ Planned (Week 8) |
+| Consent withdrawal & data deletion | ✅ Complete (Week 5) |
+| Event lifecycle (close, revoke, expiry, cleanup) | ✅ Complete (Week 5) |
+| Evaluation framework (precision/recall) | ✅ Complete (Week 6) |
+| Security & access control tests | ⏳ Planned (Week 7) |
+| Deployment (Supabase hosted + VPS worker) | ⏳ Planned (Week 8) |
 
 ### 2.2 Out of Scope (v1.0 — Do Not Build)
 - Social feed or public gallery

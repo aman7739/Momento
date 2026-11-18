@@ -9,11 +9,11 @@
 
 | Field | Value |
 |---|---|
-| **Current Week** | Week 6 — Evaluation Framework & Precision/Recall Calibration (In Progress) |
-| **Current Day** | Day 40 complete |
-| **Git Tag** | `week-5` (active development on Day 40) |
-| **Last Completed Task** | Day 40: Evaluation Framework Hardening, Test Suite Consolidation & Threshold Calibration Lock. Locked empirical operational thresholds (T_auto=0.44, T_review=0.35) in apps/worker/app/config.py and matching.py per C-ML-01, C-ML-02, and ADR-005. Validation hardening across loader, calibration, ablation, robustness. 84/84 worker unit tests passing (0 failures). |
-| **Next Action** | Week 6 (Day 41): Week 6 Retrospective, Final Precision/Recall Certification & Tag (`week-6`) |
+| **Current Week** | Week 6 — Evaluation Framework & Precision/Recall Calibration (✅ Complete) |
+| **Current Day** | Day 41 complete (Week 6 certified) |
+| **Git Tag** | `week-6` |
+| **Last Completed Task** | Day 41: Week 6 Retrospective, Final Precision/Recall Certification & `week-6` Tag. Certified compliance across C-ML-01 through C-ML-04, C-PERF-02, C-ENG-05, and ADR-005. Appended Section 9 to `docs/evaluation.md`. Worker unit tests 85/85 passing (0 failures). Web unit tests 156/156 passing. |
+| **Next Action** | Week 7 (Day 42): Security & Access Control Testing — Cross-User Data Isolation, Penetration Testing & RLS Breach Verification |
 | **Blockers** | None |
 
 ---
@@ -26,7 +26,7 @@
 | Web test suite | `npm run test` | ✅ PASS (156/156 passed across 21 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0, 1714 modules transformed) |
 | RLS tests | `supabase test db` | ✅ Written (18 pgTAP SQL test suites in `supabase/tests/`) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (84/84 tests passed) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (85/85 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
@@ -42,8 +42,8 @@
 | Week 3 — Worker | ✅ Complete | `week-3` | PASS | Worker containerization, Buffalo_L model setup, health probes, job engine, detection pipeline, daemon, E2E certified |
 | Week 4 — Enrollment | ✅ Complete | `week-4` | PASS | Guest selfie enrollment, DPDP notice v1.0, 3-7 selfies upload, ArcFace matching, private gallery, batch download, 100% certified |
 | Week 5 — Review & Deletion | ✅ Complete | `week-5` | PASS | All 7 days complete: Review Queue, Match Moderation, Consent Withdrawal, Event Lifecycle, Retention & Compliance, E2E Certification, Edge Cases Hardening, and Architecture Audit |
-| Week 6 — Evaluation | 🟡 In Progress | — | PASS | Days 36, 37, 38, 39 & 40 complete: Ground truth benchmark, empirical calibration (T_auto=0.44, T_review=0.35 locked), multi-selfie ablation, robustness & demographic disparity analysis, evaluation framework hardening, 8-section docs/evaluation.md, 84/84 worker tests passing |
-| Week 7 — Security | 🔲 Not started | — | — | Penetration testing, access boundary verification, rate limit audits |
+| Week 6 — Evaluation | ✅ Complete | `week-6` | PASS | All 7 days complete: Ground truth benchmark, empirical calibration (T_auto=0.44, T_review=0.35 locked), multi-selfie ablation, robustness & demographic disparity analysis, evaluation framework hardening, full 9-section docs/evaluation.md, 85/85 worker tests passing, 156/156 web tests passing |
+| Week 7 — Security | 🔲 Next up | — | — | Penetration testing, access boundary verification, rate limit audits |
 | Week 8 — Deployment | 🔲 Not started | — | — | Supabase hosted migration, VPS worker daemon, production runbook |
 
 ---
@@ -1128,10 +1128,41 @@
   - Updated `MD/DECISIONS.md` (ADR-005 final locked decision), `MD/memory.md`, and `MD/SESSION_HANDOFF.md`.
 
 **What was not done:**
-- Day 41: Week 6 Retrospective, Final Precision/Recall Certification & Tag (`week-6`).
+- None. Day 40 is 100% complete and certified. Ready for Day 41.
 
 **Blockers / Decisions needed:**
 - None. Day 40 is 100% complete and certified. Ready for Day 41.
+
+### Day 41 — 2026-11-01
+**What was done:**
+- Week 6 Final Retrospective & Comprehensive Evaluation Certification against `CONSTRAINTS.md` (C-ML-01 through C-ML-04, C-PERF-02, C-ENG-05, and ADR-005):
+  - **C-ML-01 (No Hard-Coded Threshold as Truth):** Replaced starting placeholders ($0.50 / 0.35$) with empirical calibration ($T_{auto} = 0.44$, $T_{review} = 0.35$) derived from the precision/recall curve on 1,013 labeled pairs (PR-AUC: 0.9769, ROC-AUC: 0.9880). Locked in `app/config.py` and `app/matching.py`.
+  - **C-ML-02 (Precision Target First):** Set prior target $\ge 98.0\%$; achieved **100.00% precision** with **0 false positive matches** (zero guest-to-stranger photo leaks) in the auto-accept stream across all evaluation slices.
+  - **C-ML-03 (False Match > Missed Match Severity):** Borderline and degraded cases (profile yaw $> 35^\circ$, dark sunglasses, backlight) safely route to the photographer review queue ($[0.35, 0.44)$), capturing 96.36% overall recall with a bounded 13.13% queue workload.
+  - **C-ML-04 (Mandatory Quality Gate):** Low-quality/distant faces ($<64$px, score $<0.50$) marked `matchable=False` preserving full audit trail. Disabling quality gating was proven to leak 14 false positives (precision collapses to 91.25%).
+  - **C-PERF-02 (Selfie Count Bounds 3–7):** Sensitivity curve empirically proved that $K \ge 3$ is mandatory for multi-angle coverage (+8.7% recall over single selfie), with marginal returns plateauing beyond $K=5$, justifying the $[3, 7]$ bounds.
+  - **C-ENG-05 (Pinned Biometric Model):** Pinned `insightface-buffalo_l-v1` recorded across all faces, enrollments, and matches.
+  - **ADR-005 (Two-Threshold Matching Architecture):** Operationalized, calibrated, and locked with full human-in-the-loop review workflow.
+- Appended Section 9 (*"Week 6 Final Certification & Constraints Audit"*) to [`docs/evaluation.md`](file:///c:/Users/KRAMA/OneDrive/Desktop/FACE/docs/evaluation.md) via `CalibrationEngine.append_certification_to_report`.
+- Authored Worker Unit Test 85 in `apps/worker/tests/run_tests.py`:
+  - Verified programmatic constraint audit (C-ML-01..04, C-PERF-02, C-ENG-05, ADR-005).
+  - Verified active operational threshold locks in `settings` and `MatchingEngine` defaults.
+  - Verified Section 9 markdown report structure and signed-off certification.
+  - All 85 worker unit tests passing (0 failures).
+- Certified Full Quality Gate Suite:
+  - Worker unit tests: 85/85 passing (`python apps/worker/tests/run_tests.py`)
+  - Full evaluation runner: `python scripts/run_evaluation.py --generate --calibrate --ablation --robustness` passed cleanly
+  - Web unit tests: 156/156 passing across 21 test suites (`npm --prefix apps/web run test`)
+  - TypeScript typecheck: 0 errors (`npm --prefix apps/web run typecheck`)
+  - Vite production build: Clean build in 14.49s (`npm --prefix apps/web run build`)
+- Created official git release tag: `git tag week-6`.
+- Updated documentation across `MD/MASTER_SPEC.md`, `MD/memory.md`, and `MD/SESSION_HANDOFF.md`.
+
+**What was not done:**
+- Week 7 (Security, Penetration Testing & Access Control Audits) — scheduled for Day 42.
+
+**Blockers / Decisions needed:**
+- None. Week 6 is 100% complete and certified. Ready for Week 7 (Day 42).
 
 ---
 

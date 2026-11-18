@@ -228,6 +228,13 @@ def main():
         print(f"\n  * Robustness Artifact: {robust_file}")
         print(f"  * Appended to:         {args.report_path}")
 
+    # 7. Final Week 6 Certification Append (Day 41)
+    if 'profile' in locals():
+        CalibrationEngine.append_certification_to_report(profile, args.report_path)
+        print("\n" + "=" * 70)
+        print("Week 6 Final Precision/Recall Certification & Constraints Audit Appended")
+        print(f"  * Certified Report: {args.report_path}")
+
     print("=" * 70)
     print("Evaluation completed successfully.")
     print("=" * 70)
