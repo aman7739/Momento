@@ -22,6 +22,8 @@ apps/web/.env.local
 dist/
 build/
 *.egg-info/
+.vite/
+*.tsbuildinfo
 
 # Biometric & sensitive data, model files, test media (C-SEC-02)
 test-photos/

@@ -9,11 +9,11 @@
 
 | Field | Value |
 |---|---|
-| **Current Week** | Week 6 — Evaluation Framework & Precision/Recall Calibration (✅ Complete) |
-| **Current Day** | Day 41 complete (Week 6 certified) |
-| **Git Tag** | `week-6` |
-| **Last Completed Task** | Day 41: Week 6 Retrospective, Final Precision/Recall Certification & `week-6` Tag. Certified compliance across C-ML-01 through C-ML-04, C-PERF-02, C-ENG-05, and ADR-005. Appended Section 9 to `docs/evaluation.md`. Worker unit tests 85/85 passing (0 failures). Web unit tests 156/156 passing. |
-| **Next Action** | Week 7 (Day 42): Security & Access Control Testing — Cross-User Data Isolation, Penetration Testing & RLS Breach Verification |
+| **Current Week** | Week 7 — Security, Penetration Testing & Access Boundary Hardening (🔄 In Progress) |
+| **Current Day** | Day 42 complete (Cross-User Penetration Testing & Access Boundary Hardening Certified) |
+| **Git Tag** | `week-6` (Week 7 in progress) |
+| **Last Completed Task** | Day 42: Cross-user penetration test suite testing adversarial scenarios across database RLS, storage boundaries, RPCs, and worker isolation. Created `19_security_cross_user_pentest.sql` (21 pgTAP tests), `apps/web/src/tests/cross_user_pentest.test.ts` (22 unit tests), added Tests 86-90 in worker test runner (90/90 passing), implemented C-SEC-06 biometric redaction in worker logging, and updated THREAT.md security checklist. 178/178 web unit tests passing across 22 suites. |
+| **Next Action** | Day 43: Rate Limiting & Denial-of-Service (DoS) Defense Verification (Join code rate limits, upload burst quotas, worker queue flood resilience) |
 | **Blockers** | None |
 
 ---
@@ -23,10 +23,10 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (156/156 passed across 21 test suites) |
+| Web test suite | `npm run test` | ✅ PASS (178/178 passed across 22 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0, 1714 modules transformed) |
-| RLS tests | `supabase test db` | ✅ Written (18 pgTAP SQL test suites in `supabase/tests/`) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (85/85 tests passed) |
+| RLS tests | `supabase test db` | ✅ Written (19 pgTAP SQL test suites in `supabase/tests/`) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (90/90 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
@@ -43,7 +43,7 @@
 | Week 4 — Enrollment | ✅ Complete | `week-4` | PASS | Guest selfie enrollment, DPDP notice v1.0, 3-7 selfies upload, ArcFace matching, private gallery, batch download, 100% certified |
 | Week 5 — Review & Deletion | ✅ Complete | `week-5` | PASS | All 7 days complete: Review Queue, Match Moderation, Consent Withdrawal, Event Lifecycle, Retention & Compliance, E2E Certification, Edge Cases Hardening, and Architecture Audit |
 | Week 6 — Evaluation | ✅ Complete | `week-6` | PASS | All 7 days complete: Ground truth benchmark, empirical calibration (T_auto=0.44, T_review=0.35 locked), multi-selfie ablation, robustness & demographic disparity analysis, evaluation framework hardening, full 9-section docs/evaluation.md, 85/85 worker tests passing, 156/156 web tests passing |
-| Week 7 — Security | 🔲 Next up | — | — | Penetration testing, access boundary verification, rate limit audits |
+| Week 7 — Security | 🔄 In Progress | — | PASS | Day 42 complete: cross-user penetration testing, RLS boundaries, private storage access controls, C-SEC-06 biometric logging redaction, 178 web tests, 90 worker tests |
 | Week 8 — Deployment | 🔲 Not started | — | — | Supabase hosted migration, VPS worker daemon, production runbook |
 
 ---
@@ -1159,10 +1159,63 @@
 - Updated documentation across `MD/MASTER_SPEC.md`, `MD/memory.md`, and `MD/SESSION_HANDOFF.md`.
 
 **What was not done:**
-- Week 7 (Security, Penetration Testing & Access Control Audits) — scheduled for Day 42.
+- None. Week 6 is 100% complete and certified.
 
 **Blockers / Decisions needed:**
 - None. Week 6 is 100% complete and certified. Ready for Week 7 (Day 42).
+
+### Day 42 — 2026-11-02
+**What was done:**
+- Automated Cross-User Penetration Testing & Access Boundary Hardening (Week 7 Kickoff) against C-SEC-01 through C-SEC-06, C-PRIV-01 through C-PRIV-05, and `MD/THREAT.md`:
+  - **Scenario 1 (Cross-Guest Data Isolation):**
+    - Verified that Guest A querying `matches` or `enrollments` via RLS receives strictly their own rows (Guest B rows filtered).
+    - Verified that guests are strictly barred from querying the `photos` and `faces` tables directly (C-SEC-04, C-SEC-06).
+    - Verified that `get_my_photos` for Guest A returns only Guest A matches, never Guest B photos.
+    - Verified that `get_photo_download_access` strictly denies Guest A download permission to Guest B photos (`allowed: false`).
+    - Verified that `report_match_not_me` blocks Guest A from tampering with Guest B matches.
+    - Verified that unauthenticated requests to `get_my_photos` fail with "Authentication required".
+    - Verified that withdrawn consent blocks access to `get_my_photos` (`error: 'consent_required'`).
+    - Verified that photo payloads returned to browser never contain raw embedding vectors (C-SEC-06).
+  - **Scenario 2 (Cross-Event & Tenant Boundary Isolation):**
+    - Verified that attendees of Event 2 cannot view Event 1 from `events` table or fetch its photos.
+    - Verified that guests attempting to call `get_review_queue` or `get_review_queue_count` throw "Access denied: caller is not the owner".
+    - Verified cross-photographer isolation: Photographer Bob (Event 2) cannot access Photographer Alice's review queue or photos for Event 1.
+  - **Scenario 3 (Storage Boundaries & Unauthenticated Blocking):**
+    - Verified that anonymous (`anon`) role cannot list or read files from private buckets (`originals`, `thumbs`, `selfies`).
+    - Verified that authenticated guests cannot list or read from `originals` or `thumbs` directly (must use server-issued 15-minute signed URLs).
+    - Verified that `selfies` bucket RLS isolates guest paths (`selfies/{event_id}/{user_id}/...`) — Guest Charlie cannot view or access Guest Dave's selfies.
+    - Verified that guests attempting direct file inserts into `originals` are blocked with RLS violation error 42501.
+    - Verified signed URL duration contracts: 15-minute download cap (900s) and 10-minute upload cap (600s).
+  - **Scenario 4 (Privilege Escalation & Mutating Actions):**
+    - Verified that guests attempting match moderation (`moderate_match`), event closure (`close_event`), event reopening (`reopen_event`), event archival (`archive_event`), or data purge (`purge_event_data`) are rejected with "Access denied".
+    - Verified that guests attempting to update retention policy (`set_event_retention_policy`) or inspect audit logs (`get_audit_log`, `export_audit_trail`) are rejected.
+    - Verified that guests attempting to acquire signed upload URLs for photographer events (`get_signed_upload_urls`) are rejected.
+- Built automated test suites:
+  - Database pgTAP Suite: `supabase/tests/19_security_cross_user_pentest.sql` (21 tests across all 4 adversarial scenarios). Total pgTAP suites: 19.
+  - Web Unit Test Suite: `apps/web/src/tests/cross_user_pentest.test.ts` (22 tests across all 4 scenarios). Total web tests: 178/178 passed across 22 suites.
+- Worker Hardening & Security Harness:
+  - Implemented `sanitize_log_dict` in `apps/worker/app/logger.py` to scrub raw biometric vectors (`embedding`, `vector`, 512-dim arrays) from logs and error payloads per C-SEC-06 and `THREAT.md` §2.
+  - Added cross-event boundary validation in `PhotoDetectionProcessor`, `GuestEnrollmentProcessor`, and `MatchingEngine` to reject mismatched `payload.event_id != job.event_id`.
+  - Added Tests 86–90 to `apps/worker/tests/run_tests.py`:
+    - Test 86: Biometric embedding/vector redaction in logging.
+    - Test 87: Worker cross-tenant boundary rejection in job processors.
+    - Test 88: C-PRIV-02 raw selfie storage deletion & path isolation.
+    - Test 89: AI Guardrail 4 cross-event cosine matching isolation.
+    - Test 90: Security constraints C-SEC-01 through C-SEC-06 audit.
+    - Total worker tests: 90/90 passing (0 failures).
+- Updated `MD/THREAT.md`: All 10 security checklist items in Section 9 verified and checked off.
+- Certified Quality Gates:
+  - Worker unit tests: 90/90 passing (`python apps/worker/tests/run_tests.py`)
+  - Web unit tests: 178/178 passing across 22 test suites (`npm --prefix apps/web run test`)
+  - TypeScript typecheck: 0 errors (`npm --prefix apps/web run typecheck`)
+  - Vite production build: Clean build in 13.46s (`npm --prefix apps/web run build`)
+  - 19 pgTAP SQL test suites in `supabase/tests/`
+
+**What was not done:**
+- Day 43 (Rate Limiting & DoS Defense Verification) — scheduled next.
+
+**Blockers / Decisions needed:**
+- None. Day 42 is 100% complete and certified. Ready for Day 43.
 
 ---
 

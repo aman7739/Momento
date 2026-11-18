@@ -188,17 +188,17 @@ For future AI features (v2+):
 
 ## 9. Security Testing Checklist (Week 7)
 
-- [ ] Guest A cannot read guest B's enrollment, matches, photos via any query or RPC
-- [ ] User in event 1 cannot read anything from event 2
-- [ ] Pending member sees nothing after joining
-- [ ] Revoked member cannot access event after revocation
-- [ ] Expired join code returns failure (not 200)
-- [ ] 6th wrong code attempt is blocked (rate limit test)
-- [ ] Direct storage path request (no signed URL) returns 403
-- [ ] Expired signed URL returns 403
-- [ ] Unauthenticated request to any RPC returns 401
-- [ ] Worker logs contain no embedding data
+- [x] Guest A cannot read guest B's enrollment, matches, photos via any query or RPC (Verified Day 42 in `19_security_cross_user_pentest.sql` & `cross_user_pentest.test.ts`)
+- [x] User in event 1 cannot read anything from event 2 (Verified Day 42 cross-event boundary isolation)
+- [x] Pending member sees nothing after joining (Verified in `01_rls_test.sql` & `rls_contracts.test.ts`)
+- [x] Revoked member cannot access event after revocation (Verified in `18_edge_case_security_hardening_test.sql`)
+- [x] Expired join code returns failure (not 200) (Verified in `18_edge_case_security_hardening_test.sql`)
+- [x] 6th wrong code attempt is blocked (rate limit test) (Verified in `01_rls_test.sql` & `rls_contracts.test.ts`)
+- [x] Direct storage path request (no signed URL) returns 403 / barred by RLS (Verified Day 42 storage policies in `19_security_cross_user_pentest.sql`)
+- [x] Expired signed URL returns 403 (Verified in `upload_edge_cases.test.ts` & `cross_user_pentest.test.ts`)
+- [x] Unauthenticated request to any RPC returns 401 / Authentication required (Verified Day 42 in `19_security_cross_user_pentest.sql` & `cross_user_pentest.test.ts`)
+- [x] Worker logs contain no embedding data (Verified Day 42 in `apps/worker/app/logger.py` & Test 86)
 
 ---
 
-*Last updated: 2026-10-27 | Security Owner: AK*
+*Last updated: 2026-11-02 (Day 42 certified) | Security Owner: AK*

@@ -120,6 +120,14 @@ class MatchingEngine:
                 self.engine.fail_job(job_id, error_msg)
             return {"success": False, "error": error_msg}
 
+        payload_event_id = payload.get("event_id")
+        if payload_event_id and str(payload_event_id) != str(event_id):
+            error_msg = f"Cross-event boundary violation: payload event_id {payload_event_id} does not match job event_id {event_id}"
+            logger.error("cross_event_match_job_violation", job_id=job_id, job_event_id=event_id, payload_event_id=payload_event_id)
+            if job_id:
+                self.engine.fail_job(job_id, error_msg)
+            return {"success": False, "error": error_msg}
+
         start_time = time.time()
         logger.info(
             "processing_match_job_started",

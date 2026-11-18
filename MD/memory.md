@@ -66,6 +66,7 @@
 | 2026-11-01 | Day 39 complete: Robustness & Demographic Disparity Analysis | W6 | Condition stratification across lighting, pose, occlusions, scale, and demographic parity (NIST/ISO <=2.0x passed), Section 8 append to docs/evaluation.md, robustness_analysis.json, 78/78 worker tests passing |
 | 2026-11-01 | Day 40 complete: Threshold Calibration Lock & Test Suite Consolidation | W6 | Locked empirical operational thresholds (T_auto=0.44, T_review=0.35) in apps/worker/app/config.py & matching.py per C-ML-01/C-ML-02/ADR-005; validation hardening in loader, calibration, ablation, robustness; consolidated 8-section pipeline; 84/84 worker tests passing (0 failures), 156/156 web tests passing |
 | 2026-11-01 | Week 6 complete — `git tag week-6` | W6 | All 7 days of Week 6 completed & certified: Ground truth benchmark, calibration (T_auto=0.44, T_review=0.35 locked), multi-selfie ablation, robustness & fairness (NIST/ISO <=2.0x), evaluation hardening, 9-section docs/evaluation.md, 85/85 worker tests passing, 156/156 web tests passing, tagged week-6 |
+| 2026-11-02 | Day 42 complete: Cross-User Penetration & Security Boundary Testing | W7 | Automated cross-user pentest suite (19_security_cross_user_pentest.sql 21 tests, cross_user_pentest.test.ts 22 tests), worker tests 86-90 (90/90 passing), C-SEC-06 biometric redaction in logger, cross-tenant isolation, 178/178 web tests passing |
 
 
 ---
