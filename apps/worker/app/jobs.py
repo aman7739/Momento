@@ -47,8 +47,10 @@ class JobEngine:
         """
         Atomically claims up to batch_size ready jobs using FOR UPDATE SKIP LOCKED.
         Transitions status from 'queued' -> 'running'.
+        Clamps batch size to [1, 20] per C-ENG-04 and 20261102000000_rate_limiting_hardening.sql.
         """
-        limit = batch_size or settings.WORKER_BATCH_SIZE
+        raw_limit = batch_size or settings.WORKER_BATCH_SIZE
+        limit = min(max(1, raw_limit), 20)
         client = self.get_client()
 
         if client is not None:
@@ -403,10 +405,18 @@ class JobEngine:
                 job["error"] = error_message
                 if job["attempts"] >= attempts_cap:
                     job["status"] = "failed"
-                    return {"success": True, "terminal": True, "status": "failed"}
+                    return {"success": True, "terminal": True, "status": "failed", "attempts": job["attempts"]}
                 else:
                     job["status"] = "queued"
-                    return {"success": True, "terminal": False, "status": "queued"}
+                    backoff_seconds = 30 * (2 ** (job["attempts"] - 1))
+                    job["run_after_seconds"] = backoff_seconds
+                    return {
+                        "success": True,
+                        "terminal": False,
+                        "status": "queued",
+                        "attempts": job["attempts"],
+                        "backoff_seconds": backoff_seconds
+                    }
 
         return {"success": True, "terminal": True}
 

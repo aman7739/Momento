@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 7 — Security, Penetration Testing & Access Boundary Hardening (🔄 In Progress) |
-| **Current Day** | Day 42 complete (Cross-User Penetration Testing & Access Boundary Hardening Certified) |
+| **Current Day** | Day 43 complete (Rate Limiting & Denial-of-Service Defense Verification Certified) |
 | **Git Tag** | `week-6` (Week 7 in progress) |
-| **Last Completed Task** | Day 42: Cross-user penetration test suite testing adversarial scenarios across database RLS, storage boundaries, RPCs, and worker isolation. Created `19_security_cross_user_pentest.sql` (21 pgTAP tests), `apps/web/src/tests/cross_user_pentest.test.ts` (22 unit tests), added Tests 86-90 in worker test runner (90/90 passing), implemented C-SEC-06 biometric redaction in worker logging, and updated THREAT.md security checklist. 178/178 web unit tests passing across 22 suites. |
-| **Next Action** | Day 43: Rate Limiting & Denial-of-Service (DoS) Defense Verification (Join code rate limits, upload burst quotas, worker queue flood resilience) |
+| **Last Completed Task** | Day 43: Rate Limiting & Denial-of-Service (DoS) Defense Verification across join code brute-force protection (C-SEC-05), sliding window expiry, upload batch caps (500 files, C-PERF-01/03), upload client concurrency limits (4 max, C-PERF-01), guest reference selfie bounds ([3, 7], C-PERF-02), and worker queue flood batch claim limits (max 20, C-ENG-04), exponential retry backoff (30s * 2^(attempts-1)), and terminal failure transitions (FM-002). Migration 20261102000000_rate_limiting_hardening.sql, 20_rate_limiting_dos_test.sql (17 pgTAP tests), rate_limiting_dos.test.ts (15 web unit tests, 193/193 total across 23 suites), worker tests 91-95 (95/95 total passing). |
+| **Next Action** | Day 44: Token Expiry, Revocation & Session Security Audit (JWT rotation, signed URL lifetime enforcement, and session boundary verification) |
 | **Blockers** | None |
 
 ---
@@ -23,10 +23,10 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (178/178 passed across 22 test suites) |
+| Web test suite | `npm run test` | ✅ PASS (193/193 passed across 23 test suites) |
 | Vite production build | `npm run build` | ✅ PASS (exit code 0, 1714 modules transformed) |
-| RLS tests | `supabase test db` | ✅ Written (19 pgTAP SQL test suites in `supabase/tests/`) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (90/90 tests passed) |
+| RLS tests | `supabase test db` | ✅ Written (20 pgTAP SQL test suites in `supabase/tests/`) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (95/95 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
@@ -43,7 +43,7 @@
 | Week 4 — Enrollment | ✅ Complete | `week-4` | PASS | Guest selfie enrollment, DPDP notice v1.0, 3-7 selfies upload, ArcFace matching, private gallery, batch download, 100% certified |
 | Week 5 — Review & Deletion | ✅ Complete | `week-5` | PASS | All 7 days complete: Review Queue, Match Moderation, Consent Withdrawal, Event Lifecycle, Retention & Compliance, E2E Certification, Edge Cases Hardening, and Architecture Audit |
 | Week 6 — Evaluation | ✅ Complete | `week-6` | PASS | All 7 days complete: Ground truth benchmark, empirical calibration (T_auto=0.44, T_review=0.35 locked), multi-selfie ablation, robustness & demographic disparity analysis, evaluation framework hardening, full 9-section docs/evaluation.md, 85/85 worker tests passing, 156/156 web tests passing |
-| Week 7 — Security | 🔄 In Progress | — | PASS | Day 42 complete: cross-user penetration testing, RLS boundaries, private storage access controls, C-SEC-06 biometric logging redaction, 178 web tests, 90 worker tests |
+| Week 7 — Security | 🔄 In Progress | — | PASS | Day 42 (Cross-User Pentest) & Day 43 (Rate Limiting & DoS Defense) certified: 193 web tests, 95 worker tests, 20 pgTAP suites, 0 TS errors |
 | Week 8 — Deployment | 🔲 Not started | — | — | Supabase hosted migration, VPS worker daemon, production runbook |
 
 ---
@@ -1212,10 +1212,52 @@
   - 19 pgTAP SQL test suites in `supabase/tests/`
 
 **What was not done:**
-- Day 43 (Rate Limiting & DoS Defense Verification) — scheduled next.
+- None. Day 42 is 100% complete and certified.
 
 **Blockers / Decisions needed:**
-- None. Day 42 is 100% complete and certified. Ready for Day 43.
+- None. Ready for Day 43.
+
+### Day 43 — 2026-11-02
+**What was done:**
+- Automated Rate Limiting & Denial-of-Service (DoS) Defense Verification across database, frontend, and worker layers per C-SEC-05, C-PERF-01, C-PERF-02, C-PERF-03, and FM-002:
+  - **Join Code Brute-Force Rate Limiting (C-SEC-05):**
+    - Migration `supabase/migrations/20261102000000_rate_limiting_hardening.sql`: added `idx_join_attempts_user_window` on `join_attempts (user_id, attempted_at DESC)` and helper function `check_join_rate_limit(p_user_id)` to evaluate 10-minute sliding windows.
+    - Verified that 5 failed join attempts are tracked per 10-minute window, and the 6th attempt is strictly blocked with a 429 error ("Too many failed join attempts. Please try again in 10 minutes.").
+    - Verified that rate-limiting blocks attempts prior to code hash inspection (timing/oracle attack mitigation).
+    - Verified error opacity: rate-limit error messages never leak whether a join code exists.
+    - Verified sliding window expiry: failed attempts older than 10 minutes expire cleanly and restore join capability.
+  - **Photographer Upload Burst Quotas & Concurrency (C-PERF-01, C-PERF-03):**
+    - Verified batch upload size cap of 500 files per upload batch (`runUploadBatch` / `requestUploadSignedUrls`).
+    - Verified upload batch rejection when payload is empty (0 files) or exceeds 500 files.
+    - Verified per-file payload validation rejecting zero-byte files, empty/blank filenames, and non-image MIME types.
+    - Verified client upload concurrency runner (`runUploadBatch`) strictly bounds concurrent workers to `Math.min(Math.max(1, concurrencyLimit), 4)` (never exceeding 4 simultaneous HTTP requests).
+  - **Guest Reference Selfie Bounds (C-PERF-02):**
+    - Verified that `validateSelfieBatch` and enrollment submission strictly enforce the `[3, 7]` bounds.
+    - Verified rejection with explicit error when fewer than 3 selfies provided (e.g. 0, 1, 2).
+    - Verified rejection with explicit error when more than 7 selfies provided (e.g. 8).
+    - Verified maximum selfie file size enforcement (15MB cap per file).
+  - **Worker Queue Flood Resilience & Backoff (C-ENG-04, FM-002):**
+    - Hardened `claim_jobs` in both Postgres RPC (`LEAST(GREATEST(COALESCE(p_batch_size, 4), 1), 20)`) and Python `JobEngine` to clamp any requested batch size to `[1, 20]`.
+    - Verified queue flood behavior: claiming with `batch_size=100` drains in safe chunks of 20 without worker starvation or lock contention.
+    - Verified exponential backoff formula: `fail_job` calculates `run_after` as `30s * 2^(attempts-1)` (attempt 1: 30s, attempt 2: 60s).
+    - Verified terminal job failure transition: when attempts reach maximum cap (3), status transitions terminally to `'failed'` and job is removed from claim queue.
+    - Verified malformed and zero-byte image resilience: zero-byte and corrupted payloads fail gracefully via `fail_job` without process crashes.
+- Built automated test suites:
+  - Database pgTAP Suite: `supabase/tests/20_rate_limiting_dos_test.sql` (17 pgTAP assertions). Total pgTAP test suites: 20.
+  - Web Unit Test Suite: `apps/web/src/tests/rate_limiting_dos.test.ts` (15 unit tests). Total web tests: 193/193 passed across 23 suites.
+  - Worker Unit Test Suite: Added Tests 91–95 in `apps/worker/tests/run_tests.py` covering batch claim clamping, exponential backoff, terminal transition, malformed payloads, and constraints audit. Total worker tests: 95/95 passed.
+- Certified Quality Gates:
+  - Worker unit tests: 95/95 passing (`python apps/worker/tests/run_tests.py`)
+  - Web unit tests: 193/193 passing across 23 test suites (`npm --prefix apps/web run test`)
+  - TypeScript typecheck: 0 errors (`npm --prefix apps/web run typecheck`)
+  - Vite production build: Clean build in 18.62s (`npm --prefix apps/web run build`)
+  - 20 pgTAP SQL test suites in `supabase/tests/`
+
+**What was not done:**
+- Day 44 (Token Expiry, Revocation & Session Security Audit) — scheduled next.
+
+**Blockers / Decisions needed:**
+- None. Day 43 is 100% complete and certified. Ready for Day 44.
 
 ---
 
