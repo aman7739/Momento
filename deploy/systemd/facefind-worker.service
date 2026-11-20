@@ -1,0 +1,53 @@
+# =============================================================================
+# FaceFind Worker Systemd Service Unit (Day 50 / Week 8)
+# High-reliability systemd service unit for bare-metal or VPS Linux deployment.
+# Supports automatic restart, resource throttling, and process isolation.
+# =============================================================================
+
+[Unit]
+Description=FaceFind Background Face Detection & Matching Worker
+Documentation=https://github.com/facefind/facefind/blob/main/docs/vps_worker_runbook.md
+After=network.target network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=facefind
+Group=facefind
+WorkingDirectory=/opt/facefind/apps/worker
+
+# Environment configuration
+EnvironmentFile=/opt/facefind/apps/worker/.env
+Environment=PYTHONUNBUFFERED=1
+Environment=ENVIRONMENT=production
+Environment=INSIGHTFACE_HOME=/home/facefind/.insightface
+
+# Process execution
+ExecStart=/opt/facefind/apps/worker/.venv/bin/uvicorn app.main:app --host 127.0.0.1 --port 8000 --workers 1
+ExecReload=/bin/kill -s HUP $MAINPID
+
+# Graceful shutdown & lifecycle (SIGTERM forwarded, 30s drain before SIGKILL)
+KillMode=mixed
+TimeoutStopSec=30s
+Restart=always
+RestartSec=5s
+
+# Security hardening & non-root isolation
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=read-only
+ReadWritePaths=/home/facefind/.insightface /tmp
+PrivateTmp=true
+
+# Resource quotas (C-PERF-01, C-PERF-05)
+CPUQuota=200%
+MemoryMax=4G
+TasksMax=64
+
+# Standard output and error logging to systemd journal
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=facefind-worker
+
+[Install]
+WantedBy=multi-user.target

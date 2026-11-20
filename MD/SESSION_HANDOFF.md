@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 8 — Deployment, Cloud Infrastructure & Production Runbook (🔄 In Progress) |
-| **Current Day** | Day 49 complete (Cloud Infrastructure Provisioning & Supabase Hosted Migration Configuration Certified) |
+| **Current Day** | Day 50 complete (Production Worker Containerization & VPS Daemon Runbook Certified) |
 | **Git Tag** | `week-7` (Week 8 in progress) |
-| **Last Completed Task** | Day 49: Cloud Infrastructure Provisioning & Supabase Hosted Migration Configuration. Created production environment templates (`apps/web/.env.production.example` and `apps/worker/.env.production.example`) strictly isolating secrets (C-SEC-01, C-SEC-02); authored `scripts/apply_migrations.py` consolidating all 23 migrations into `docs/production_schema.sql` (140KB); authored `scripts/db_preflight.py` executing 8 database pre-flight checks (pgvector, core tables, RLS, triggers, constraints, storage buckets); authored `scripts/deploy_database.sh` deployment runner; created `apps/web/src/tests/deployment_preflight.test.ts` (5 tests, 244/244 total web tests passing across 28 suites); added worker Tests 117–120 (120/120 worker tests passing). |
-| **Next Action** | Day 50: Production Worker Containerization & VPS Daemon Runbook (Dockerfile optimization, systemd service, health probe monitoring, CPU pinning, resource limits) |
+| **Last Completed Task** | Day 50: Production Worker Containerization & VPS Daemon Runbook. Authored `apps/worker/Dockerfile.production` (multi-stage security hardening, unprivileged user `facefind` UID 1000, model directory ownership, `tini` PID 1 signal forwarding, healthcheck `/health`); authored `docker-compose.prod.yml` with resource constraints (2.0 CPU, 4GB RAM per C-PERF-01/05), log rotation (`json-file`, max-size 10MB, max-file 3), persistent volume `facefind-models`, and `no-new-privileges: true`; authored `deploy/systemd/facefind-worker.service` for bare-metal VPS with `CPUQuota=200%`, `MemoryMax=4G`, `Restart=always`, and `TimeoutStopSec=30s`; authored comprehensive operational guide `docs/vps_worker_runbook.md` (sizing, Docker/systemd setup, model pre-warming, health monitoring, incident response); created `apps/web/src/tests/worker_deployment.test.ts` (4 tests, 248/248 total web tests passing across 29 suites); added worker Tests 121–125 (125/125 worker tests passing). |
+| **Next Action** | Day 51: Web Client Production Build, CDN Routing & Vercel/Netlify Deployment Runbook |
 | **Blockers** | None |
 
 ---
@@ -23,10 +23,10 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (244/244 passed across 28 test suites) |
-| Vite production build | `npm run build` | ✅ PASS (exit code 0, 8.32s, 1714 modules transformed) |
+| Web test suite | `npm run test` | ✅ PASS (248/248 passed across 29 test suites) |
+| Vite production build | `npm run build` | ✅ PASS (exit code 0, 7.07s, 1714 modules transformed) |
 | RLS tests | `supabase test db` | ✅ Written (23 pgTAP SQL test suites in `supabase/tests/`) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (120/120 tests passed) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (125/125 tests passed) |
 | Database pre-flight | `python scripts/db_preflight.py` | ✅ PASS (8/8 checks passed, 100.0% score) |
 | Automated security audit | `python scripts/run_security_audit.py` | ✅ PASS (16/16 checks passed, 100.0% score) |
 | Lint | `npm run lint` | ⏳ Planned |
@@ -1486,10 +1486,60 @@
     - Database tests: 23 pgTAP SQL test suites in `supabase/tests/`
 
 **What was not done:**
-- Day 50 (Production Worker Containerization & VPS Daemon Runbook) — scheduled next.
+- Day 50 (Production Worker Containerization & VPS Daemon Runbook) — completed.
 
 **Blockers / Decisions needed:**
-- None. Day 49 is 100% complete and certified. Ready for Day 50.
+- None. Day 49 is 100% complete and certified.
+
+### Day 50 — 2026-11-20
+**What was done:**
+- Production Worker Containerization & VPS Daemon Runbook per C-PERF-01, C-PERF-05, C-ENG-04, C-ENG-05, FM-003, C-SEC-01, C-SEC-02:
+  - **Production Containerfile (`apps/worker/Dockerfile.production`):**
+    - Multi-stage security-hardened container based on `python:3.11.9-slim`.
+    - Dedicated unprivileged application user `facefind` (UID 1000, GID 1000).
+    - `tini` installed and set as `ENTRYPOINT ["/usr/bin/tini", "--"]` for PID 1 signal forwarding and graceful shutdown on SIGTERM/SIGINT.
+    - Automated container healthcheck hitting `http://localhost:8000/health` with 30s interval, 5s timeout, 30s start period, and 3 retries (FM-003).
+    - Pre-created `/home/facefind/.insightface/models` with recursive `facefind:facefind` ownership.
+    - Drops root privileges via `USER facefind` before execution.
+  - **Production Docker Compose Stack (`docker-compose.prod.yml`):**
+    - Container naming: `facefind-worker-prod` building from `apps/worker/Dockerfile.production`.
+    - Resource constraints: strictly caps CPU at 2.0 cores and RAM at 4096MB (`C-PERF-01`, `C-PERF-05`), with reservations at 1.0 CPU and 2048MB RAM.
+    - Log rotation policy: `driver: "json-file"` with `max-size: "10m"` and `max-file: "3"` to prevent disk exhaustion.
+    - Loopback binding: `127.0.0.1:8000:8000` ensures healthcheck probe is internal and isolated from external exposure.
+    - Persistent volume `facefind-models` for caching Buffalo_L ONNX weights (~300MB).
+    - Security opt: `no-new-privileges:true`.
+  - **Bare-Metal VPS Systemd Service Unit (`deploy/systemd/facefind-worker.service`):**
+    - User and group execution identity: `User=facefind`, `Group=facefind`.
+    - Resource quotas: `CPUQuota=200%`, `MemoryMax=4G`, `TasksMax=64`.
+    - Process resilience & lifecycle: `Restart=always`, `RestartSec=5s`, `KillMode=mixed`, `TimeoutStopSec=30s` allowing active jobs 30s drain before termination.
+    - Security sandboxing: `NoNewPrivileges=true`, `ProtectSystem=full`, `ProtectHome=read-only`, `ReadWritePaths=/home/facefind/.insightface /tmp`, `PrivateTmp=true`.
+  - **Production Operations Runbook (`docs/vps_worker_runbook.md`):**
+    - 6 comprehensive sections covering host sizing (Ubuntu 22.04/24.04, 4 vCPU, 8GB RAM), security boundaries, Docker Compose deployment, Systemd native deployment, health monitoring & observability (`/health`), and incident response (OOM killed, stuck jobs, graceful rolling upgrades).
+  - **Web Deployment Test Suite (`apps/web/src/tests/worker_deployment.test.ts`):**
+    - 4 unit tests verifying Dockerfile.production structure, docker-compose.prod.yml resource quotas & logging, systemd service unit quotas & isolation, and runbook operational guide completeness.
+    - Total web unit tests: 248/248 passing across 29 test suites.
+  - **Worker Test Suite Extensions (`apps/worker/tests/run_tests.py`):**
+    - Added Tests 121–125:
+      - Test 121: Production Worker Containerfile specification validation (UID 1000, tini PID 1, healthcheck).
+      - Test 122: Production Docker Compose resource limits (2.0 CPU, 4GB RAM), log rotation, and no-new-privileges.
+      - Test 123: Production Systemd service unit configuration contract (CPUQuota, MemoryMax, restart policy).
+      - Test 124: Production model cache resolution & healthcheck schema contract (`/health` adhering to FM-003).
+      - Test 125: Day 50 worker containerization & VPS runbook constraints audit (`C-PERF-01`, `C-PERF-05`, `C-ENG-04`, `C-ENG-05`, `FM-003`, `C-SEC-01`, `C-SEC-02`).
+    - Total worker unit tests: 125/125 passing.
+  - **Executed Quality Gate Suite:**
+    - Worker unit tests: 125/125 passed (`python apps/worker/tests/run_tests.py`)
+    - Web unit tests: 248/248 passed across 29 suites (`npm --prefix apps/web run test`)
+    - TypeScript typecheck: 0 errors (`npm --prefix apps/web run typecheck`)
+    - Vite production build: Clean build in 7.07s (`npm --prefix apps/web run build`)
+    - Database pre-flight: 8/8 checks passed, 100.0% score (`python scripts/db_preflight.py`)
+    - Automated security audit: 16/16 checks passed, 100.0% score (`python scripts/run_security_audit.py`)
+    - Database tests: 23 pgTAP SQL test suites in `supabase/tests/`
+
+**What was not done:**
+- Day 51 (Web Client Production Build, CDN Routing & Vercel/Netlify Deployment Runbook) — scheduled next.
+
+**Blockers / Decisions needed:**
+- None. Day 50 is 100% complete and certified. Ready for Day 51.
 
 ---
 

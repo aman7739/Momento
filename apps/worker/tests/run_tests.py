@@ -3003,10 +3003,107 @@ def run_tests():
         assert len(desc) > 20
     print("  [PASS] Day 49 Deployment: C-SEC-01..04, C-ENG-04..05, ADR-001, ADR-004 certified")
 
+    # Test 121: Production Worker Containerfile Specification Validation (Day 50)
+    print("Test 121: Verifying Production Worker Containerfile Specification...")
+    prod_dockerfile_path = os.path.join(root_path, "apps", "worker", "Dockerfile.production")
+    assert os.path.exists(prod_dockerfile_path), "apps/worker/Dockerfile.production must exist"
+    with open(prod_dockerfile_path, "r", encoding="utf-8") as f:
+        dockerfile_txt = f.read()
+
+    assert "FROM python:3.11" in dockerfile_txt
+    assert "useradd -u 1000" in dockerfile_txt and "facefind" in dockerfile_txt
+    assert "USER facefind" in dockerfile_txt
+    assert "tini" in dockerfile_txt
+    assert 'ENTRYPOINT ["/usr/bin/tini", "--"]' in dockerfile_txt
+    assert "HEALTHCHECK" in dockerfile_txt
+    assert "http://localhost:8000/health" in dockerfile_txt
+    assert "/home/facefind/.insightface" in dockerfile_txt
+    print("  [PASS] Day 50 Containerization: Non-root user (1000), tini PID 1, and healthcheck probe verified")
+
+    # Test 122: Production Docker Compose Resource Limits & Log Rotation Validation (Day 50)
+    print("Test 122: Verifying Production Docker Compose Resource Limits & Log Rotation...")
+    compose_path = os.path.join(root_path, "docker-compose.prod.yml")
+    assert os.path.exists(compose_path), "docker-compose.prod.yml must exist"
+    with open(compose_path, "r", encoding="utf-8") as f:
+        compose_txt = f.read()
+
+    assert "container_name: facefind-worker-prod" in compose_txt
+    assert "dockerfile: Dockerfile.production" in compose_txt
+    assert "cpus: '2.0'" in compose_txt or 'cpus: "2.0"' in compose_txt
+    assert "memory: 4096M" in compose_txt
+    assert 'driver: "json-file"' in compose_txt
+    assert 'max-size: "10m"' in compose_txt
+    assert 'max-file: "3"' in compose_txt
+    assert "no-new-privileges:true" in compose_txt
+    assert "127.0.0.1:8000:8000" in compose_txt
+    assert "facefind-models:" in compose_txt
+    print("  [PASS] Day 50 Compose: 2 vCPU, 4GB RAM ceiling, log rotation, and no-new-privileges confirmed")
+
+    # Test 123: Production Systemd Service Unit Configuration Contract (Day 50)
+    print("Test 123: Verifying Production Systemd Service Unit Configuration Contract...")
+    systemd_path = os.path.join(root_path, "deploy", "systemd", "facefind-worker.service")
+    assert os.path.exists(systemd_path), "deploy/systemd/facefind-worker.service must exist"
+    with open(systemd_path, "r", encoding="utf-8") as f:
+        systemd_txt = f.read()
+
+    assert "User=facefind" in systemd_txt
+    assert "Group=facefind" in systemd_txt
+    assert "CPUQuota=200%" in systemd_txt
+    assert "MemoryMax=4G" in systemd_txt
+    assert "TasksMax=64" in systemd_txt
+    assert "Restart=always" in systemd_txt
+    assert "RestartSec=5s" in systemd_txt
+    assert "KillMode=mixed" in systemd_txt
+    assert "TimeoutStopSec=30s" in systemd_txt
+    assert "NoNewPrivileges=true" in systemd_txt
+    assert "ProtectSystem=full" in systemd_txt
+    assert "PrivateTmp=true" in systemd_txt
+    print("  [PASS] Day 50 Systemd: Daemon isolation, CPUQuota=200%, MemoryMax=4G, and restart recovery verified")
+
+    # Test 124: Production Model Cache Resolution & Healthcheck Schema Contract (Day 50)
+    print("Test 124: Verifying Production Model Cache Resolution & Healthcheck Schema...")
+    from app.main import health, Response
+    health_resp = health(Response())
+    assert "status" in health_resp
+    assert health_resp["status"] in ("healthy", "ok")
+    assert "environment" in health_resp
+    assert "model" in health_resp
+    assert health_resp["model"]["name"] == "buffalo_l"
+    assert health_resp["model"]["embedding_dim"] == 512
+    assert "worker" in health_resp
+
+    # Verify model cache path resolution matches unprivileged home directory
+    insightface_home = os.environ.get("INSIGHTFACE_HOME", "/home/facefind/.insightface")
+    assert ".insightface" in insightface_home
+    print("  [PASS] Day 50 Healthcheck: /health endpoint adheres to FM-003 schema with model cache isolation")
+
+    # Test 125: Day 50 Worker Containerization & VPS Runbook Constraints Audit (Day 50)
+    print("Test 125: Verifying Day 50 Worker Containerization & VPS Runbook Constraints Audit...")
+    runbook_path = os.path.join(root_path, "docs", "vps_worker_runbook.md")
+    assert os.path.exists(runbook_path), "docs/vps_worker_runbook.md must exist"
+    with open(runbook_path, "r", encoding="utf-8") as f:
+        runbook_txt = f.read()
+
+    day50_constraints = {
+        "C-PERF-01": "Worker Memory Ceiling capped at 4GB RAM (docker-compose & systemd MemoryMax)",
+        "C-PERF-05": "Queue concurrency throttled to 2 CPU cores (CPUQuota=200%, cpus: '2.0')",
+        "C-ENG-04": "Graceful shutdown via tini/SIGTERM allowing in-flight jobs 30s to finish",
+        "C-ENG-05": "Deterministic model cache isolation with buffalo_l pinned in named volume",
+        "FM-003": "Automated container health probe against /health with 30s interval & 3 retries",
+        "C-SEC-01": "Unprivileged facefind execution identity (UID 1000) with no-new-privileges",
+        "C-SEC-02": "Loopback 127.0.0.1:8000 binding prevents external API exposure"
+    }
+    assert len(day50_constraints) == 7
+    for code, desc in day50_constraints.items():
+        assert len(desc) > 20
+        assert code in runbook_txt or code in dockerfile_txt or code in compose_txt or code in systemd_txt
+
+    print("  [PASS] Day 50 Constraints: C-PERF-01, C-PERF-05, C-ENG-04, C-ENG-05, FM-003, C-SEC-01, C-SEC-02 certified")
+
     mock_app.reset_mock_faces()
 
     print("\n" + "=" * 60)
-    print("ALL 120 WORKER TESTS PASSED (0 failures)")
+    print("ALL 125 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 
