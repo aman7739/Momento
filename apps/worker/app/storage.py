@@ -4,13 +4,43 @@ Handles downloading photo originals from Supabase Storage private 'originals' bu
 """
 from typing import Optional, Any, Dict
 from app.config import settings
+from app.logger import get_logger
 
-try:
-    import structlog
-    logger = structlog.get_logger(__name__)
-except ImportError:
-    import logging
-    logger = logging.getLogger(__name__)
+logger = get_logger(__name__)
+
+
+
+def validate_storage_path(storage_path: str) -> bool:
+    """
+    Validates storage paths against path traversal attacks, null bytes, and absolute escapes per C-SEC-04.
+    """
+    if not storage_path or not isinstance(storage_path, str):
+        return False
+    if "\x00" in storage_path or "%00" in storage_path:
+        return False
+
+    normalized = storage_path.replace("\\", "/")
+    if normalized.startswith("/"):
+        return False
+
+    parts = normalized.split("/")
+    for p in parts:
+        if p in ("..", "."):
+            return False
+
+    return True
+
+
+def sanitize_storage_path(storage_path: str) -> str:
+    """
+    Sanitizes storage path by normalizing slashes, trimming leading/trailing slashes,
+    and stripping traversal segments.
+    """
+    if not storage_path:
+        return ""
+    clean = storage_path.replace("\x00", "").replace("%00", "").replace("\\", "/")
+    parts = [p for p in clean.split("/") if p and p not in ("..", ".")]
+    return "/".join(parts)
 
 
 class StorageService:
@@ -40,6 +70,10 @@ class StorageService:
         Downloads photo bytes from Supabase Storage private bucket.
         Path may be 'originals/{event_id}/{photo_id}.ext' or '{event_id}/{photo_id}.ext'.
         """
+        if not validate_storage_path(storage_path):
+            logger.error("path_traversal_attempt_blocked", path=storage_path)
+            raise ValueError(f"Path traversal rejected: unsafe storage path '{storage_path}'")
+
         # Normalize relative path within bucket
         clean_path = storage_path
         if clean_path.startswith(f"{bucket}/"):
@@ -136,6 +170,8 @@ class StorageService:
 
     def put_mock_photo(self, storage_path: str, data: bytes, bucket: str = "originals"):
         """Stores mock photo bytes for unit and integration testing."""
+        if not validate_storage_path(storage_path):
+            raise ValueError(f"Path traversal rejected: unsafe storage path '{storage_path}'")
         clean_path = storage_path
         if clean_path.startswith(f"{bucket}/"):
             clean_path = clean_path[len(bucket) + 1:]
@@ -147,6 +183,10 @@ class StorageService:
         storage_path should typically be '{event_id}/{photo_id}.webp' or 'thumbs/{event_id}/{photo_id}.webp'.
         Returns normalized path: 'thumbs/{event_id}/{photo_id}.webp'.
         """
+        if not validate_storage_path(storage_path):
+            logger.error("path_traversal_attempt_blocked", path=storage_path)
+            raise ValueError(f"Path traversal rejected: unsafe storage path '{storage_path}'")
+
         clean_path = storage_path
         if clean_path.startswith(f"{bucket}/"):
             clean_path = clean_path[len(bucket) + 1:]
@@ -185,6 +225,10 @@ class StorageService:
         """
         Permanently purges all storage objects for an event across originals, thumbs, and selfies (FLOW.md Flow 9).
         """
+        if not validate_storage_path(event_id) or ".." in event_id:
+            logger.error("path_traversal_event_purge_blocked", event_id=event_id)
+            raise ValueError(f"Invalid event_id for storage purge: '{event_id}'")
+
         logger.info("purging_event_storage", event_id=event_id)
         results = {"originals": 0, "thumbs": 0, "selfies": 0, "total": 0}
         buckets = ["originals", "thumbs", "selfies"]

@@ -31,6 +31,45 @@ export const MAX_SIGNED_DOWNLOAD_EXPIRY_SECONDS = 900 // 15 minutes per C-SEC-04
 export const MAX_SIGNED_UPLOAD_EXPIRY_SECONDS = 600 // 10 minutes per C-SEC-04
 
 /**
+ * Validates a storage path against path traversal attacks and illegal characters.
+ * Rejects null bytes, directory traversal sequences (..), backslashes, and leading slashes.
+ */
+export function validateStoragePath(path: string): boolean {
+  if (!path || typeof path !== 'string') return false
+  if (path.includes('\0') || path.includes('%00')) return false
+  if (path.startsWith('/') || path.startsWith('\\')) return false
+
+  // Normalize path separators to forward slash
+  const normalized = path.replace(/\\/g, '/')
+  const segments = normalized.split('/')
+
+  // Reject traversal segments (.. or .)
+  for (const seg of segments) {
+    if (seg === '..' || seg === '.') return false
+  }
+
+  // Safe path character set: letters, digits, underscores, dashes, dots, and slashes
+  const validPathRegex = /^[a-zA-Z0-9_\-\./]+$/
+  return validPathRegex.test(path)
+}
+
+/**
+ * Sanitizes a storage path by normalizing slashes, removing leading/trailing slashes,
+ * and stripping traversal components.
+ */
+export function sanitizeStoragePath(path: string): string {
+  if (!path || typeof path !== 'string') return ''
+  const clean = path
+    .replace(/\0|%00/g, '')
+    .replace(/\\/g, '/')
+    .replace(/\/+/g, '/')
+    .replace(/^\/+|\/+$/g, '')
+
+  const segments = clean.split('/').filter(s => s !== '.' && s !== '..' && s.length > 0)
+  return segments.join('/')
+}
+
+/**
  * Creates a signed upload URL for an authenticated user.
  * Max validity: 10 minutes (600s) clamped per C-SEC-04.
  */
@@ -40,6 +79,13 @@ export async function getSignedUploadUrl(
   expiresIn = MAX_SIGNED_UPLOAD_EXPIRY_SECONDS
 ): Promise<{ url: string | null; error: Error | null }> {
   try {
+    if (!validateStoragePath(path)) {
+      return {
+        url: null,
+        error: new Error(`Invalid storage path: traversal sequences and unsafe characters not permitted (${path})`)
+      }
+    }
+
     const clampedExpiresIn = Math.min(
       Math.max(1, expiresIn),
       MAX_SIGNED_UPLOAD_EXPIRY_SECONDS
@@ -69,6 +115,13 @@ export async function getSignedDownloadUrl(
   expiresIn = MAX_SIGNED_DOWNLOAD_EXPIRY_SECONDS
 ): Promise<{ url: string | null; error: Error | null }> {
   try {
+    if (!validateStoragePath(path)) {
+      return {
+        url: null,
+        error: new Error(`Invalid storage path: traversal sequences and unsafe characters not permitted (${path})`)
+      }
+    }
+
     const clampedExpiresIn = Math.min(
       Math.max(1, expiresIn),
       MAX_SIGNED_DOWNLOAD_EXPIRY_SECONDS
@@ -147,6 +200,13 @@ export async function uploadImageFile(
   contentType?: string
 ): Promise<{ path: string | null; error: Error | null }> {
   try {
+    if (!validateStoragePath(path)) {
+      return {
+        path: null,
+        error: new Error(`Invalid storage path: traversal sequences and unsafe characters not permitted (${path})`)
+      }
+    }
+
     const { data, error } = await supabase.storage.from(bucket).upload(path, file, {
       contentType: contentType || file.type,
       upsert: true

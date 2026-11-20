@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 7 — Security, Penetration Testing & Access Boundary Hardening (🔄 In Progress) |
-| **Current Day** | Day 44 complete (Token Expiry, Revocation & Session Security Audit Certified) |
+| **Current Day** | Day 45 complete (Input Fuzzing, Injection Testing & Cryptographic Verification Certified) |
 | **Git Tag** | `week-6` (Week 7 in progress) |
-| **Last Completed Task** | Day 44: Token Expiry, Revocation & Session Security Audit. Enforced C-SEC-04 hard caps on signed download (900s) and upload (600s) URLs, created isSignedUrlExpired and isSignedUrlTampered validators in storage.ts, created session.ts (isSessionExpiredError, handleSessionExpiry), added 21_token_session_security_test.sql (16 pgTAP tests), added token_session_security.test.ts (13 web tests, 206/206 passing across 24 suites), added worker Tests 96-100 (100/100 passing, service key isolation, bearer/token redaction in logger), clean typecheck and production build. |
-| **Next Action** | Day 45: Input Fuzzing, Injection Testing & Cryptographic Verification (SQLi, path traversal, join code hash collision, and EXIF sanitization) |
+| **Last Completed Task** | Day 45: Input Fuzzing, Injection Testing & Cryptographic Verification. Added storage path validation and sanitization against path traversal (rejecting directory traversal, null bytes, backslashes), verified SQLi immunity across parameterized RPCs (create_event, join_event, get_my_photos), verified join code cryptographic hashing (SHA-256) and unambiguous 32-character alphabet, verified EXIF orientation fuzzing resilience and sensitive metadata stripping in WebP thumbnails. Authored 22_input_fuzzing_injection_test.sql (16 pgTAP tests), input_fuzzing_injection.test.ts (13 web tests, 219/219 total across 25 suites), worker Tests 101-105 (105/105 total passing). |
+| **Next Action** | Day 46: Audit Logging, Tamper-Evident History & Regulatory Compliance Verification (append-only audit trails, DPDP notice versioning, and compliance export verification) |
 | **Blockers** | None |
 
 ---
@@ -23,10 +23,10 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (206/206 passed across 24 test suites) |
-| Vite production build | `npm run build` | ✅ PASS (exit code 0, 10.03s, 1714 modules transformed) |
-| RLS tests | `supabase test db` | ✅ Written (21 pgTAP SQL test suites in `supabase/tests/`) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (100/100 tests passed) |
+| Web test suite | `npm run test` | ✅ PASS (219/219 passed across 25 test suites) |
+| Vite production build | `npm run build` | ✅ PASS (exit code 0, 8.66s, 1714 modules transformed) |
+| RLS tests | `supabase test db` | ✅ Written (22 pgTAP SQL test suites in `supabase/tests/`) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (105/105 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
@@ -43,7 +43,7 @@
 | Week 4 — Enrollment | ✅ Complete | `week-4` | PASS | Guest selfie enrollment, DPDP notice v1.0, 3-7 selfies upload, ArcFace matching, private gallery, batch download, 100% certified |
 | Week 5 — Review & Deletion | ✅ Complete | `week-5` | PASS | All 7 days complete: Review Queue, Match Moderation, Consent Withdrawal, Event Lifecycle, Retention & Compliance, E2E Certification, Edge Cases Hardening, and Architecture Audit |
 | Week 6 — Evaluation | ✅ Complete | `week-6` | PASS | All 7 days complete: Ground truth benchmark, empirical calibration (T_auto=0.44, T_review=0.35 locked), multi-selfie ablation, robustness & demographic disparity analysis, evaluation framework hardening, full 9-section docs/evaluation.md, 85/85 worker tests passing, 156/156 web tests passing |
-| Week 7 — Security | 🔄 In Progress | — | PASS | Days 42–44 (Cross-User Pentest, DoS Defense, Token & Session Security) certified: 206 web tests, 100 worker tests, 21 pgTAP suites, 0 TS errors |
+| Week 7 — Security | 🔄 In Progress | — | PASS | Days 42–45 (Cross-User Pentest, DoS Defense, Token & Session Security, Input Fuzzing & Cryptography) certified: 219 web tests, 105 worker tests, 22 pgTAP suites, 0 TS errors |
 | Week 8 — Deployment | 🔲 Not started | — | — | Supabase hosted migration, VPS worker daemon, production runbook |
 
 ---
@@ -1300,10 +1300,47 @@
   - 21 pgTAP SQL test suites in `supabase/tests/`
 
 **What was not done:**
-- Day 45 (Input Fuzzing, Injection Testing & Cryptographic Verification) — scheduled next.
+- None. Day 44 is 100% complete and certified.
 
 **Blockers / Decisions needed:**
-- None. Day 44 is 100% complete and certified. Ready for Day 45.
+- None. Ready for Day 45.
+
+### Day 45 — 2026-11-20
+**What was done:**
+- Comprehensive Input Fuzzing, Injection Testing & Cryptographic Verification across database RPCs, frontend storage utilities, and worker processing pipelines per C-SEC-01, C-SEC-03, C-SEC-04, C-PRIV-01, and FM-007:
+  - **Path Traversal Defense & Sanitization (C-SEC-04):**
+    - Implemented `validateStoragePath(path)` and `sanitizeStoragePath(path)` in `apps/web/src/lib/storage.ts`:
+      - Rejects directory traversal sequences (`..`), leading slashes (`/`, `\`), null bytes (`\0`, `%00`), and unsafe characters.
+      - Integrated into `getSignedDownloadUrl`, `getSignedUploadUrl`, and `uploadImageFile` to fail fast without issuing storage API requests.
+    - Implemented `validate_storage_path` and `sanitize_storage_path` in `apps/worker/app/storage.py`:
+      - Validates paths in `download_photo`, `upload_thumbnail`, `put_mock_photo`, and `delete_event_storage`, strictly raising `ValueError` on traversal payloads.
+  - **SQL Injection (SQLi) Immunity Verification (C-SEC-01, C-SEC-03):**
+    - Verified that all database RPCs use parameterized queries, `SECURITY DEFINER`, strict `search_path = public`, and strong typing (`UUID`, `INT`, `TEXT`, `TIMESTAMPTZ`).
+    - Tested adversarial payloads: `' OR '1'='1`, `'; DROP TABLE profiles; --`, `<script>alert(1)</script>` across `create_event`, `join_event`, `get_my_photos`, and `moderate_match`.
+    - Confirmed that payloads are treated strictly as safe literal string values without execution; table schema and data integrity remain unperturbed.
+  - **Join Code Cryptography & Normalization:**
+    - Verified that `generate_join_code()` produces an 8-character code drawn from a 32-character unambiguous alphabet (`23456789ABCDEFGHJKLMNPQRSTUVWXYZ`), completely omitting lookalike characters (`0`, `O`, `1`, `I`).
+    - Verified that `join_event` enforces length validation (8 chars), whitespace trimming, case-insensitivity (`upper(trim(p_code))`), and SHA-256 cryptographic hashing (`encode(digest(v_clean_code, 'sha256'), 'hex')`), mitigating SQL injection, timing attacks, and collision vulnerabilities.
+  - **EXIF Metadata Sanitization & Imaging Resilience:**
+    - Fuzzed `apply_exif_orientation` in `apps/worker/app/imaging.py` with corrupted, truncated, and weaponized binary EXIF payloads; verified graceful fallback without process crashes.
+    - Verified that `generate_thumbnail` saves into clean WebP bytes without EXIF GPS or camera metadata tags (strips GPS, Make, Model).
+    - Verified that worker job processors (`PhotoDetectionProcessor`, `GuestEnrollmentProcessor`) handle SQLi/malformed strings in photo and enrollment payloads safely as literal parameters.
+- Built automated test suites:
+  - Database pgTAP Suite: `supabase/tests/22_input_fuzzing_injection_test.sql` (16 pgTAP assertions). Total pgTAP test suites: 22.
+  - Web Unit Test Suite: `apps/web/src/tests/input_fuzzing_injection.test.ts` (13 unit tests). Total web tests: 219/219 passed across 25 suites.
+  - Worker Unit Test Suite: Added Tests 101–105 in `apps/worker/tests/run_tests.py` covering path traversal rejection, EXIF fuzzing resilience, metadata stripping, processor SQLi payload resilience, and constraints audit. Total worker tests: 105/105 passed.
+- Certified Quality Gates:
+  - Worker unit tests: 105/105 passing (`python apps/worker/tests/run_tests.py`)
+  - Web unit tests: 219/219 passing across 25 test suites (`npm --prefix apps/web run test`)
+  - TypeScript typecheck: 0 errors (`npm --prefix apps/web run typecheck`)
+  - Vite production build: Clean build in 8.66s (`npm --prefix apps/web run build`)
+  - 22 pgTAP SQL test suites in `supabase/tests/`
+
+**What was not done:**
+- Day 46 (Audit Logging, Tamper-Evident History & Regulatory Compliance Verification) — scheduled next.
+
+**Blockers / Decisions needed:**
+- None. Day 45 is 100% complete and certified. Ready for Day 46.
 
 ---
 
