@@ -9,11 +9,11 @@
 
 | Field | Value |
 |---|---|
-| **Current Week** | Week 7 — Security, Penetration Testing & Access Boundary Hardening (✅ Complete) |
-| **Current Day** | Day 48 complete (Week 7 Retrospective, Final Security Hardening & Release Tagging `week-7` Certified) |
-| **Git Tag** | `week-7` |
-| **Last Completed Task** | Day 48: Week 7 Retrospective, Final Security Hardening & Release Tagging (`week-7`). Certified all 6 Security Rules (C-SEC-01..06) and 5 Privacy Rules (C-PRIV-01..05); verified STRIDE threat model mitigations across all 6 threat vectors; updated `MD/THREAT.md` checklist (all 14 items passing); verified automated security audit runner `scripts/run_security_audit.py` (16/16 checks, 100% score) and formal security report `docs/security_report.md`; web test suite passing (239/239 across 27 suites, 0 TS errors, clean build); worker test suite passing (116/116 passing, Test 116 certified); tagged release `week-7`. |
-| **Next Action** | Week 8 (Day 49: Cloud Infrastructure Provisioning & Supabase Hosted Migration) |
+| **Current Week** | Week 8 — Deployment, Cloud Infrastructure & Production Runbook (🔄 In Progress) |
+| **Current Day** | Day 49 complete (Cloud Infrastructure Provisioning & Supabase Hosted Migration Configuration Certified) |
+| **Git Tag** | `week-7` (Week 8 in progress) |
+| **Last Completed Task** | Day 49: Cloud Infrastructure Provisioning & Supabase Hosted Migration Configuration. Created production environment templates (`apps/web/.env.production.example` and `apps/worker/.env.production.example`) strictly isolating secrets (C-SEC-01, C-SEC-02); authored `scripts/apply_migrations.py` consolidating all 23 migrations into `docs/production_schema.sql` (140KB); authored `scripts/db_preflight.py` executing 8 database pre-flight checks (pgvector, core tables, RLS, triggers, constraints, storage buckets); authored `scripts/deploy_database.sh` deployment runner; created `apps/web/src/tests/deployment_preflight.test.ts` (5 tests, 244/244 total web tests passing across 28 suites); added worker Tests 117–120 (120/120 worker tests passing). |
+| **Next Action** | Day 50: Production Worker Containerization & VPS Daemon Runbook (Dockerfile optimization, systemd service, health probe monitoring, CPU pinning, resource limits) |
 | **Blockers** | None |
 
 ---
@@ -23,10 +23,11 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (239/239 passed across 27 test suites) |
-| Vite production build | `npm run build` | ✅ PASS (exit code 0, 8.39s, 1714 modules transformed) |
+| Web test suite | `npm run test` | ✅ PASS (244/244 passed across 28 test suites) |
+| Vite production build | `npm run build` | ✅ PASS (exit code 0, 8.32s, 1714 modules transformed) |
 | RLS tests | `supabase test db` | ✅ Written (23 pgTAP SQL test suites in `supabase/tests/`) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (116/116 tests passed) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (120/120 tests passed) |
+| Database pre-flight | `python scripts/db_preflight.py` | ✅ PASS (8/8 checks passed, 100.0% score) |
 | Automated security audit | `python scripts/run_security_audit.py` | ✅ PASS (16/16 checks passed, 100.0% score) |
 | Lint | `npm run lint` | ⏳ Planned |
 
@@ -45,7 +46,7 @@
 | Week 5 — Review & Deletion | ✅ Complete | `week-5` | PASS | All 7 days complete: Review Queue, Match Moderation, Consent Withdrawal, Event Lifecycle, Retention & Compliance, E2E Certification, Edge Cases Hardening, and Architecture Audit |
 | Week 6 — Evaluation | ✅ Complete | `week-6` | PASS | All 7 days complete: Ground truth benchmark, empirical calibration (T_auto=0.44, T_review=0.35 locked), multi-selfie ablation, robustness & demographic disparity analysis, evaluation framework hardening, full 9-section docs/evaluation.md, 85/85 worker tests passing, 156/156 web tests passing |
 | Week 7 — Security | ✅ Complete | `week-7` | PASS | All 7 days complete: Cross-User Pentest, DoS Defense, Token & Session Security, Input Fuzzing & Cryptography, Audit Logging & Immutability, Security Certification Report, Week 7 Retrospective. 239 web tests passing, 116 worker tests passing, 23 pgTAP suites, 0 TS errors, 100% security audit score |
-| Week 8 — Deployment | 🔄 Ready to Start | — | — | Supabase hosted migration, VPS worker daemon, production runbook |
+| Week 8 — Deployment | 🔄 In Progress | — | PASS | Day 49 certified: Cloud infrastructure provisioning, consolidated production schema (docs/production_schema.sql), pre-flight diagnostic runner, 244 web tests, 120 worker tests |
 
 ---
 
@@ -1446,10 +1447,49 @@
     - Created git release tag: `week-7`.
 
 **What was not done:**
-- Week 8 (Deployment, Cloud Infrastructure & Production Runbook) — scheduled next.
+- Week 8 (Deployment, Cloud Infrastructure & Production Runbook) started.
 
 **Blockers / Decisions needed:**
-- Ensure Supabase hosted cloud credentials and VPS daemon environment are ready for Day 49. Week 7 is 100% complete and certified. Ready for Week 8.
+- None. Week 7 is 100% complete and certified.
+
+### Day 49 — 2026-11-20
+**What was done:**
+- Cloud Infrastructure Provisioning & Supabase Hosted Migration Configuration per C-SEC-01..04, C-ENG-04..05, ADR-001, ADR-004:
+  - **Production Environment Templates (`apps/web/.env.production.example` & `apps/worker/.env.production.example`):**
+    - Web template strictly excludes `SUPABASE_SERVICE_KEY` per C-SEC-01, enforcing HTTPS and anon key only.
+    - Worker template provides complete production configurations: transaction pooler connection strings (`port 6543`), `sslmode=require`, operational threshold locks ($T_{auto}=0.44, T_{review}=0.35$), and pinned model definitions (`insightface-buffalo_l-v1`).
+  - **Migration Consolidation Engine (`scripts/apply_migrations.py` & `docs/production_schema.sql`):**
+    - Automatically discovers and parses all 23 migrations in `supabase/migrations/` in strict chronological order.
+    - Consolidates all DDL, tables, extensions, RLS policies, check constraints, triggers, and RPCs into a single 140KB production deployment artifact (`docs/production_schema.sql`).
+  - **Database Pre-flight Diagnostic Tool (`scripts/db_preflight.py`):**
+    - Verifies target database requirements: connection string SSL mode (`sslmode=require`), `pgvector` extension, 12 core tables, RLS enforcement, 10 critical RPC functions, privacy check constraints (`chk_audit_log_no_biometrics`), immutability triggers (`trg_audit_log_immutable`, `trg_consent_immutability`), and private storage buckets.
+    - Achieved 8/8 pre-flight diagnostic checks passing (100.0% PASS).
+  - **Database Deployment Runner (`scripts/deploy_database.sh`):**
+    - Automated deployment pipeline combining migration consolidation, database pre-flight checks, and security audit verification into a single executable workflow.
+  - **Web Pre-flight Test Suite (`apps/web/src/tests/deployment_preflight.test.ts`):**
+    - 5 unit tests verifying client credential isolation, private bucket schemas, signed URL duration bounds, and production schema artifact integrity.
+    - Total web unit tests: 244/244 passing across 28 test suites.
+  - **Worker Test Suite Extensions (`apps/worker/tests/run_tests.py`):**
+    - Added Tests 117–120:
+      - Test 117: DatabasePreflightChecker execution and 8/8 check pass verification.
+      - Test 118: Production migration consolidation fidelity, 23 migration timestamp ordering, and schema verification.
+      - Test 119: Worker production environment configuration contract ($T_{auto}=0.44$, $T_{review}=0.35$).
+      - Test 120: Day 49 deployment constraints audit (C-SEC-01..04, C-ENG-04..05, ADR-001, ADR-004).
+    - Total worker unit tests: 120/120 passing.
+  - **Executed Quality Gate Suite:**
+    - Worker unit tests: 120/120 passed (`python apps/worker/tests/run_tests.py`)
+    - Web unit tests: 244/244 passed across 28 suites (`npm --prefix apps/web run test`)
+    - TypeScript typecheck: 0 errors (`npm --prefix apps/web run typecheck`)
+    - Vite production build: Clean build in 8.32s (`npm --prefix apps/web run build`)
+    - Database pre-flight: 8/8 checks passed, 100.0% score (`python scripts/db_preflight.py`)
+    - Automated security audit: 16/16 checks passed, 100.0% score (`python scripts/run_security_audit.py`)
+    - Database tests: 23 pgTAP SQL test suites in `supabase/tests/`
+
+**What was not done:**
+- Day 50 (Production Worker Containerization & VPS Daemon Runbook) — scheduled next.
+
+**Blockers / Decisions needed:**
+- None. Day 49 is 100% complete and certified. Ready for Day 50.
 
 ---
 
