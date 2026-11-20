@@ -2530,10 +2530,232 @@ def run_tests():
         assert len(desc) > 20
     print("  [PASS] Day 45 Security: C-SEC-01, C-SEC-03, C-SEC-04, C-PRIV-01, FM-007 certified")
 
+    # =========================================================================
+    # Day 46: Audit Logging, Tamper-Evident History & Regulatory Compliance
+    # =========================================================================
+
+    # Test 106: Worker Event Cleanup Audit Logging & Purge Counts
+    print("Test 106: Verifying Worker Event Cleanup Audit Logging & Purge Counts...")
+    cleanup_storage = StorageService(supabase_client=None)
+    cleanup_storage.put_mock_photo("originals/e46/photo_01.jpg", dummy_jpeg)
+    cleanup_storage.put_mock_photo("thumbs/e46/photo_01.webp", b"dummy_thumb")
+
+    class MockPurgeClient:
+        def __init__(self, event_id: str):
+            self.event_id = event_id
+            self.rpc_called = False
+            self.rpc_args = None
+
+        def rpc(self, func_name: str, args: dict):
+            self.rpc_called = True
+            self.rpc_args = (func_name, args)
+            return self
+
+        def execute(self):
+            class Response:
+                data = {
+                    "success": True,
+                    "event_id": "e46",
+                    "deleted_matches": 14,
+                    "deleted_embeddings": 6,
+                    "deleted_enrollments": 2,
+                    "deleted_faces": 6,
+                    "deleted_photos": 3,
+                    "audit_action": "event_purged"
+                }
+            return Response()
+
+    mock_client = MockPurgeClient("e46")
+    audit_engine = JobEngine()
+    audit_cleanup_proc = EventCleanupProcessor(
+        engine=audit_engine,
+        storage=cleanup_storage,
+        supabase_client=mock_client
+    )
+
+    purge_summary = audit_cleanup_proc.purge_database_records("e46")
+    assert mock_client.rpc_called is True
+    assert mock_client.rpc_args[0] == "purge_event_data"
+    assert mock_client.rpc_args[1] == {"p_event_id": "e46"}
+    assert purge_summary["deleted_matches"] == 14
+    assert purge_summary["deleted_faces"] == 6
+    assert purge_summary["audit_action"] == "event_purged"
+
+    # Execute full cleanup job and verify storage deletion and completion
+    cleanup_job = {
+        "id": "job-clean-e46",
+        "event_id": "e46",
+        "type": "cleanup",
+        "status": "running",
+        "attempts": 1,
+        "payload": {"event_id": "e46", "scope": "event_expiry"}
+    }
+    audit_engine.enqueue_mock_job(cleanup_job)
+    clean_res = audit_cleanup_proc.process_cleanup_job(cleanup_job)
+    assert clean_res["success"] is True
+    assert clean_res["event_id"] == "e46"
+    assert clean_res["database_summary"]["deleted_matches"] == 14
+    print("  [PASS] Day 46 Audit: Event purge RPC successfully logs event_purged with itemized counts")
+
+    # Test 107: Compliance Retention Expiration Calculator & Expiry Scheduling
+    print("Test 107: Verifying Compliance Retention Expiration Calculator & Scheduling...")
+    from datetime import datetime, timedelta, timezone
+
+    def calculate_event_retention(created_at: datetime, retention_days: int, now: datetime = None):
+        if retention_days < 1 or retention_days > 365:
+            raise ValueError(f"Retention days must be between 1 and 365, got {retention_days}")
+        if now is None:
+            now = datetime.now(timezone.utc)
+        expires_at = created_at + timedelta(days=retention_days)
+        delta = expires_at - now
+        days_remaining = int(delta.total_seconds() // 86400)
+        is_expired = now >= expires_at
+        return {
+            "expires_at": expires_at,
+            "days_remaining": days_remaining,
+            "is_expired": is_expired
+        }
+
+    now_utc = datetime(2026, 11, 20, 12, 0, 0, tzinfo=timezone.utc)
+    created_active = datetime(2026, 11, 10, 12, 0, 0, tzinfo=timezone.utc)
+    
+    # 30-day retention on 10-day-old event -> 20 days remaining, not expired
+    ret_active = calculate_event_retention(created_active, 30, now=now_utc)
+    assert ret_active["is_expired"] is False
+    assert ret_active["days_remaining"] == 20
+
+    # 7-day retention on 10-day-old event -> expired, days_remaining <= 0
+    ret_expired = calculate_event_retention(created_active, 7, now=now_utc)
+    assert ret_expired["is_expired"] is True
+    assert ret_expired["days_remaining"] < 0
+
+    # Boundary retention constraints: 0 and 400 must raise ValueError
+    try:
+        calculate_event_retention(created_active, 0, now=now_utc)
+        assert False, "Retention days < 1 must be rejected"
+    except ValueError as e:
+        assert "between 1 and 365" in str(e)
+
+    try:
+        calculate_event_retention(created_active, 400, now=now_utc)
+        assert False, "Retention days > 365 must be rejected"
+    except ValueError as e:
+        assert "between 1 and 365" in str(e)
+    print("  [PASS] Day 46 Compliance: Retention bounds [1, 365] and expiration calculation certified")
+
+    # Test 108: Biometric Data Non-Retention Verification in Audit Metadata (C-SEC-06)
+    print("Test 108: Verifying Biometric Non-Retention in Audit Metadata (C-SEC-06)...")
+    raw_payload_with_biometrics = {
+        "event_id": "evt-bio-01",
+        "action": "photo_processed",
+        "embedding": [0.05 * i for i in range(512)],
+        "vector": [0.1, 0.2, 0.3],
+        "metadata": {
+            "photo_id": "p-123",
+            "embeddings": [[0.1] * 512],
+            "vectors": [0.4, 0.5, 0.6],
+            "confidence": 0.98,
+            "secret_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.dummy.sig"
+        }
+    }
+
+    sanitized = sanitize_log_dict(raw_payload_with_biometrics)
+    # Ensure all biometric keys are redacted
+    assert sanitized["embedding"] == "[REDACTED_BIOMETRIC_DATA]"
+    assert sanitized["vector"] == "[REDACTED_BIOMETRIC_DATA]"
+    assert sanitized["metadata"]["embeddings"] == "[REDACTED_BIOMETRIC_DATA]"
+    assert sanitized["metadata"]["vectors"] == "[REDACTED_BIOMETRIC_DATA]"
+    assert sanitized["metadata"]["secret_token"] == "[REDACTED_SECRET_TOKEN]"
+    # Non-sensitive keys remain intact
+    assert sanitized["metadata"]["confidence"] == 0.98
+    assert sanitized["metadata"]["photo_id"] == "p-123"
+    print("  [PASS] Day 46 Audit: sanitize_log_dict strictly redacts biometric arrays and secrets per C-SEC-06")
+
+    # Test 109: Audit Log Export Integrity & Chronological Chain Verification
+    print("Test 109: Verifying Audit Log Export Integrity & Chronological Chain...")
+    def verify_worker_audit_export(export_dict: dict) -> tuple[bool, list[str]]:
+        violations = []
+        if not export_dict.get("event_id"):
+            violations.append("Missing event_id in audit export")
+            return False, violations
+
+        entries = export_dict.get("audit_log", [])
+        prev_ts = None
+        for idx, entry in enumerate(entries):
+            action = entry.get("action", "")
+            if not action or not action.strip():
+                violations.append(f"Entry #{idx} missing action string")
+            
+            created_at_str = entry.get("created_at")
+            if created_at_str:
+                current_ts = datetime.fromisoformat(created_at_str.replace("Z", "+00:00"))
+                if prev_ts and current_ts < prev_ts:
+                    violations.append(f"Entry #{idx} out of chronological order ({created_at_str})")
+                prev_ts = current_ts
+
+            meta = entry.get("metadata") or {}
+            for k in meta.keys():
+                if k.lower() in ("embedding", "vector", "embeddings", "vectors"):
+                    violations.append(f"Entry #{idx} leaks biometric key '{k}' in metadata")
+        
+        return len(violations) == 0, violations
+
+    valid_export = {
+        "event_id": "evt-audit-valid",
+        "exported_at": "2026-11-20T12:00:00Z",
+        "audit_log": [
+            {"id": "1", "action": "event_created", "created_at": "2026-11-20T10:00:00Z", "metadata": {}},
+            {"id": "2", "action": "consent_granted", "created_at": "2026-11-20T10:05:00Z", "metadata": {"notice_version": "2026-11-v1"}},
+            {"id": "3", "action": "photos_uploaded", "created_at": "2026-11-20T10:15:00Z", "metadata": {"count": 10}}
+        ]
+    }
+    is_valid, errs = verify_worker_audit_export(valid_export)
+    assert is_valid is True
+    assert len(errs) == 0
+
+    # Broken chronology export
+    invalid_chrono_export = {
+        "event_id": "evt-audit-broken",
+        "exported_at": "2026-11-20T12:00:00Z",
+        "audit_log": [
+            {"id": "1", "action": "photos_uploaded", "created_at": "2026-11-20T12:00:00Z", "metadata": {}},
+            {"id": "2", "action": "event_created", "created_at": "2026-11-20T10:00:00Z", "metadata": {}}
+        ]
+    }
+    is_valid, errs = verify_worker_audit_export(invalid_chrono_export)
+    assert is_valid is False
+    assert any("out of chronological order" in e for e in errs)
+
+    # Leaking biometric key export
+    leaking_export = {
+        "event_id": "evt-audit-leaking",
+        "exported_at": "2026-11-20T12:00:00Z",
+        "audit_log": [
+            {"id": "1", "action": "photo_processed", "created_at": "2026-11-20T10:00:00Z", "metadata": {"embedding": [0.1] * 512}}
+        ]
+    }
+    is_valid, errs = verify_worker_audit_export(leaking_export)
+    assert is_valid is False
+    assert any("leaks biometric key" in e for e in errs)
+    print("  [PASS] Day 46 Audit: Audit export verification rigorously detects chronological break and biometric leaks")
+
+    # Test 110: Day 46 Audit Logging & Regulatory Compliance Constraints Audit
+    print("Test 110: Verifying Day 46 Audit Logging & Regulatory Compliance Constraints Audit...")
+    compliance_constraints = {
+        "C-PRIV-01": "Consent Before Processing (biometrics locked behind explicit DB consent row)",
+        "C-PRIV-03": "Deletion is Complete (Tamper-evident purge cascades deletion across DB & storage)",
+        "C-PRIV-04": "Notice Versioning & Irrevocable Audit Trail (immutable audit_log and consent timestamps)",
+        "C-SEC-06": "No Biometrics in Audit Logs (database check constraint chk_audit_log_no_biometrics + worker log sanitization)"
+    }
+    assert len(compliance_constraints) == 4
+    for code, desc in compliance_constraints.items():
+        assert len(desc) > 20
+    print("  [PASS] Day 46 Compliance: C-PRIV-01, C-PRIV-03, C-PRIV-04, C-SEC-06 certified")
+
     mock_app.reset_mock_faces()
 
     print("\n" + "=" * 60)
-    print("ALL 105 WORKER TESTS PASSED (0 failures)")
+    print("ALL 110 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 

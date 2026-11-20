@@ -146,3 +146,56 @@ export async function exportAuditTrail(
     return { data: null, error }
   }
 }
+
+/**
+ * Verifies that an exported audit trail adheres to compliance rules:
+ * 1. Has non-empty event_id and export timestamp
+ * 2. All records are chronological (sorted by timestamp)
+ * 3. Never contains biometric vectors in metadata (C-SEC-06)
+ */
+export function verifyAuditExportIntegrity(exportResult: ExportAuditTrailResult): {
+  valid: boolean
+  violations: string[]
+} {
+  const violations: string[] = []
+
+  if (!exportResult || !exportResult.event_id) {
+    violations.push('Missing event_id in audit export')
+    return { valid: false, violations }
+  }
+
+  const entries = exportResult.audit_entries || []
+  let prevTimestamp = 0
+
+  for (let i = 0; i < entries.length; i++) {
+    const entry = entries[i]
+    if (!entry) continue
+
+    // 1. Action must not be empty
+    if (!entry.action || entry.action.trim().length === 0) {
+      violations.push(`Entry #${i} missing action string`)
+    }
+
+    // 2. Chronological order check
+    const currentTimestamp = new Date(entry.timestamp).getTime()
+    if (currentTimestamp < prevTimestamp) {
+      violations.push(`Entry #${i} out of chronological order (${entry.timestamp})`)
+    }
+    prevTimestamp = currentTimestamp
+
+    // 3. Metadata check: ensure no biometrics leaked per C-SEC-06
+    if (entry.metadata) {
+      const metaKeys = Object.keys(entry.metadata)
+      for (const k of metaKeys) {
+        if (['embedding', 'vector', 'embeddings', 'vectors'].includes(k.toLowerCase())) {
+          violations.push(`Entry #${i} leaks biometric key '${k}' in metadata`)
+        }
+      }
+    }
+  }
+
+  return {
+    valid: violations.length === 0,
+    violations
+  }
+}

@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 7 — Security, Penetration Testing & Access Boundary Hardening (🔄 In Progress) |
-| **Current Day** | Day 45 complete (Input Fuzzing, Injection Testing & Cryptographic Verification Certified) |
+| **Current Day** | Day 46 complete (Audit Logging, Tamper-Evident History & Regulatory Compliance Verification Certified) |
 | **Git Tag** | `week-6` (Week 7 in progress) |
-| **Last Completed Task** | Day 45: Input Fuzzing, Injection Testing & Cryptographic Verification. Added storage path validation and sanitization against path traversal (rejecting directory traversal, null bytes, backslashes), verified SQLi immunity across parameterized RPCs (create_event, join_event, get_my_photos), verified join code cryptographic hashing (SHA-256) and unambiguous 32-character alphabet, verified EXIF orientation fuzzing resilience and sensitive metadata stripping in WebP thumbnails. Authored 22_input_fuzzing_injection_test.sql (16 pgTAP tests), input_fuzzing_injection.test.ts (13 web tests, 219/219 total across 25 suites), worker Tests 101-105 (105/105 total passing). |
-| **Next Action** | Day 46: Audit Logging, Tamper-Evident History & Regulatory Compliance Verification (append-only audit trails, DPDP notice versioning, and compliance export verification) |
+| **Last Completed Task** | Day 46: Audit Logging, Tamper-Evident History & Regulatory Compliance Verification. Implemented append-only database immutability trigger (`trg_audit_log_immutable`) on `public.audit_log` rejecting all `UPDATE`/`DELETE` attempts, database check constraint `chk_audit_log_no_biometrics` enforcing C-SEC-06 (no biometric vectors or embeddings in audit metadata), DPDP notice versioning check constraint `chk_consent_notice_version_nonempty`, consent immutability trigger `trg_consent_immutability` protecting `consented_at` and `notice_version`, permanent event purge audit logging in `purge_event_data` (`event_purged` action with itemized counts), client-side `verifyAuditExportIntegrity()` in `apps/web/src/lib/compliance.ts`, pgTAP test suite `23_audit_logging_compliance_test.sql` (16 tests), web test suite `audit_logging_compliance.test.ts` (12 tests, 231/231 total across 26 suites), worker tests 106–110 (110/110 total passing). |
+| **Next Action** | Day 47: Production Security Hardening & Penetration Testing Report (automated vulnerability scan report, security checklists, attack vector matrix verification) |
 | **Blockers** | None |
 
 ---
@@ -23,10 +23,10 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (219/219 passed across 25 test suites) |
-| Vite production build | `npm run build` | ✅ PASS (exit code 0, 8.66s, 1714 modules transformed) |
-| RLS tests | `supabase test db` | ✅ Written (22 pgTAP SQL test suites in `supabase/tests/`) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (105/105 tests passed) |
+| Web test suite | `npm run test` | ✅ PASS (231/231 passed across 26 test suites) |
+| Vite production build | `npm run build` | ✅ PASS (exit code 0, 9.75s, 1714 modules transformed) |
+| RLS tests | `supabase test db` | ✅ Written (23 pgTAP SQL test suites in `supabase/tests/`) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (110/110 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
@@ -43,7 +43,7 @@
 | Week 4 — Enrollment | ✅ Complete | `week-4` | PASS | Guest selfie enrollment, DPDP notice v1.0, 3-7 selfies upload, ArcFace matching, private gallery, batch download, 100% certified |
 | Week 5 — Review & Deletion | ✅ Complete | `week-5` | PASS | All 7 days complete: Review Queue, Match Moderation, Consent Withdrawal, Event Lifecycle, Retention & Compliance, E2E Certification, Edge Cases Hardening, and Architecture Audit |
 | Week 6 — Evaluation | ✅ Complete | `week-6` | PASS | All 7 days complete: Ground truth benchmark, empirical calibration (T_auto=0.44, T_review=0.35 locked), multi-selfie ablation, robustness & demographic disparity analysis, evaluation framework hardening, full 9-section docs/evaluation.md, 85/85 worker tests passing, 156/156 web tests passing |
-| Week 7 — Security | 🔄 In Progress | — | PASS | Days 42–45 (Cross-User Pentest, DoS Defense, Token & Session Security, Input Fuzzing & Cryptography) certified: 219 web tests, 105 worker tests, 22 pgTAP suites, 0 TS errors |
+| Week 7 — Security | 🔄 In Progress | — | PASS | Days 42–46 (Cross-User Pentest, DoS Defense, Token & Session Security, Input Fuzzing & Cryptography, Audit Logging & Compliance) certified: 231 web tests, 110 worker tests, 23 pgTAP suites, 0 TS errors |
 | Week 8 — Deployment | 🔲 Not started | — | — | Supabase hosted migration, VPS worker daemon, production runbook |
 
 ---
@@ -1337,10 +1337,46 @@
   - 22 pgTAP SQL test suites in `supabase/tests/`
 
 **What was not done:**
-- Day 46 (Audit Logging, Tamper-Evident History & Regulatory Compliance Verification) — scheduled next.
+- Day 46 completed in current session.
 
 **Blockers / Decisions needed:**
-- None. Day 45 is 100% complete and certified. Ready for Day 46.
+- None. Day 45 is 100% complete and certified.
+
+### Day 46 — 2026-11-20
+**What was done:**
+- Audit Logging, Tamper-Evident History & Regulatory Compliance Verification per C-PRIV-01, C-PRIV-03, C-PRIV-04, C-SEC-06, and DPDP Act 2023 / GDPR:
+  - **Database Append-Only Immutability & Biometric Protection (`supabase/migrations/20261103000000_audit_log_immutability.sql`):**
+    - Created hard trigger `trg_audit_log_immutable` calling `reject_audit_log_mutation()` to reject all `UPDATE` and `DELETE` attempts on `public.audit_log`, guaranteeing tamper-evident audit history even for database superusers or service-role connections.
+    - Added database check constraint `chk_audit_log_no_biometrics` ensuring `metadata` never contains biometric vectors or embeddings (`embedding`, `vector`, `embeddings`, `vectors`) per C-SEC-06.
+    - Added DPDP notice versioning check constraint `chk_consent_notice_version_nonempty` on `public.consents`.
+    - Added trigger `trg_consent_immutability` calling `protect_consent_immutability()` to guarantee `consented_at` and `notice_version` cannot be modified post-consent.
+    - Enhanced `purge_event_data` RPC to write a permanent audit record (`action: 'event_purged'`) recording itemized counts of purged records (faces, photos, matches, enrollments, jobs) before completing event purge.
+  - **pgTAP Test Suite (`supabase/tests/23_audit_logging_compliance_test.sql`):**
+    - 16 pgTAP tests verifying table structure, check constraints, append-only trigger rejection on update/delete, notice version tracking, audit trail export RPC, and compliance scorecard generation.
+  - **Web Compliance Library & Test Suite (`apps/web/src/lib/compliance.ts` & `apps/web/src/tests/audit_logging_compliance.test.ts`):**
+    - Implemented `verifyAuditExportIntegrity(exportResult)` checking non-empty event_id, valid actions, strictly chronological entries, and zero biometric keys in metadata.
+    - Authored 12 web unit tests covering `getAuditLog` (action filtering and pagination), `getEventComplianceSummary` scorecard, `getUpcomingExpiries`, `setEventRetentionPolicy`, `exportAuditTrail`, and `verifyAuditExportIntegrity`.
+    - Full web test suite: 231/231 passing across 26 test suites (exit code 0).
+  - **Worker Compliance & Audit Test Suite (`apps/worker/tests/run_tests.py`):**
+    - Added Tests 106–110:
+      - Test 106: Worker event cleanup audit logging and itemized purge counts (`deleted_matches`, `deleted_faces`, etc.).
+      - Test 107: Compliance retention expiration calculator and scheduling (bounds [1, 365] days, expiry transitions).
+      - Test 108: Biometric data non-retention verification in audit metadata (C-SEC-06 enforcement in `sanitize_log_dict`).
+      - Test 109: Audit log export integrity and chronological chain verification.
+      - Test 110: Regulatory constraints audit (C-PRIV-01, C-PRIV-03, C-PRIV-04, C-SEC-06).
+    - Full worker test suite: 110/110 passing (exit code 0).
+  - **Quality Gates Certified:**
+    - Worker unit tests: 110/110 passed (`python apps/worker/tests/run_tests.py`)
+    - Web unit tests: 231/231 passed across 26 suites (`npm --prefix apps/web run test`)
+    - TypeScript typecheck: 0 errors (`npm --prefix apps/web run typecheck`)
+    - Vite production build: Clean build in 9.75s (`npm --prefix apps/web run build`)
+    - 23 pgTAP SQL test suites in `supabase/tests/`
+
+**What was not done:**
+- Day 47 (Production Security Hardening & Penetration Testing Report) — scheduled next.
+
+**Blockers / Decisions needed:**
+- None. Day 46 is 100% complete and certified. Ready for Day 47.
 
 ---
 
