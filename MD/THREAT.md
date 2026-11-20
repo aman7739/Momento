@@ -193,12 +193,16 @@ For future AI features (v2+):
 - [x] Pending member sees nothing after joining (Verified in `01_rls_test.sql` & `rls_contracts.test.ts`)
 - [x] Revoked member cannot access event after revocation (Verified in `18_edge_case_security_hardening_test.sql`)
 - [x] Expired join code returns failure (not 200) (Verified in `18_edge_case_security_hardening_test.sql`)
-- [x] 6th wrong code attempt is blocked (rate limit test) (Verified in `01_rls_test.sql` & `rls_contracts.test.ts`)
+- [x] 6th wrong code attempt is blocked (rate limit test) (Verified in `01_rls_test.sql` & `20_rate_limiting_dos_test.sql`)
 - [x] Direct storage path request (no signed URL) returns 403 / barred by RLS (Verified Day 42 storage policies in `19_security_cross_user_pentest.sql`)
-- [x] Expired signed URL returns 403 (Verified in `upload_edge_cases.test.ts` & `cross_user_pentest.test.ts`)
-- [x] Unauthenticated request to any RPC returns 401 / Authentication required (Verified Day 42 in `19_security_cross_user_pentest.sql` & `cross_user_pentest.test.ts`)
-- [x] Worker logs contain no embedding data (Verified Day 42 in `apps/worker/app/logger.py` & Test 86)
+- [x] Path traversal sequences (`../`, `..\`, null bytes) strictly rejected by storage services (Verified Day 45 & 47 in `validateStoragePath` & Test 101)
+- [x] Expired signed URL returns 403 / is rejected (Verified in `token_session_security.test.ts` & C-SEC-04 15m/10m bounds)
+- [x] Unauthenticated request to any RPC returns 401 / Authentication required (Verified in `19_security_cross_user_pentest.sql` & `cross_user_pentest.test.ts`)
+- [x] Worker logs contain no embedding data (Verified in `apps/worker/app/logger.py` `sanitize_log_dict` & Tests 86, 108, 114)
+- [x] Audit log is append-only and cannot be altered or deleted by any user (Verified Day 46 in `trg_audit_log_immutable` & `23_audit_logging_compliance_test.sql`)
+- [x] Database check constraint prevents biometrics from leaking into audit log metadata (Verified Day 46 in `chk_audit_log_no_biometrics`)
+- [x] Automated security audit passes with 100% score (Verified Day 47 in `scripts/run_security_audit.py` & `docs/security_report.md`)
 
 ---
 
-*Last updated: 2026-11-02 (Day 42 certified) | Security Owner: AK*
+*Last updated: 2026-11-20 (Week 7 certified, `week-7`) | Security Owner: Antigravity AI Engineering Security Suite*

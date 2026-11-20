@@ -34,7 +34,7 @@
 | Consent withdrawal & data deletion | ✅ Complete (Week 5) |
 | Event lifecycle (close, revoke, expiry, cleanup) | ✅ Complete (Week 5) |
 | Evaluation framework (precision/recall) | ✅ Complete (Week 6) |
-| Security & access control tests | ⏳ Planned (Week 7) |
+| Security & access control tests | ✅ Complete (Week 7, Certified) |
 | Deployment (Supabase hosted + VPS worker) | ⏳ Planned (Week 8) |
 
 ### 2.2 Out of Scope (v1.0 — Do Not Build)

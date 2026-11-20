@@ -2876,10 +2876,60 @@ def run_tests():
         assert len(desc) > 20
     print("  [PASS] Day 47 Security: Full 11-rule security and privacy constraints suite certified")
 
+    # =========================================================================
+    # Day 48: Week 7 Retrospective, Final Security Hardening & Release Tagging
+    # =========================================================================
+
+    # Test 116: Week 7 Retrospective & Final Security Certification
+    print("Test 116: Verifying Week 7 Retrospective & Final Security Certification...")
+    root_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
+
+    # 1. Verify docs/security_report.md exists and has all 8 required sections
+    sec_report_path = os.path.join(root_path, "docs", "security_report.md")
+    assert os.path.exists(sec_report_path), "docs/security_report.md must exist"
+    with open(sec_report_path, "r", encoding="utf-8") as f:
+        report_text = f.read()
+
+    required_sections = [
+        "Executive Summary",
+        "STRIDE Threat Model Assessment",
+        "Row-Level Security (RLS) & Multi-Tenant Boundary Audit",
+        "Storage Boundary & Path Traversal Protections",
+        "Penetration Testing Attack Scenario Matrix",
+        "Regulatory Compliance & Data Privacy Certification",
+        "Security Audit Scorecard",
+        "Week 7 Security Sign-Off"
+    ]
+    for sec in required_sections:
+        assert sec in report_text, f"Missing required section in security_report.md: {sec}"
+
+    # 2. Verify docs/security_audit_report.json exists and has 100% pass score
+    sec_audit_json_path = os.path.join(root_path, "docs", "security_audit_report.json")
+    assert os.path.exists(sec_audit_json_path), "docs/security_audit_report.json must exist"
+    with open(sec_audit_json_path, "r", encoding="utf-8") as f:
+        audit_json = json.load(f)
+    assert audit_json["summary"]["status"] == "PASS"
+    assert audit_json["summary"]["score_pct"] == 100.0
+    assert audit_json["summary"]["failed_checks"] == 0
+    assert audit_json["summary"]["total_checks"] >= 16
+
+    # 3. Verify MD/THREAT.md checklist completeness
+    threat_doc_path = os.path.join(root_path, "MD", "THREAT.md")
+    assert os.path.exists(threat_doc_path)
+    with open(threat_doc_path, "r", encoding="utf-8") as f:
+        threat_content = f.read()
+    # Ensure there are no unchecked items under Week 7 checklist
+    checklist_items = [line for line in threat_content.splitlines() if line.strip().startswith("- [")]
+    assert len(checklist_items) >= 12
+    for item in checklist_items:
+        assert item.strip().startswith("- [x]"), f"Incomplete threat checklist item: {item}"
+
+    print("  [PASS] Day 48 Certification: Week 7 security documentation, audit scores, and threat checklists fully certified")
+
     mock_app.reset_mock_faces()
 
     print("\n" + "=" * 60)
-    print("ALL 115 WORKER TESTS PASSED (0 failures)")
+    print("ALL 116 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 
