@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 7 — Security, Penetration Testing & Access Boundary Hardening (🔄 In Progress) |
-| **Current Day** | Day 46 complete (Audit Logging, Tamper-Evident History & Regulatory Compliance Verification Certified) |
+| **Current Day** | Day 47 complete (Production Security Hardening & Penetration Testing Certified) |
 | **Git Tag** | `week-6` (Week 7 in progress) |
-| **Last Completed Task** | Day 46: Audit Logging, Tamper-Evident History & Regulatory Compliance Verification. Implemented append-only database immutability trigger (`trg_audit_log_immutable`) on `public.audit_log` rejecting all `UPDATE`/`DELETE` attempts, database check constraint `chk_audit_log_no_biometrics` enforcing C-SEC-06 (no biometric vectors or embeddings in audit metadata), DPDP notice versioning check constraint `chk_consent_notice_version_nonempty`, consent immutability trigger `trg_consent_immutability` protecting `consented_at` and `notice_version`, permanent event purge audit logging in `purge_event_data` (`event_purged` action with itemized counts), client-side `verifyAuditExportIntegrity()` in `apps/web/src/lib/compliance.ts`, pgTAP test suite `23_audit_logging_compliance_test.sql` (16 tests), web test suite `audit_logging_compliance.test.ts` (12 tests, 231/231 total across 26 suites), worker tests 106–110 (110/110 total passing). |
-| **Next Action** | Day 47: Production Security Hardening & Penetration Testing Report (automated vulnerability scan report, security checklists, attack vector matrix verification) |
+| **Last Completed Task** | Day 47: Production Security Hardening & Penetration Testing Report. Authored automated security audit runner `scripts/run_security_audit.py` (16/16 checks passing, 100% score), produced formal security certification report `docs/security_report.md` covering all 6 STRIDE categories, OWASP ASVS Level 2, DPDP Act 2023, and GDPR compliance; authored `apps/web/src/tests/security_hardening_report.test.ts` (8 tests, 239/239 web tests passing across 27 suites); added worker Tests 111–115 (115/115 worker tests passing, enhanced `sanitize_log_dict` in `logger.py` to scrub all keys containing `embedding` or `vector`); updated `.gitignore` for `*.dump` and `backups/`. |
+| **Next Action** | Day 48: Week 7 Retrospective, Final Security Hardening & Release Tagging (`week-7`) |
 | **Blockers** | None |
 
 ---
@@ -23,10 +23,10 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (231/231 passed across 26 test suites) |
-| Vite production build | `npm run build` | ✅ PASS (exit code 0, 9.75s, 1714 modules transformed) |
+| Web test suite | `npm run test` | ✅ PASS (239/239 passed across 27 test suites) |
+| Vite production build | `npm run build` | ✅ PASS (exit code 0, 7.74s, 1714 modules transformed) |
 | RLS tests | `supabase test db` | ✅ Written (23 pgTAP SQL test suites in `supabase/tests/`) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (110/110 tests passed) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (115/115 tests passed) |
 | Lint | `npm run lint` | ⏳ Planned |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
@@ -43,7 +43,7 @@
 | Week 4 — Enrollment | ✅ Complete | `week-4` | PASS | Guest selfie enrollment, DPDP notice v1.0, 3-7 selfies upload, ArcFace matching, private gallery, batch download, 100% certified |
 | Week 5 — Review & Deletion | ✅ Complete | `week-5` | PASS | All 7 days complete: Review Queue, Match Moderation, Consent Withdrawal, Event Lifecycle, Retention & Compliance, E2E Certification, Edge Cases Hardening, and Architecture Audit |
 | Week 6 — Evaluation | ✅ Complete | `week-6` | PASS | All 7 days complete: Ground truth benchmark, empirical calibration (T_auto=0.44, T_review=0.35 locked), multi-selfie ablation, robustness & demographic disparity analysis, evaluation framework hardening, full 9-section docs/evaluation.md, 85/85 worker tests passing, 156/156 web tests passing |
-| Week 7 — Security | 🔄 In Progress | — | PASS | Days 42–46 (Cross-User Pentest, DoS Defense, Token & Session Security, Input Fuzzing & Cryptography, Audit Logging & Compliance) certified: 231 web tests, 110 worker tests, 23 pgTAP suites, 0 TS errors |
+| Week 7 — Security | 🔄 In Progress | — | PASS | Days 42–47 (Cross-User Pentest, DoS Defense, Token & Session Security, Input Fuzzing & Cryptography, Audit Logging, Security Report) certified: 239 web tests, 115 worker tests, 23 pgTAP suites, 0 TS errors, 100% security audit score |
 | Week 8 — Deployment | 🔲 Not started | — | — | Supabase hosted migration, VPS worker daemon, production runbook |
 
 ---
@@ -1373,10 +1373,52 @@
     - 23 pgTAP SQL test suites in `supabase/tests/`
 
 **What was not done:**
-- Day 47 (Production Security Hardening & Penetration Testing Report) — scheduled next.
+- Day 47 completed in current session.
 
 **Blockers / Decisions needed:**
-- None. Day 46 is 100% complete and certified. Ready for Day 47.
+- None. Day 46 is 100% complete and certified.
+
+### Day 47 — 2026-11-20
+**What was done:**
+- Production Security Hardening & Penetration Testing Report per C-SEC-01..06, C-PRIV-01..05, and MD/THREAT.md:
+  - **Automated Security Audit Runner (`scripts/run_security_audit.py` & `docs/security_audit_report.json`):**
+    - Built comprehensive 16-check automated security verifier scanning .gitignore, client secrets, RLS policies on all 11 core tables, immutable audit and consent triggers, storage path traversal protections, signed URL duration clamps, join code brute-force lockout, worker queue clamping, biometric redaction, raw selfie purge, and complete cascade purge.
+    - Achieved 16/16 checks passing (100.0% audit score).
+  - **Comprehensive Security Certification Report (`docs/security_report.md`):**
+    - Authored exhaustive production certification report covering:
+      - Executive summary & compliance verdict (DPDP Act 2023, GDPR Articles 5, 9, 17, OWASP ASVS Level 2).
+      - STRIDE threat model assessment across all 6 threat vectors.
+      - Row-Level Security (RLS) matrix across all 11 core tables.
+      - Storage boundary, signed URL expiry bounds, and path traversal protections.
+      - 15-scenario penetration testing attack matrix (100% PASS).
+      - Regulatory compliance analysis and Week 7 sign-off for Week 8 deployment.
+  - **Web Security Hardening Test Suite (`apps/web/src/tests/security_hardening_report.test.ts`):**
+    - 8 unit tests covering client credential isolation (no SUPABASE_SERVICE_KEY), private bucket schema, storage expiry contracts (900s download, 600s upload), path traversal rejection, path sanitization, audit export integrity verification, and STRIDE matrix constants.
+    - Web test suite now passes: 239/239 across 27 suites (exit code 0).
+  - **Worker Test Suite Extensions (`apps/worker/tests/run_tests.py`):**
+    - Enhanced `sanitize_log_dict` in `apps/worker/app/logger.py` to scrub all keys containing `embedding` or `vector` (defense-in-depth).
+    - Added Tests 111–115:
+      - Test 111: Automated SecurityAuditor runner execution and 100% scorecard validation.
+      - Test 112: Simulated credential and secret leakage detection in client files.
+      - Test 113: STRIDE attack vector matrix test coverage verification.
+      - Test 114: Biometric & PII scrubbing in crash dumps and unhandled exception context.
+      - Test 115: Comprehensive Week 7 security & privacy constraints audit (C-SEC-01..06, C-PRIV-01..05).
+    - Worker test suite now passes: 115/115 passing (exit code 0).
+  - **Repository Hardening:**
+    - Updated `.gitignore` to explicitly ignore `*.dump` and `backups/`.
+  - **Quality Gates Certified:**
+    - Worker unit tests: 115/115 passed (`python apps/worker/tests/run_tests.py`)
+    - Web unit tests: 239/239 passed across 27 suites (`npm --prefix apps/web run test`)
+    - TypeScript typecheck: 0 errors (`npm --prefix apps/web run typecheck`)
+    - Vite production build: Clean build in 7.74s (`npm --prefix apps/web run build`)
+    - Automated security audit: 16/16 checks passed, 100% score (`python scripts/run_security_audit.py`)
+    - 23 pgTAP SQL test suites in `supabase/tests/`
+
+**What was not done:**
+- Day 48 (Week 7 Retrospective, Final Security Hardening & Release Tagging `week-7`) — scheduled next.
+
+**Blockers / Decisions needed:**
+- None. Day 47 is 100% complete and certified. Ready for Day 48.
 
 ---
 

@@ -30,6 +30,8 @@ test-photos/
 data/photos/
 data/raw/
 model-files/
+backups/
+*.dump
 *.onnx
 *.pkl
 

@@ -13,7 +13,11 @@ def sanitize_log_dict(d: Dict[str, Any]) -> Dict[str, Any]:
     clean = {}
     for k, v in d.items():
         k_lower = str(k).lower()
-        if k_lower in ("embedding", "vector", "embeddings", "vectors"):
+        if (
+            k_lower in ("embedding", "vector", "embeddings", "vectors")
+            or "embedding" in k_lower
+            or "vector" in k_lower
+        ):
             clean[k] = "[REDACTED_BIOMETRIC_DATA]"
         elif k_lower in ("authorization", "bearer", "token", "access_token", "refresh_token", "apikey", "api_key", "service_key", "secret", "password"):
             clean[k] = "[REDACTED_SECRET]"

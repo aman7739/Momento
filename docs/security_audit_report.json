@@ -1,0 +1,152 @@
+{
+  "timestamp": "2026-11-20T12:00:00Z",
+  "audit_version": "1.0.0",
+  "target": "FaceFind Production Security Hardening",
+  "summary": {
+    "total_checks": 16,
+    "passed_checks": 16,
+    "failed_checks": 0,
+    "score_pct": 100.0,
+    "status": "PASS"
+  },
+  "categories": {
+    "Credential & Secret Isolation (C-SEC-01, C-SEC-02)": {
+      "title": "Credential & Secret Isolation (C-SEC-01, C-SEC-02)",
+      "passed": 2,
+      "failed": 0,
+      "checks": [
+        {
+          "id": "SEC-01-A",
+          "title": ".gitignore Sensitive File Coverage",
+          "passed": true,
+          "details": "All required secret exclusions present in .gitignore"
+        },
+        {
+          "id": "SEC-01-B",
+          "title": "Frontend Client Zero-Secret Leakage",
+          "passed": true,
+          "details": "Zero hardcoded service keys or JWT secrets found in apps/web/src"
+        }
+      ]
+    },
+    "Row-Level Security & Access Boundaries (C-SEC-03)": {
+      "title": "Row-Level Security & Access Boundaries (C-SEC-03)",
+      "passed": 3,
+      "failed": 0,
+      "checks": [
+        {
+          "id": "SEC-03-A",
+          "title": "Row-Level Security Enabled on Core Tables",
+          "passed": true,
+          "details": "All 11 core tables have RLS enabled"
+        },
+        {
+          "id": "SEC-03-B",
+          "title": "Audit Log Append-Only Immutability Trigger",
+          "passed": true,
+          "details": "trg_audit_log_immutable and reject_audit_log_mutation() verified"
+        },
+        {
+          "id": "SEC-03-C",
+          "title": "Consent Record Immutability Trigger",
+          "passed": true,
+          "details": "trg_consent_immutability verified"
+        }
+      ]
+    },
+    "Storage Boundaries & Path Traversal Protections (C-SEC-04)": {
+      "title": "Storage Boundaries & Path Traversal Protections (C-SEC-04)",
+      "passed": 3,
+      "failed": 0,
+      "checks": [
+        {
+          "id": "SEC-04-A",
+          "title": "Web Client Storage Path Traversal Protection",
+          "passed": true,
+          "details": "validateStoragePath and sanitizeStoragePath implemented"
+        },
+        {
+          "id": "SEC-04-B",
+          "title": "Web Client Signed URL Duration Clamping (15m download, 10m upload)",
+          "passed": true,
+          "details": "Max bounds (900s download, 600s upload) strictly clamped"
+        },
+        {
+          "id": "SEC-04-C",
+          "title": "Worker Storage Path Traversal Protection",
+          "passed": true,
+          "details": "validate_storage_path and sanitize_storage_path enforced"
+        }
+      ]
+    },
+    "Denial of Service & Rate Limiting Protections (C-SEC-05)": {
+      "title": "Denial of Service & Rate Limiting Protections (C-SEC-05)",
+      "passed": 2,
+      "failed": 0,
+      "checks": [
+        {
+          "id": "SEC-05-A",
+          "title": "Join Code Brute-Force Rate Limiting (5 attempts / 10m)",
+          "passed": true,
+          "details": "join_attempts table and rate limit enforcement confirmed"
+        },
+        {
+          "id": "SEC-05-B",
+          "title": "Worker Job Batch Claim Clamping (Max 20)",
+          "passed": true,
+          "details": "Worker batch claim strictly clamped between 1 and 20"
+        }
+      ]
+    },
+    "Biometric Privacy & Data Minimization (C-PRIV-01..05, C-SEC-06)": {
+      "title": "Biometric Privacy & Data Minimization (C-PRIV-01..05, C-SEC-06)",
+      "passed": 4,
+      "failed": 0,
+      "checks": [
+        {
+          "id": "PRIV-01-A",
+          "title": "Worker Logger Biometric & Secret Redaction (C-SEC-06)",
+          "passed": true,
+          "details": "sanitize_log_dict scrubs embedding, vector, and secret tokens"
+        },
+        {
+          "id": "PRIV-01-B",
+          "title": "Database Schema Check Constraint: No Biometrics in Audit Logs (C-SEC-06)",
+          "passed": true,
+          "details": "chk_audit_log_no_biometrics constraint verified"
+        },
+        {
+          "id": "PRIV-02-A",
+          "title": "Selfies Purged Post-Enrollment (C-PRIV-02)",
+          "passed": true,
+          "details": "Enrollment processor purges raw selfie files post-embedding"
+        },
+        {
+          "id": "PRIV-03-A",
+          "title": "Tamper-Evident Cascade Purge with Audit Logging (C-PRIV-03)",
+          "passed": true,
+          "details": "purge_event_data cascades deletion and records event_purged audit record"
+        }
+      ]
+    },
+    "STRIDE Threat Matrix Test Coverage": {
+      "title": "STRIDE Threat Matrix Test Coverage",
+      "passed": 2,
+      "failed": 0,
+      "checks": [
+        {
+          "id": "STRIDE-01",
+          "title": "STRIDE Threat Model Complete Coverage (MD/THREAT.md)",
+          "passed": true,
+          "details": "All 6 STRIDE categories documented and mapped to mitigations"
+        },
+        {
+          "id": "STRIDE-02",
+          "title": "Automated pgTAP Security & Isolation Test Suites (>=23 suites)",
+          "passed": true,
+          "details": "Found 23 pgTAP test suites in supabase/tests/"
+        }
+      ]
+    }
+  }
+}
