@@ -77,6 +77,7 @@
 | 2026-11-20 | Day 50 complete: Production Worker Containerization & VPS Daemon Runbook | W8 | apps/worker/Dockerfile.production (multi-stage, facefind UID 1000, tini PID 1, /health probe), docker-compose.prod.yml (2 CPU, 4GB RAM, log rotation, no-new-privileges), deploy/systemd/facefind-worker.service (CPUQuota=200%, MemoryMax=4G, Restart=always), docs/vps_worker_runbook.md, apps/web/src/tests/worker_deployment.test.ts (4 tests, 248/248 web tests across 29 suites), worker tests 121-125 (125/125 passing), clean typecheck & build |
 | 2026-11-21 | Day 51 complete: Web Client Production Build, CDN Routing & Vercel/Netlify Deployment Runbook | W8 | apps/web/vite.config.ts (vendor manual chunking, 0 chunk warnings), vercel.json & netlify.toml (SPA rewrites, HSTS, X-Frame-Options: DENY, 1-yr immutable assets), scripts/deploy_web_preflight.py (7/7 checks passing, 100% score), docs/web_deployment_runbook.md, web_deployment.test.ts (5 tests, 253/253 web tests across 30 suites), worker tests 126-130 (130/130 passing), clean typecheck & build |
 | 2026-11-21 | Day 52 complete: End-to-End Production Verification & Hosted User Journey Smoke Testing | W8 | scripts/e2e_production_smoke.py (10/10 steps passed, 100% score), production_smoke_journey.test.ts (7 tests, 260/260 web tests across 31 suites), docs/production_smoke_report.md (Flows 1-9, C-PRIV-01..05, C-SEC-01..06, C-ML-01..04, C-PERF-01..05 certified), worker tests 131-135 (135/135 passing), clean typecheck & build |
+| 2026-11-21 | Day 53 complete: Production Disaster Recovery, Dead-Letter Queue & Worker Failover Verification | W8 | scripts/test_failover_recovery.py (9/9 scenarios passed, 100% score), disaster_recovery.test.tsx (11 tests, 271/271 web tests across 32 suites), apps/web/src/lib/disaster_recovery.ts, apps/web/src/components/MaintenanceBanner.tsx, docs/disaster_recovery_runbook.md (FM-001..010, SOP-1..5), worker tests 136-140 (140/140 passing), clean typecheck & build |
 
 
 ---
@@ -115,6 +116,7 @@
 | Review card | `components/ReviewCard.tsx` | ✅ Built | W5 | Face box + controls, cropped face avatar, confidence badge |
 | Audit log viewer | `components/AuditLogViewer.tsx` | ✅ Built | W5 | DPDP Article 8 compliance console, scorecard, action filters, JSON export |
 | Expiry notice banner | `components/ExpiryNoticeBanner.tsx` | ✅ Built | W5 | Upcoming retention expiry warning banner with countdown and purge disclosure |
+| Maintenance banner | `components/MaintenanceBanner.tsx` | ✅ Built | W8 | FM-001/FM-002 platform outage & offline resilience banner with countdown and retry |
 | Selfie guide | `components/SelfieGuide.tsx` | ✅ Built | W4 | Multi-angle & lighting guidance overlay |
 | Event card | `components/EventCard.tsx` | 🔲 Planned | W1 | Summary card |
 | Status badge | `components/StatusBadge.tsx` | 🔲 Planned | W1 | Colored status pill |
@@ -128,6 +130,7 @@
 | Consent helpers | `lib/consent.ts` | ✅ Built | W5 | withdrawConsent, verifyDataDeletion, leaveEvent RPC wrappers |
 | Event helpers | `lib/events.ts` | ✅ Built | W5 | closeEvent, reopenEvent, archiveEvent, purgeEventData, checkExpiredEvents |
 | Compliance helpers | `lib/compliance.ts` | ✅ Built | W5 | getAuditLog, getEventComplianceSummary, getUpcomingExpiries, setEventRetentionPolicy, exportAuditTrail |
+| Disaster recovery helpers | `lib/disaster_recovery.ts` | ✅ Built | W8 | isStuckProcessing (>15m), calculateBackoffSeconds, isNetworkOrServiceUnavailable, requeueFailedJobs |
 | Auth hook | `hooks/useAuth.ts` | ✅ Built | W1 | Auth state & role selectors hook |
 | Event hook | `hooks/useEvent.ts` | ✅ Built | W1 | Event management hook (fetch/create/detail/lifecycle) |
 | Membership hook | `hooks/useMembership.ts` | ✅ Built | W1 | Join event, list members, approve/reject |

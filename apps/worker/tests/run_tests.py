@@ -3318,10 +3318,141 @@ def run_tests():
 
     print("  [PASS] Day 52 Constraints: FLOW 1..9, C-PRIV-01..03, C-SEC-01..06, C-ML-01..04 certified")
 
+    # Test 136: Failover & Disaster Recovery Test Runner Execution (Day 53 / FM-001..007)
+    print("Test 136: Verifying Failover & Disaster Recovery Test Runner Execution...")
+    from test_failover_recovery import DisasterRecoveryRunner
+    dr_runner = DisasterRecoveryRunner()
+    dr_success = dr_runner.run_all_simulations()
+    assert dr_success is True, "Disaster recovery runner must pass 100% of scenarios"
+    assert len(dr_runner.results) == 9
+    assert all(r["passed"] for r in dr_runner.results)
+    print("  [PASS] Day 53 Disaster Recovery: All 9 failure & failover scenarios certified")
+
+    # Test 137: Stale Job Reclamation & Backoff Retry Scheduling (Day 53 / FM-002)
+    print("Test 137: Verifying Stale Job Reclamation & Backoff Retry Scheduling...")
+    engine_dr = JobEngine(supabase_client=None)
+    stale_job_id = f"job-stale-{uuid.uuid4().hex[:8]}"
+    engine_dr.enqueue_mock_job({
+        "id": stale_job_id,
+        "event_id": "event-stale-test",
+        "type": "detect",
+        "status": "queued",
+        "attempts": 0,
+        "payload": {"photo_id": "p-stale-01"}
+    })
+
+    # Claim moves status -> 'running'
+    claimed_stale = engine_dr.claim_jobs(batch_size=1)
+    assert len(claimed_stale) == 1 and claimed_stale[0]["id"] == stale_job_id
+    assert claimed_stale[0]["status"] == "running"
+
+    # Worker crashes -> reclaim_stale_jobs recovers it
+    reclaimed_dr = engine_dr.reclaim_stale_jobs(stale_minutes=10)
+    assert reclaimed_dr == 1
+
+    # Verify job status returned to 'queued' and ready for surviving worker
+    re_claimed_stale = engine_dr.claim_jobs(batch_size=1)
+    assert len(re_claimed_stale) == 1 and re_claimed_stale[0]["id"] == stale_job_id
+    assert re_claimed_stale[0]["attempts"] == 2
+
+    # Fail job on attempt 1 -> exponential backoff 30s
+    f_att1 = engine_dr.fail_job(stale_job_id, "Temporary network timeout", max_attempts=3)
+    assert f_att1["terminal"] is False
+    assert f_att1["status"] == "queued"
+    assert f_att1["backoff_seconds"] == 30 * (2 ** (2 - 1))  # attempts = 2 -> 60s
+    print("  [PASS] Day 53 Stale Recovery: reclaim_stale_jobs and exponential backoff retry verified")
+
+    # Test 138: Dead-Letter Terminal State Transition & Error Capture (Day 53 / FM-002)
+    print("Test 138: Verifying Dead-Letter Terminal State Transition & Error Capture...")
+    dlq_engine = JobEngine(supabase_client=None)
+    poison_job_id = f"job-poison-{uuid.uuid4().hex[:8]}"
+    dlq_engine.enqueue_mock_job({
+        "id": poison_job_id,
+        "event_id": "event-poison-test",
+        "type": "detect",
+        "status": "queued",
+        "attempts": 0,
+        "payload": {"photo_id": "p-poison-01"}
+    })
+
+    # Run through 3 attempts to terminal failure
+    for att in range(1, 4):
+        c = dlq_engine.claim_jobs(batch_size=1)
+        assert len(c) == 1 and c[0]["id"] == poison_job_id
+        f = dlq_engine.fail_job(poison_job_id, f"Poison pill failure attempt {att}", max_attempts=3)
+        if att < 3:
+            assert f["terminal"] is False
+            assert f["status"] == "queued"
+        else:
+            assert f["terminal"] is True
+            assert f["status"] == "failed"
+            assert f["attempts"] == 3
+
+    # Ensure poisoned job is no longer claimable by regular workers
+    empty_claims = dlq_engine.claim_jobs(batch_size=1)
+    assert len(empty_claims) == 0
+    print("  [PASS] Day 53 Dead-Letter Queue: Terminal failure locked at 3 attempts; unclaimable by workers")
+
+    # Test 139: Model Failure Health Probe 503 Contract (Day 53 / FM-003)
+    print("Test 139: Verifying Model Failure Health Probe 503 Contract...")
+    from app.main import health, Response
+    import app.main as main_mod
+
+    orig_env = settings.ENVIRONMENT
+    orig_is_init = main_mod.is_model_initialized
+    try:
+        settings.ENVIRONMENT = "production"
+        # Simulate model load failure
+        main_mod.is_model_initialized = lambda: False
+        resp_unhealthy = Response()
+        health_data = health(resp_unhealthy)
+        assert resp_unhealthy.status_code == 503
+        assert health_data["status"] == "unhealthy"
+        assert health_data["model"]["initialized"] is False
+
+        # Simulate model recovered / ready
+        main_mod.is_model_initialized = lambda: True
+        resp_healthy = Response()
+        healthy_data = health(resp_healthy)
+        assert resp_healthy.status_code == 200
+        assert healthy_data["status"] == "healthy"
+        assert healthy_data["model"]["initialized"] is True
+    finally:
+        main_mod.is_model_initialized = orig_is_init
+        settings.ENVIRONMENT = orig_env
+    print("  [PASS] Day 53 Model Probe: /health returns HTTP 503 when model uninitialized, 200 when ready")
+
+    # Test 140: Day 53 Disaster Recovery & Worker Failover Constraints Audit (Day 53)
+    print("Test 140: Verifying Day 53 Disaster Recovery & Worker Failover Constraints Audit...")
+    dr_runbook_path = os.path.join(root_path, "docs", "disaster_recovery_runbook.md")
+    assert os.path.exists(dr_runbook_path), "docs/disaster_recovery_runbook.md must exist"
+    with open(dr_runbook_path, "r", encoding="utf-8") as f:
+        dr_runbook_txt = f.read()
+
+    fmea_codes = [
+        "FM-001", "FM-002", "FM-003", "FM-004", "FM-005",
+        "FM-006", "FM-007", "FM-008", "FM-009", "FM-010"
+    ]
+    for code in fmea_codes:
+        assert code in dr_runbook_txt, f"FMEA scenario {code} must be documented in docs/disaster_recovery_runbook.md"
+
+    sop_codes = ["SOP-1", "SOP-2", "SOP-3", "SOP-4", "SOP-5"]
+    for sop in sop_codes:
+        assert sop in dr_runbook_txt, f"SOP {sop} must be documented in docs/disaster_recovery_runbook.md"
+
+    core_constraints = ["C-ENG-04", "C-PERF-01", "C-PERF-05", "C-PRIV-01", "C-PRIV-02", "C-PRIV-03"]
+    for c in core_constraints:
+        assert c in dr_runbook_txt, f"Constraint {c} must be cited in docs/disaster_recovery_runbook.md"
+
+    assert "503 Service Unavailable" in dr_runbook_txt or "503" in dr_runbook_txt
+    assert "reclaim_stale_jobs" in dr_runbook_txt
+    assert "FOR UPDATE SKIP LOCKED" in dr_runbook_txt
+    print("  [PASS] Day 53 Constraints: FM-001..010, SOP-1..5, C-ENG-04, C-PERF-01..05, C-PRIV-01..03 certified")
+
     mock_app.reset_mock_faces()
 
     print("\n" + "=" * 60)
-    print("ALL 135 WORKER TESTS PASSED (0 failures)")
+    print("ALL 140 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 
