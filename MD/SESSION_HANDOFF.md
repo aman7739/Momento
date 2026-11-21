@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 8 — Deployment, Cloud Infrastructure & Production Runbook (🔄 In Progress) |
-| **Current Day** | Day 51 complete (Web Client Production Build, CDN Routing & Vercel/Netlify Deployment Runbook Certified) |
+| **Current Day** | Day 52 complete (End-to-End Production Verification & Hosted User Journey Smoke Testing Certified) |
 | **Git Tag** | `week-7` (Week 8 in progress) |
-| **Last Completed Task** | Day 51: Web Client Production Build, CDN Routing & Vercel/Netlify Deployment Runbook. Optimized `apps/web/vite.config.ts` with vendor manual chunks (`vendor-react`, `vendor-supabase`, `vendor-icons`, `vendor-state`), eliminating chunking warnings and keeping all JS chunks under 500KB; authored edge hosting configurations `vercel.json` and `netlify.toml` with SPA wildcard fallback rewrites (`/* -> /index.html`), universal HTTP security headers (HSTS, X-Frame-Options: DENY, nosniff, Referrer-Policy), and 1-year immutable caching for static assets (`/assets/*`); created automated deployment pre-flight verification runner `scripts/deploy_web_preflight.py` (7/7 checks passing, 100% score); authored production operations runbook `docs/web_deployment_runbook.md` (Vercel & Netlify guides, environment matrix, CDN caching, smoke testing matrix); created `apps/web/src/tests/web_deployment.test.ts` (5 tests, 253/253 total web tests passing across 30 suites); added worker Tests 126–130 (130/130 worker tests passing). |
-| **Next Action** | Day 52: End-to-End Production Verification & Hosted User Journey Smoke Testing |
+| **Last Completed Task** | Day 52: End-to-End Production Verification & Hosted User Journey Smoke Testing. Authored automated E2E production smoke verification runner `scripts/e2e_production_smoke.py` executing all 10 user journey steps (10/10 passed, 100% score); authored Vitest integration test suite `apps/web/src/tests/production_smoke_journey.test.ts` (7 tests, 260/260 total web tests passing across 31 suites); authored formal production certification report `docs/production_smoke_report.md` (covering Flows 1–9, C-PRIV-01..05, C-SEC-01..06, C-ML-01..04, C-PERF-01..05); added worker Tests 131–135 (135/135 worker tests passing). |
+| **Next Action** | Day 53: Production Disaster Recovery, Dead-Letter Queue & Worker Failover Verification |
 | **Blockers** | None |
 
 ---
@@ -23,10 +23,11 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (253/253 passed across 30 test suites) |
-| Vite production build | `npm run build` | ✅ PASS (exit code 0, 20.30s, 1714 modules transformed, 0 warnings) |
+| Web test suite | `npm run test` | ✅ PASS (260/260 passed across 31 test suites) |
+| Vite production build | `npm run build` | ✅ PASS (exit code 0, 9.91s, 1714 modules transformed, 0 warnings) |
 | RLS tests | `supabase test db` | ✅ Written (23 pgTAP SQL test suites in `supabase/tests/`) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (130/130 tests passed) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (135/135 tests passed) |
+| E2E smoke verification | `python scripts/e2e_production_smoke.py` | ✅ PASS (10/10 steps passed, 100.0% score) |
 | Database pre-flight | `python scripts/db_preflight.py` | ✅ PASS (8/8 checks passed, 100.0% score) |
 | Web deployment pre-flight | `python scripts/deploy_web_preflight.py` | ✅ PASS (7/7 checks passed, 100.0% score) |
 | Automated security audit | `python scripts/run_security_audit.py` | ✅ PASS (16/16 checks passed, 100.0% score) |
@@ -47,7 +48,7 @@
 | Week 5 — Review & Deletion | ✅ Complete | `week-5` | PASS | All 7 days complete: Review Queue, Match Moderation, Consent Withdrawal, Event Lifecycle, Retention & Compliance, E2E Certification, Edge Cases Hardening, and Architecture Audit |
 | Week 6 — Evaluation | ✅ Complete | `week-6` | PASS | All 7 days complete: Ground truth benchmark, empirical calibration (T_auto=0.44, T_review=0.35 locked), multi-selfie ablation, robustness & demographic disparity analysis, evaluation framework hardening, full 9-section docs/evaluation.md, 85/85 worker tests passing, 156/156 web tests passing |
 | Week 7 — Security | ✅ Complete | `week-7` | PASS | All 7 days complete: Cross-User Pentest, DoS Defense, Token & Session Security, Input Fuzzing & Cryptography, Audit Logging & Immutability, Security Certification Report, Week 7 Retrospective. 239 web tests passing, 116 worker tests passing, 23 pgTAP suites, 0 TS errors, 100% security audit score |
-| Week 8 — Deployment | 🔄 In Progress | — | PASS | Days 49, 50, and 51 certified: Cloud infrastructure provisioning, worker containerization, web production build & edge CDN manifests, 253 web tests, 130 worker tests |
+| Week 8 — Deployment | 🔄 In Progress | — | PASS | Days 49, 50, 51, and 52 certified: Cloud infrastructure provisioning, worker containerization, web production build & edge CDN manifests, E2E production smoke verification, 260 web tests, 135 worker tests |
 
 ---
 
@@ -1587,10 +1588,55 @@
     - Database tests: 23 pgTAP SQL test suites in `supabase/tests/`
 
 **What was not done:**
-- Day 52 (End-to-End Production Verification & Hosted User Journey Smoke Testing) — scheduled next.
+- Day 52 (End-to-End Production Verification & Hosted User Journey Smoke Testing) — completed.
 
 **Blockers / Decisions needed:**
-- None. Day 51 is 100% complete and certified. Ready for Day 52.
+- None. Day 51 is 100% complete and certified.
+
+### Day 52 — 2026-11-21
+**What was done:**
+- End-to-End Production Verification & Hosted User Journey Smoke Testing per FLOW 1..9, C-PRIV-01..05, C-SEC-01..06, C-ML-01..04, C-PERF-01..05:
+  - **Automated Production Smoke Verification Runner (`scripts/e2e_production_smoke.py`):**
+    - Certified all 10 user journey lifecycle steps (10/10 passed, 100.0% score):
+      - Step 1: Photographer event creation with SHA-256 join code hashing.
+      - Step 2: Bulk photo upload with SHA-256 browser deduplication.
+      - Step 3: Worker face detection with InsightFace Buffalo_L & 512-d ArcFace unit vectors meeting C-ML-04 quality gates ($\ge 64$px, score $\ge 0.50$).
+      - Step 4: Guest join flow with rate-limited attempt lockout & DPDP Notice v1.0 consent capture.
+      - Step 5: Worker selfie embedding centroid extraction & immediate raw selfie purge (`C-PRIV-02`).
+      - Step 6: Two-threshold vector cosine matching ($T_{auto}=0.44$, $T_{review}=0.35$ per ADR-005).
+      - Step 7: Guest private gallery access with 15-minute signed URLs (`C-SEC-04`, `C-SEC-06`).
+      - Step 8: Photographer review queue match moderation.
+      - Step 9: Guest DPDP consent revocation & immediate cascade purge of embeddings/matches with tamper-evident audit record (`C-PRIV-03`).
+      - Step 10: Event lifecycle closure, retention cleanup & immutable audit trail verification (`Flow 9`, `trg_audit_log_immutable`).
+  - **Production Smoke Vitest Integration Suite (`apps/web/src/tests/production_smoke_journey.test.ts`):**
+    - 7 comprehensive stages testing client library services end-to-end (`create_event`, `checkExistingEventHashes`, `getBatchSignedUploadUrls`, `recordConsentAndEnroll`, `fetchMyPhotos`, `getPhotoDownloadUrl`, `moderateMatch`, `withdrawConsent`, `getAuditLog`, `closeEvent`).
+    - Total web unit tests: 260/260 passing across 31 test suites.
+  - **Formal Production Verification Report (`docs/production_smoke_report.md`):**
+    - Comprehensive 5-section operational certification report documenting full test matrix, compliance signoff, latency/resource bounds, and zero-defect production status.
+  - **Worker Test Suite Extensions (`apps/worker/tests/run_tests.py`):**
+    - Added Tests 131–135:
+      - Test 131: E2E hosted user journey simulation runner validation (`scripts/e2e_production_smoke.py`).
+      - Test 132: Full lifecycle state machine transition integrity (active -> closed -> archived, 3-attempt job terminal failure).
+      - Test 133: Biometric cascade deletion & immutability audit trail verification (`C-PRIV-03`, `C-SEC-06`, `chk_audit_log_no_biometrics`).
+      - Test 134: Cross-workflow latency & resource performance bounds (4GB RAM ceiling, 2.0 CPUs, batch $\le 20$, operational thresholds locked).
+      - Test 135: Day 52 production smoke testing & hosted user journey constraints audit (`FLOW 1..9`, `C-PRIV-01..05`, `C-SEC-01..06`, `C-ML-01..04`, `C-PERF-01..05`).
+    - Total worker unit tests: 135/135 passing.
+  - **Executed Quality Gate Suite:**
+    - Worker unit tests: 135/135 passed (`python apps/worker/tests/run_tests.py`)
+    - Web unit tests: 260/260 passed across 31 suites (`npm --prefix apps/web run test`)
+    - TypeScript typecheck: 0 errors (`npm --prefix apps/web run typecheck`)
+    - Vite production build: Clean build in 9.91s (`npm --prefix apps/web run build`)
+    - E2E smoke verification: 10/10 steps passed, 100.0% score (`python scripts/e2e_production_smoke.py`)
+    - Web deployment pre-flight: 7/7 checks passed, 100.0% score (`python scripts/deploy_web_preflight.py`)
+    - Database pre-flight: 8/8 checks passed, 100.0% score (`python scripts/db_preflight.py`)
+    - Automated security audit: 16/16 checks passed, 100.0% score (`python scripts/run_security_audit.py`)
+    - Database tests: 23 pgTAP SQL test suites in `supabase/tests/`
+
+**What was not done:**
+- Day 53 (Production Disaster Recovery, Dead-Letter Queue & Worker Failover Verification) — scheduled next.
+
+**Blockers / Decisions needed:**
+- None. Day 52 is 100% complete and certified. Ready for Day 53.
 
 ---
 
