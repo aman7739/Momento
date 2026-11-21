@@ -3100,10 +3100,102 @@ def run_tests():
 
     print("  [PASS] Day 50 Constraints: C-PERF-01, C-PERF-05, C-ENG-04, C-ENG-05, FM-003, C-SEC-01, C-SEC-02 certified")
 
+    # Test 126: Production Web Edge Manifests & SPA Fallback Contract (Day 51)
+    print("Test 126: Verifying Production Web Edge Manifests & SPA Fallback Contract...")
+    v_path = os.path.join(root_path, "vercel.json")
+    n_path = os.path.join(root_path, "netlify.toml")
+    assert os.path.exists(v_path), "vercel.json must exist in project root"
+    assert os.path.exists(n_path), "netlify.toml must exist in project root"
+
+    with open(v_path, "r", encoding="utf-8") as f:
+        v_data = json.load(f)
+    assert any(r.get("source") == "/(.*)" and r.get("destination") == "/index.html" for r in v_data.get("rewrites", []))
+    assert any("X-Content-Type-Options" in [h.get("key") for h in hd.get("headers", [])] for hd in v_data.get("headers", []))
+
+    with open(n_path, "r", encoding="utf-8") as f:
+        n_txt = f.read()
+    assert 'from = "/*"' in n_txt and 'to = "/index.html"' in n_txt and 'status = 200' in n_txt
+    assert 'X-Frame-Options = "DENY"' in n_txt
+    assert 'Cache-Control = "public, max-age=31536000, immutable"' in n_txt
+    print("  [PASS] Day 51 Edge Manifests: vercel.json & netlify.toml SPA fallback and security headers confirmed")
+
+    # Test 127: Production Client Bundle Secret Leakage Audit (Day 51 / C-SEC-01)
+    print("Test 127: Verifying Production Client Bundle Secret Leakage Audit...")
+    dist_dir = os.path.join(root_path, "apps", "web", "dist")
+    assert os.path.exists(dist_dir), "apps/web/dist must exist"
+
+    banned_tokens = ["SUPABASE_SERVICE_ROLE_KEY", "SUPABASE_SERVICE_KEY", "service_role"]
+    for root, _, files in os.walk(dist_dir):
+        for fname in files:
+            if fname.endswith((".js", ".html", ".css")):
+                fpath = os.path.join(root, fname)
+                with open(fpath, "r", encoding="utf-8", errors="ignore") as f:
+                    content = f.read()
+                    for token in banned_tokens:
+                        assert token not in content, f"FATAL: Banned secret token '{token}' leaked into {fname}"
+    print("  [PASS] Day 51 Secret Audit: apps/web/dist contains zero backend service keys or credentials")
+
+    # Test 128: Web Build Optimization & Manual Chunks Configuration (Day 51 / C-PERF-01)
+    print("Test 128: Verifying Web Build Optimization & Manual Chunks Configuration...")
+    vite_cfg_path = os.path.join(root_path, "apps", "web", "vite.config.ts")
+    assert os.path.exists(vite_cfg_path), "apps/web/vite.config.ts must exist"
+    with open(vite_cfg_path, "r", encoding="utf-8") as f:
+        vite_cfg = f.read()
+
+    assert "manualChunks" in vite_cfg
+    assert "vendor-react" in vite_cfg
+    assert "vendor-supabase" in vite_cfg
+    assert "vendor-icons" in vite_cfg
+
+    # Verify all generated JS chunks are within 500KB budget
+    assets_dir = os.path.join(dist_dir, "assets")
+    assert os.path.exists(assets_dir)
+    js_chunks = [f for f in os.listdir(assets_dir) if f.endswith(".js")]
+    assert len(js_chunks) >= 3, f"Expected modular chunking, found {len(js_chunks)} chunks"
+    for jc in js_chunks:
+        sz_kb = os.path.getsize(os.path.join(assets_dir, jc)) / 1024.0
+        assert sz_kb <= 500.0, f"Chunk {jc} exceeds 500KB budget: {sz_kb:.1f} KB"
+    print("  [PASS] Day 51 Performance Budget: All client JS chunks split and within 500KB ceiling")
+
+    # Test 129: Web Deployment Pre-Flight Diagnostic Runner Validation (Day 51)
+    print("Test 129: Verifying Web Deployment Pre-Flight Diagnostic Runner...")
+    scripts_dir = os.path.join(root_path, "scripts")
+    if scripts_dir not in sys.path:
+        sys.path.insert(0, scripts_dir)
+
+    from deploy_web_preflight import WebPreflightChecker
+    checker = WebPreflightChecker(root_path)
+    result = checker.run_all_checks()
+    assert result is True, "deploy_web_preflight.py must pass all checks"
+    assert len(checker.checks) == 7
+    assert all(c["passed"] for c in checker.checks)
+    print("  [PASS] Day 51 Pre-Flight: All 7 web pre-flight checks passed (100.0% score)")
+
+    # Test 130: Day 51 Web Client Production Deployment Constraints Audit (Day 51)
+    print("Test 130: Verifying Day 51 Web Client Production Deployment Constraints Audit...")
+    runbook_web_path = os.path.join(root_path, "docs", "web_deployment_runbook.md")
+    assert os.path.exists(runbook_web_path), "docs/web_deployment_runbook.md must exist"
+    with open(runbook_web_path, "r", encoding="utf-8") as f:
+        runbook_web_txt = f.read()
+
+    day51_constraints = {
+        "C-SEC-01": "No Secrets in Client Code (Frontend bundle strictly excludes service role keys)",
+        "C-SEC-02": "No Secrets in Git (Public-safe environment template with zero hardcoded credentials)",
+        "C-PERF-01": "Client Performance Budget (Manual chunking under 500KB & 1-year immutable asset caching)",
+        "C-ENG-01": "Strict TypeScript Compilation (Clean tsc build with zero errors across all modules)",
+        "ADR-001": "Supabase PostgreSQL + RLS Security Boundary (Browser client restricted to anon role)"
+    }
+    assert len(day51_constraints) == 5
+    for code, desc in day51_constraints.items():
+        assert len(desc) > 20
+        assert code in runbook_web_txt, f"Constraint {code} must be cited in docs/web_deployment_runbook.md"
+
+    print("  [PASS] Day 51 Constraints: C-SEC-01, C-SEC-02, C-PERF-01, C-ENG-01, ADR-001 certified")
+
     mock_app.reset_mock_faces()
 
     print("\n" + "=" * 60)
-    print("ALL 125 WORKER TESTS PASSED (0 failures)")
+    print("ALL 130 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 

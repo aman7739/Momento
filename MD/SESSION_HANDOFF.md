@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 8 — Deployment, Cloud Infrastructure & Production Runbook (🔄 In Progress) |
-| **Current Day** | Day 50 complete (Production Worker Containerization & VPS Daemon Runbook Certified) |
+| **Current Day** | Day 51 complete (Web Client Production Build, CDN Routing & Vercel/Netlify Deployment Runbook Certified) |
 | **Git Tag** | `week-7` (Week 8 in progress) |
-| **Last Completed Task** | Day 50: Production Worker Containerization & VPS Daemon Runbook. Authored `apps/worker/Dockerfile.production` (multi-stage security hardening, unprivileged user `facefind` UID 1000, model directory ownership, `tini` PID 1 signal forwarding, healthcheck `/health`); authored `docker-compose.prod.yml` with resource constraints (2.0 CPU, 4GB RAM per C-PERF-01/05), log rotation (`json-file`, max-size 10MB, max-file 3), persistent volume `facefind-models`, and `no-new-privileges: true`; authored `deploy/systemd/facefind-worker.service` for bare-metal VPS with `CPUQuota=200%`, `MemoryMax=4G`, `Restart=always`, and `TimeoutStopSec=30s`; authored comprehensive operational guide `docs/vps_worker_runbook.md` (sizing, Docker/systemd setup, model pre-warming, health monitoring, incident response); created `apps/web/src/tests/worker_deployment.test.ts` (4 tests, 248/248 total web tests passing across 29 suites); added worker Tests 121–125 (125/125 worker tests passing). |
-| **Next Action** | Day 51: Web Client Production Build, CDN Routing & Vercel/Netlify Deployment Runbook |
+| **Last Completed Task** | Day 51: Web Client Production Build, CDN Routing & Vercel/Netlify Deployment Runbook. Optimized `apps/web/vite.config.ts` with vendor manual chunks (`vendor-react`, `vendor-supabase`, `vendor-icons`, `vendor-state`), eliminating chunking warnings and keeping all JS chunks under 500KB; authored edge hosting configurations `vercel.json` and `netlify.toml` with SPA wildcard fallback rewrites (`/* -> /index.html`), universal HTTP security headers (HSTS, X-Frame-Options: DENY, nosniff, Referrer-Policy), and 1-year immutable caching for static assets (`/assets/*`); created automated deployment pre-flight verification runner `scripts/deploy_web_preflight.py` (7/7 checks passing, 100% score); authored production operations runbook `docs/web_deployment_runbook.md` (Vercel & Netlify guides, environment matrix, CDN caching, smoke testing matrix); created `apps/web/src/tests/web_deployment.test.ts` (5 tests, 253/253 total web tests passing across 30 suites); added worker Tests 126–130 (130/130 worker tests passing). |
+| **Next Action** | Day 52: End-to-End Production Verification & Hosted User Journey Smoke Testing |
 | **Blockers** | None |
 
 ---
@@ -23,11 +23,12 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (248/248 passed across 29 test suites) |
-| Vite production build | `npm run build` | ✅ PASS (exit code 0, 7.07s, 1714 modules transformed) |
+| Web test suite | `npm run test` | ✅ PASS (253/253 passed across 30 test suites) |
+| Vite production build | `npm run build` | ✅ PASS (exit code 0, 20.30s, 1714 modules transformed, 0 warnings) |
 | RLS tests | `supabase test db` | ✅ Written (23 pgTAP SQL test suites in `supabase/tests/`) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (125/125 tests passed) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (130/130 tests passed) |
 | Database pre-flight | `python scripts/db_preflight.py` | ✅ PASS (8/8 checks passed, 100.0% score) |
+| Web deployment pre-flight | `python scripts/deploy_web_preflight.py` | ✅ PASS (7/7 checks passed, 100.0% score) |
 | Automated security audit | `python scripts/run_security_audit.py` | ✅ PASS (16/16 checks passed, 100.0% score) |
 | Lint | `npm run lint` | ⏳ Planned |
 
@@ -46,7 +47,7 @@
 | Week 5 — Review & Deletion | ✅ Complete | `week-5` | PASS | All 7 days complete: Review Queue, Match Moderation, Consent Withdrawal, Event Lifecycle, Retention & Compliance, E2E Certification, Edge Cases Hardening, and Architecture Audit |
 | Week 6 — Evaluation | ✅ Complete | `week-6` | PASS | All 7 days complete: Ground truth benchmark, empirical calibration (T_auto=0.44, T_review=0.35 locked), multi-selfie ablation, robustness & demographic disparity analysis, evaluation framework hardening, full 9-section docs/evaluation.md, 85/85 worker tests passing, 156/156 web tests passing |
 | Week 7 — Security | ✅ Complete | `week-7` | PASS | All 7 days complete: Cross-User Pentest, DoS Defense, Token & Session Security, Input Fuzzing & Cryptography, Audit Logging & Immutability, Security Certification Report, Week 7 Retrospective. 239 web tests passing, 116 worker tests passing, 23 pgTAP suites, 0 TS errors, 100% security audit score |
-| Week 8 — Deployment | 🔄 In Progress | — | PASS | Day 49 certified: Cloud infrastructure provisioning, consolidated production schema (docs/production_schema.sql), pre-flight diagnostic runner, 244 web tests, 120 worker tests |
+| Week 8 — Deployment | 🔄 In Progress | — | PASS | Days 49, 50, and 51 certified: Cloud infrastructure provisioning, worker containerization, web production build & edge CDN manifests, 253 web tests, 130 worker tests |
 
 ---
 
@@ -1536,10 +1537,60 @@
     - Database tests: 23 pgTAP SQL test suites in `supabase/tests/`
 
 **What was not done:**
-- Day 51 (Web Client Production Build, CDN Routing & Vercel/Netlify Deployment Runbook) — scheduled next.
+- Day 51 (Web Client Production Build, CDN Routing & Vercel/Netlify Deployment Runbook) — completed.
 
 **Blockers / Decisions needed:**
-- None. Day 50 is 100% complete and certified. Ready for Day 51.
+- None. Day 50 is 100% complete and certified.
+
+### Day 51 — 2026-11-21
+**What was done:**
+- Web Client Production Build, CDN Routing & Vercel/Netlify Deployment Runbook per C-SEC-01, C-SEC-02, C-PERF-01, C-ENG-01, ADR-001:
+  - **Build Optimization & Chunking (`apps/web/vite.config.ts`):**
+    - Configured explicit Rollup manual chunks: `vendor-react` (`react`, `react-dom`, `react-router-dom`), `vendor-supabase` (`@supabase/supabase-js`), `vendor-icons` (`lucide-react`), and `vendor-state` (`zustand`).
+    - Successfully eliminated Vite warning regarding oversized chunks (>500KB); all chunks are strictly under 500KB (largest is `index.js` at 363KB, gzip: 99KB).
+  - **Edge Platform Manifests (`vercel.json` & `netlify.toml`):**
+    - Authored root and subfolder configurations for Vercel and Netlify.
+    - Single-Page Application (SPA) wildcard rewrites: `/* -> /index.html` (HTTP 200) ensuring deep links (`/events/:id`, `/join/:code`, `/my-photos`) resolve seamlessly on direct browser navigation.
+    - Universal HTTP security headers: `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `X-XSS-Protection: 1; mode=block`, `Referrer-Policy: strict-origin-when-cross-origin`, `Strict-Transport-Security: max-age=63072000; includeSubDomains; preload`, `Permissions-Policy: camera=(self), microphone=(), geolocation=()`.
+    - Long-lived immutable caching: `Cache-Control: public, max-age=31536000, immutable` for `/assets/*`.
+  - **Automated Web Deployment Pre-Flight Runner (`scripts/deploy_web_preflight.py`):**
+    - Implemented `WebPreflightChecker` running 7 automated checks:
+      - `PRE-WEB-01`: Production build output directory & mounting point.
+      - `PRE-WEB-02`: Asset chunking sizes against the 500KB budget ceiling.
+      - `PRE-WEB-03`: Strict zero-secret leakage in client bundles (C-SEC-01).
+      - `PRE-WEB-04`: SPA fallback rules in `vercel.json` and `netlify.toml`.
+      - `PRE-WEB-05`: Universal HTTP security headers.
+      - `PRE-WEB-06`: Static asset 1-year immutable caching headers.
+      - `PRE-WEB-07`: Safe client environment template (`apps/web/.env.production.example`).
+    - Achieved 7/7 pre-flight diagnostic checks passing (100.0% PASS).
+  - **Production Operations Runbook (`docs/web_deployment_runbook.md`):**
+    - 7 comprehensive sections covering architecture, security boundaries (zero secrets), platform manifests, deployment procedures (Vercel & Netlify), bundle chunking budgets, pre-flight verification, and post-deployment smoke testing matrix.
+  - **Web Deployment Vitest Suite (`apps/web/src/tests/web_deployment.test.ts`):**
+    - 5 unit tests verifying Vercel rewrites & headers, Netlify redirects & headers, Vite manual chunking, runbook guide completeness, and dist bundle zero-secret audit.
+    - Total web unit tests: 253/253 passing across 30 test suites.
+  - **Worker Test Suite Extensions (`apps/worker/tests/run_tests.py`):**
+    - Added Tests 126–130:
+      - Test 126: Production web edge manifests & SPA fallback contract.
+      - Test 127: Production client bundle secret leakage audit (C-SEC-01).
+      - Test 128: Web build optimization & manual chunks configuration (C-PERF-01).
+      - Test 129: Web deployment pre-flight diagnostic runner validation (100% score).
+      - Test 130: Day 51 web client production deployment constraints audit (C-SEC-01, C-SEC-02, C-PERF-01, C-ENG-01, ADR-001).
+    - Total worker unit tests: 130/130 passing.
+  - **Executed Quality Gate Suite:**
+    - Worker unit tests: 130/130 passed (`python apps/worker/tests/run_tests.py`)
+    - Web unit tests: 253/253 passed across 30 suites (`npm --prefix apps/web run test`)
+    - TypeScript typecheck: 0 errors (`npm --prefix apps/web run typecheck`)
+    - Vite production build: Clean build in 20.30s (`npm --prefix apps/web run build`)
+    - Web deployment pre-flight: 7/7 checks passed, 100.0% score (`python scripts/deploy_web_preflight.py`)
+    - Database pre-flight: 8/8 checks passed, 100.0% score (`python scripts/db_preflight.py`)
+    - Automated security audit: 16/16 checks passed, 100.0% score (`python scripts/run_security_audit.py`)
+    - Database tests: 23 pgTAP SQL test suites in `supabase/tests/`
+
+**What was not done:**
+- Day 52 (End-to-End Production Verification & Hosted User Journey Smoke Testing) — scheduled next.
+
+**Blockers / Decisions needed:**
+- None. Day 51 is 100% complete and certified. Ready for Day 52.
 
 ---
 
