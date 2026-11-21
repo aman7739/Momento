@@ -3628,10 +3628,122 @@ def run_tests():
 
     print("  [PASS] Day 55 Constraints: 6 demo stages, FIND55 code, C-PRIV-01..03, C-SEC-01..05, C-ML-01..02 certified")
 
+    # =========================================================================
+    # WEEK 8: PRODUCTION RELEASE READINESS & v1.0.0 CERTIFICATION (DAY 56 / FINAL POLISH)
+    # =========================================================================
+
+    # Test 151: Release Readiness Audit Execution (Day 56 / scripts/verify_release_readiness.py)
+    print("Test 151: Verifying Release Readiness Audit Execution (scripts/verify_release_readiness.py)...")
+    release_script_path = os.path.join(root_path, "scripts", "verify_release_readiness.py")
+    assert os.path.exists(release_script_path), "scripts/verify_release_readiness.py must exist"
+    from verify_release_readiness import ReleaseReadinessVerifier
+    release_verifier = ReleaseReadinessVerifier(root_path)
+    release_success = release_verifier.run_all_checks()
+    assert release_success is True, "verify_release_readiness.py must pass all 8 release pillars"
+    assert len(release_verifier.checks) == 8
+    assert all(c["passed"] for c in release_verifier.checks)
+    print("  [PASS] Day 56 Release Verifier: All 8 release readiness pillars certified (100.0% score)")
+
+    # Test 152: Root README.md Documentation Structure, Topology & Badge Grid (Day 56)
+    print("Test 152: Verifying Root README.md Structure, Topology & Badge Grid...")
+    readme_path = os.path.join(root_path, "README.md")
+    assert os.path.exists(readme_path), "Root README.md must exist"
+    with open(readme_path, "r", encoding="utf-8") as f:
+        readme_content = f.read()
+
+    readme_badges = [
+        "CI / Build Passing", "Strict TypeScript", "Vitest",
+        "Worker Tests", "pgTAP", "DPDP Act 2023 Compliant", "Non-Commercial Research"
+    ]
+    for b in readme_badges:
+        assert b in readme_content, f"README.md must feature badge '{b}'"
+
+    readme_sections = [
+        "Executive Summary & Core Value Proposition",
+        "Architecture Overview & System Topology",
+        "Dual User Journeys",
+        "Photographer Journey",
+        "Guest Experience",
+        "Machine Learning & Empirical Calibration",
+        "Biometric Privacy & DPDP Compliance",
+        "Quick Start & Local Development",
+        "Testing & Quality Gates",
+        "Production Cloud Deployment",
+        "Engineering Documentation Matrix",
+        "Licensing & Academic Attribution"
+    ]
+    for s in readme_sections:
+        assert s in readme_content, f"README.md must feature section '{s}'"
+
+    assert "flowchart TD" in readme_content or "graph TD" in readme_content, "README.md must feature Mermaid topology"
+    print("  [PASS] Day 56 README: Complete badge grid, Mermaid topology, and 12 core sections verified")
+
+    # Test 153: Version Synchronicity (v1.0.0 in Web & Worker) (Day 56)
+    print("Test 153: Verifying Version Synchronicity across Frontend and Backend...")
+    web_pkg_path = os.path.join(root_path, "apps", "web", "package.json")
+    with open(web_pkg_path, "r", encoding="utf-8") as f:
+        web_pkg_json = json.load(f)
+    assert web_pkg_json.get("version") == "1.0.0", f"Web package version must be 1.0.0, got {web_pkg_json.get('version')}"
+
+    from app.config import settings as worker_settings
+    assert getattr(worker_settings, "APP_VERSION", None) == "1.0.0", "Worker APP_VERSION must be 1.0.0"
+    print("  [PASS] Day 56 Versioning: Synchronized v1.0.0 release tag across apps/web and apps/worker")
+
+    # Test 154: End-to-End 8-Week Production Runbooks & Manifests Matrix (Day 56)
+    print("Test 154: Verifying End-to-End 8-Week Runbooks & Deployment Manifests...")
+    production_docs = [
+        "docs/system_architecture_and_api.md",
+        "docs/web_deployment_runbook.md",
+        "docs/vps_worker_runbook.md",
+        "docs/disaster_recovery_runbook.md",
+        "docs/demo_walkthrough_guide.md",
+        "docs/demo_storyboard.json",
+        "docs/security_report.md",
+        "docs/evaluation.md"
+    ]
+    for doc in production_docs:
+        doc_full = os.path.join(root_path, doc)
+        assert os.path.exists(doc_full), f"Production document {doc} must exist"
+        assert os.path.getsize(doc_full) > 200, f"Production document {doc} must not be empty"
+
+    deployment_manifests = [
+        "vercel.json",
+        "netlify.toml",
+        "docker-compose.prod.yml",
+        "apps/worker/Dockerfile.production"
+    ]
+    for m in deployment_manifests:
+        m_full = os.path.join(root_path, m)
+        assert os.path.exists(m_full), f"Deployment manifest {m} must exist"
+
+    print("  [PASS] Day 56 Manifests: All 8 production documents and 4 deployment manifests confirmed")
+
+    # Test 155: Final Day 56 Release Audit & Architectural Constraint Compliance (v1.0.0 Final)
+    print("Test 155: Verifying Final Day 56 Release Audit & Architectural Constraints Compliance...")
+    constraints_path = os.path.join(root_path, "MD", "CONSTRAINTS.md")
+    with open(constraints_path, "r", encoding="utf-8") as f:
+        c_text = f.read()
+
+    full_constraint_set = [
+        "C-SEC-01", "C-SEC-02", "C-SEC-03", "C-SEC-04", "C-SEC-05", "C-SEC-06",
+        "C-PRIV-01", "C-PRIV-02", "C-PRIV-03", "C-PRIV-04", "C-PRIV-05",
+        "C-ENG-01", "C-ENG-02", "C-ENG-03", "C-ENG-04", "C-ENG-05",
+        "C-ML-01", "C-ML-02", "C-ML-03", "C-ML-04"
+    ]
+    for c in full_constraint_set:
+        assert c in c_text, f"Constraint {c} must be cataloged in CONSTRAINTS.md"
+
+    # Verify locked operational thresholds
+    assert worker_settings.MATCH_AUTO_ACCEPT_THRESHOLD == 0.44
+    assert worker_settings.MATCH_REVIEW_THRESHOLD == 0.35
+    assert worker_settings.MODEL_VERSION == "insightface-buffalo_l-v1"
+
+    print("  [PASS] Day 56 Constraints: All 20 architectural constraints, locked thresholds, and v1.0.0 certified")
+
     mock_app.reset_mock_faces()
 
     print("\n" + "=" * 60)
-    print("ALL 150 WORKER TESTS PASSED (0 failures)")
+    print("ALL 155 WORKER TESTS PASSED (0 failures) — v1.0.0 RELEASE CERTIFIED")
     print("=" * 60)
 
 

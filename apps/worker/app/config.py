@@ -12,6 +12,7 @@ try:
         PORT: int = 8000
         ENVIRONMENT: str = "development"
         LOG_LEVEL: str = "INFO"
+        APP_VERSION: str = "1.0.0"
 
         MODEL_NAME: str = "buffalo_l"
         MODEL_VERSION: str = "insightface-buffalo_l-v1"
@@ -48,6 +49,7 @@ except ImportError:
         PORT: int = int(os.getenv("PORT", "8000"))
         ENVIRONMENT: str = os.getenv("ENVIRONMENT", "development")
         LOG_LEVEL: str = os.getenv("LOG_LEVEL", "INFO")
+        APP_VERSION: str = os.getenv("APP_VERSION", "1.0.0")
 
         MODEL_NAME: str = os.getenv("MODEL_NAME", "buffalo_l")
         MODEL_VERSION: str = os.getenv("MODEL_VERSION", "insightface-buffalo_l-v1")
