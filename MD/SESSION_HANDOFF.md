@@ -10,10 +10,10 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 8 — Deployment, Cloud Infrastructure & Production Runbook (🔄 In Progress) |
-| **Current Day** | Day 53 complete (Production Disaster Recovery, Dead-Letter Queue & Worker Failover Verification Certified) |
+| **Current Day** | Day 54 complete (System Architecture, Database ERD & Production API Documentation Certified) |
 | **Git Tag** | `week-7` (Week 8 in progress) |
-| **Last Completed Task** | Day 53: Production Disaster Recovery, Dead-Letter Queue & Worker Failover Verification. Authored automated disaster recovery runner `scripts/test_failover_recovery.py` simulating 9 FMEA failure scenarios (9/9 passed, 100.0% score); authored Vitest resilience suite `apps/web/src/tests/disaster_recovery.test.tsx` (11 tests, 271/271 total web tests passing across 32 suites); authored client disaster resilience library `apps/web/src/lib/disaster_recovery.ts` and UI component `apps/web/src/components/MaintenanceBanner.tsx`; authored operational runbook `docs/disaster_recovery_runbook.md` (FM-001..010, SOP-1..5); added worker Tests 136–140 (140/140 worker tests passing). |
-| **Next Action** | Day 54: Production Security Hardening, CORS, Rate Limiting & RLS Final Audit |
+| **Last Completed Task** | Day 54: System Architecture, Database ERD & Production API Documentation. Authored comprehensive architectural specification `docs/system_architecture_and_api.md` (topology, 12-table ERD, 25+ RPC catalog, DPDP Section 6/8 compliance, CORS/security boundaries, ML calibration metrics, non-commercial licensing attributions); authored documentation verification runner `scripts/verify_system_docs.py` (7/7 checks passed, 100.0% score); authored Vitest contracts suite `apps/web/src/tests/architecture_spec.test.ts` (5 tests, 276/276 total web tests passing across 33 suites); added worker Tests 141–145 (145/145 worker tests passing). |
+| **Next Action** | Day 55: Production Demo Walkthrough, Visual Storyboard & Interactive Demo Verification |
 | **Blockers** | None |
 
 ---
@@ -23,10 +23,11 @@
 | Gate | Command | Status |
 |---|---|---|
 | TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (271/271 passed across 32 test suites) |
-| Vite production build | `npm run build` | ✅ PASS (clean build, 13.03s, 1714 modules transformed, 0 warnings, all chunks $\le 500$KB) |
+| Web test suite | `npm run test` | ✅ PASS (276/276 passed across 33 test suites) |
+| Vite production build | `npm run build` | ✅ PASS (clean build, 8.54s, 1714 modules transformed, 0 warnings, all chunks $\le 500$KB) |
 | RLS tests | `supabase test db` | ✅ Written (23 pgTAP SQL test suites in `supabase/tests/`) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (140/140 tests passed) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (145/145 tests passed) |
+| Architecture & API docs audit | `python scripts/verify_system_docs.py` | ✅ PASS (7/7 checks passed, 100.0% score) |
 | Failover & disaster recovery | `python scripts/test_failover_recovery.py` | ✅ PASS (9/9 scenarios passed, 100.0% score) |
 | E2E smoke verification | `python scripts/e2e_production_smoke.py` | ✅ PASS (10/10 steps passed, 100.0% score) |
 | Database pre-flight | `python scripts/db_preflight.py` | ✅ PASS (8/8 checks passed, 100.0% score) |
@@ -49,7 +50,7 @@
 | Week 5 — Review & Deletion | ✅ Complete | `week-5` | PASS | All 7 days complete: Review Queue, Match Moderation, Consent Withdrawal, Event Lifecycle, Retention & Compliance, E2E Certification, Edge Cases Hardening, and Architecture Audit |
 | Week 6 — Evaluation | ✅ Complete | `week-6` | PASS | All 7 days complete: Ground truth benchmark, empirical calibration (T_auto=0.44, T_review=0.35 locked), multi-selfie ablation, robustness & demographic disparity analysis, evaluation framework hardening, full 9-section docs/evaluation.md, 85/85 worker tests passing, 156/156 web tests passing |
 | Week 7 — Security | ✅ Complete | `week-7` | PASS | All 7 days complete: Cross-User Pentest, DoS Defense, Token & Session Security, Input Fuzzing & Cryptography, Audit Logging & Immutability, Security Certification Report, Week 7 Retrospective. 239 web tests passing, 116 worker tests passing, 23 pgTAP suites, 0 TS errors, 100% security audit score |
-| Week 8 — Deployment | 🔄 In Progress | — | PASS | Days 49, 50, 51, 52, and 53 certified: Cloud infrastructure provisioning, worker containerization, web production build & edge CDN manifests, E2E production smoke verification, disaster recovery & failover protocol, 271 web tests, 140 worker tests |
+| Week 8 — Deployment | 🔄 In Progress | — | PASS | Days 49, 50, 51, 52, 53, and 54 certified: Cloud infrastructure provisioning, worker containerization, web production build & edge CDN manifests, E2E production smoke verification, disaster recovery & failover protocol, system architecture & API spec, 276 web tests, 145 worker tests |
 
 ---
 
@@ -1693,10 +1694,62 @@
     - Database tests: 23 pgTAP SQL test suites in `supabase/tests/`
 
 **What was not done:**
-- Day 54 (Production Security Hardening, CORS, Rate Limiting & RLS Final Audit) — scheduled next.
+- Day 54 (System Architecture, Database ERD & Production API Documentation) — completed.
 
 **Blockers / Decisions needed:**
 - None. Day 53 is 100% complete and certified. Ready for Day 54.
+
+### Day 54 — 2026-11-21
+**What was done:**
+- System Architecture, Database ERD & Production API Documentation per C-SEC-01..06, C-PRIV-01..05, C-PERF-01..05, C-ENG-01..05:
+  - **Comprehensive Architectural Specification (`docs/system_architecture_and_api.md`):**
+    - 8 comprehensive sections:
+      - Section 1: High-Level Architecture & Topology (Mermaid diagram, Client/Data/Compute tiers, zero-biometric leakage boundary).
+      - Section 2: Database Entity-Relationship Diagram (ERD covering all 12 core tables: `profiles`, `events`, `event_members`, `consents`, `join_attempts`, `photos`, `faces`, `jobs`, `enrollments`, `enrollment_embeddings`, `matches`, `audit_log`, `guest_inquiries`).
+      - Section 3: Production RPC Function Catalog (25+ stored procedures documented with security model, parameters, return types, and auth roles).
+      - Section 4: Biometric Privacy & Legal Compliance (DPDP Act 2023 Section 6/8 compliance, notice versioning, cascade deletion, vector redaction).
+      - Section 5: Security Boundaries, CORS & Rate Limiting (Edge headers, join brute-force lockout 5/10m, worker claim batch clamping $\le 20$, upload concurrency $\le 4$).
+      - Section 6: Empirical ML Evaluation & Calibration Metrics ($T_{auto}=0.44$, $T_{review}=0.35$, PR-AUC 0.9849, ROC-AUC 0.9923, 512-d unit vectors).
+      - Section 7: Known Limitations & Sizing Constraints (Free-tier quotas, CPU inference latency $\approx 120$ms/face).
+      - Section 8: Third-Party Licensing & Non-Commercial Attributions (InsightFace research license, pgvector, Supabase, MIT/ISC stack).
+  - **Automated Documentation Verification Script (`scripts/verify_system_docs.py`):**
+    - 7 automated compliance checks (7/7 passed, 100.0% score):
+      - DOCS-01: System Architecture & Topology Specification.
+      - DOCS-02: Database Entity-Relationship Diagram (12 core tables).
+      - DOCS-03: Production RPC Function Catalog Completeness.
+      - DOCS-04: DPDP Act 2023 & Biometric Privacy Framework.
+      - DOCS-05: Security Boundaries, CORS Headers & Rate Limiting.
+      - DOCS-06: Empirical ML Calibration & Evaluation Metrics.
+      - DOCS-07: Third-Party Licensing & Non-Commercial Disclosures.
+  - **Vitest Architectural Contracts Suite (`apps/web/src/tests/architecture_spec.test.ts`):**
+    - 5 tests verifying domain enums, upload extensions whitelist, edge security headers, and documentation content integrity.
+    - Total web unit tests: 276/276 passing across 33 test suites.
+  - **Worker Test Suite Extensions (`apps/worker/tests/run_tests.py`):**
+    - Added Tests 141–145:
+      - Test 141: Architecture & API documentation verification runner execution (`scripts/verify_system_docs.py`).
+      - Test 142: Database ERD & schema contract synchronicity.
+      - Test 143: Biometric privacy (DPDP v1.0) & non-commercial licensing attributions.
+      - Test 144: Empirical ML calibration & threshold alignment ($T_{auto}=0.44$, $T_{review}=0.35$, 512-d ArcFace).
+      - Test 145: Day 54 architecture, CORS & security boundaries constraints audit.
+    - Total worker unit tests: 145/145 passing.
+  - **Executed Full Quality Gate Suite:**
+    - Worker unit tests: 145/145 passed (`python apps/worker/tests/run_tests.py`)
+    - Web unit tests: 276/276 passed across 33 suites (`npm --prefix apps/web run test`)
+    - TypeScript typecheck: 0 errors (`npm --prefix apps/web run typecheck`)
+    - Vite production build: Clean build in 8.54s (`npm --prefix apps/web run build`)
+    - Architecture docs audit: 7/7 passed, 100.0% score (`python scripts/verify_system_docs.py`)
+    - Failover verification: 9/9 passed, 100.0% score (`python scripts/test_failover_recovery.py`)
+    - E2E smoke verification: 10/10 steps passed, 100.0% score (`python scripts/e2e_production_smoke.py`)
+    - Web deployment pre-flight: 7/7 checks passed, 100.0% score (`python scripts/deploy_web_preflight.py`)
+    - Database pre-flight: 8/8 checks passed, 100.0% score (`python scripts/db_preflight.py`)
+    - Automated security audit: 16/16 checks passed, 100.0% score (`python scripts/run_security_audit.py`)
+    - Database tests: 23 pgTAP SQL test suites in `supabase/tests/`
+
+**What was not done:**
+- Day 55 (Production Demo Walkthrough, Visual Storyboard & Interactive Demo Verification) — scheduled next.
+
+**Blockers / Decisions needed:**
+- None. Day 54 is 100% complete and certified. Ready for Day 55.
 
 ---
 

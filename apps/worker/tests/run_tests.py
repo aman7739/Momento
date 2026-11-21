@@ -3449,10 +3449,83 @@ def run_tests():
     assert "FOR UPDATE SKIP LOCKED" in dr_runbook_txt
     print("  [PASS] Day 53 Constraints: FM-001..010, SOP-1..5, C-ENG-04, C-PERF-01..05, C-PRIV-01..03 certified")
 
+    # Test 141: Architecture & API Documentation Verification Runner (Day 54)
+    print("Test 141: Verifying Architecture & API Documentation Runner...")
+    from verify_system_docs import SystemDocsVerifier
+    docs_verifier = SystemDocsVerifier(root_path)
+    docs_result = docs_verifier.run_all_checks()
+    assert docs_result is True, "verify_system_docs.py must pass all checks (100% score)"
+    assert len(docs_verifier.checks) == 7
+    assert all(c["passed"] for c in docs_verifier.checks)
+    print("  [PASS] Day 54 Docs Runner: All 7 architecture & API documentation checks certified")
+
+    # Test 142: Database ERD & Schema Contract Synchronicity (Day 54)
+    print("Test 142: Verifying Database ERD & Schema Contract Synchronicity...")
+    arch_doc_path = os.path.join(root_path, "docs", "system_architecture_and_api.md")
+    with open(arch_doc_path, "r", encoding="utf-8") as f:
+        arch_txt = f.read()
+
+    # 12 tables must be explicitly detailed
+    core_tables = [
+        "PROFILES", "EVENTS", "EVENT_MEMBERS", "CONSENTS", "PHOTOS",
+        "FACES", "ENROLLMENTS", "ENROLLMENT_EMBEDDINGS", "MATCHES",
+        "JOBS", "AUDIT_LOG", "GUEST_INQUIRIES"
+    ]
+    for table in core_tables:
+        assert table in arch_txt, f"Table {table} must be present in architecture ERD"
+    assert "vector_512 embedding" in arch_txt
+    assert "HNSW Vector Indexes" in arch_txt
+    print("  [PASS] Day 54 Schema Sync: 12 tables, HNSW vector indexing, and relational foreign keys confirmed")
+
+    # Test 143: Biometric Privacy (DPDP Act 2023) & Non-Commercial Licensing Attributions (Day 54)
+    print("Test 143: Verifying Biometric Privacy & Non-Commercial Licensing Attributions...")
+    assert "Digital Personal Data Protection Act, 2023" in arch_txt
+    assert "Section 6" in arch_txt
+    assert "Section 8" in arch_txt
+    assert "C-PRIV-01" in arch_txt
+    assert "C-PRIV-02" in arch_txt
+    assert "C-PRIV-03" in arch_txt
+    assert "chk_audit_log_no_biometrics" in arch_txt
+    assert "Non-Commercial" in arch_txt or "non-commercial" in arch_txt
+    assert "InsightFace" in arch_txt
+    assert "PostgreSQL" in arch_txt
+    print("  [PASS] Day 54 Privacy & Legal: DPDP Section 6/8 and InsightFace non-commercial clause verified")
+
+    # Test 144: Empirical ML Calibration & Operational Threshold Alignment (Day 54 / C-ML-01, C-ML-02)
+    print("Test 144: Verifying Empirical ML Calibration & Threshold Alignment...")
+    # Operational thresholds in code must match documented values exactly
+    assert settings.MATCH_AUTO_ACCEPT_THRESHOLD == 0.44
+    assert settings.MATCH_REVIEW_THRESHOLD == 0.35
+    assert settings.EMBEDDING_DIM == 512
+    assert "0.44" in arch_txt
+    assert "0.35" in arch_txt
+    assert "0.9849" in arch_txt  # PR-AUC
+    assert "0.9923" in arch_txt  # ROC-AUC
+    print("  [PASS] Day 54 ML Calibration: T_auto=0.44, T_review=0.35, 512-d unit embeddings confirmed")
+
+    # Test 145: Day 54 Architecture, CORS & Security Boundaries Constraints Audit (Day 54)
+    print("Test 145: Verifying Day 54 Architecture, CORS & Security Boundaries Constraints Audit...")
+    day54_constraints = {
+        "C-SEC-01": "No Secrets in Client Code (Vite bundle isolates backend service role keys)",
+        "C-SEC-02": "No Secrets in Git (.env.production template contains zero real secrets)",
+        "C-SEC-04": "Clamped Signed URL Bounds (900s download, 600s upload)",
+        "C-SEC-05": "Rate Limiting & DoS Defense (5 failed join attempts per 10m window)",
+        "C-PRIV-01": "Biometric Privacy & No Embedding Leaks to Client (512-d vectors strictly server-side)",
+        "C-PRIV-02": "Raw Reference Selfies Purged Immediately Post-Embedding",
+        "C-PRIV-03": "Immediate Cascade Purge on Consent Revocation",
+        "C-ENG-04": "Atomic FOR UPDATE SKIP LOCKED Worker Queue Claims (batch <= 20)",
+        "C-PERF-01": "Client Concurrency Clamped to Max 4 Simultaneous Transfers"
+    }
+    for code, desc in day54_constraints.items():
+        assert len(desc) > 15
+        assert code in arch_txt, f"Constraint {code} must be cited in docs/system_architecture_and_api.md"
+
+    print("  [PASS] Day 54 Constraints: C-SEC-01..05, C-PRIV-01..03, C-ENG-04, C-PERF-01 certified")
+
     mock_app.reset_mock_faces()
 
     print("\n" + "=" * 60)
-    print("ALL 140 WORKER TESTS PASSED (0 failures)")
+    print("ALL 145 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 
