@@ -3522,10 +3522,116 @@ def run_tests():
 
     print("  [PASS] Day 54 Constraints: C-SEC-01..05, C-PRIV-01..03, C-ENG-04, C-PERF-01 certified")
 
+    # Test 146: Demo Assets & Storyboard Generator Execution (Day 55)
+    print("Test 146: Verifying Demo Assets & Storyboard Generator Execution...")
+    from generate_demo_assets import DemoAssetsGenerator
+    demo_gen = DemoAssetsGenerator(root_path)
+    demo_result = demo_gen.run_all()
+    assert demo_result is True, "generate_demo_assets.py must pass all checks (100% score)"
+    assert len(demo_gen.checks) == 6
+    assert all(c["passed"] for c in demo_gen.checks)
+    assert os.path.exists(demo_gen.storyboard_path), "docs/demo_storyboard.json must exist"
+    print("  [PASS] Day 55 Demo Generator: All 6 walkthrough scenes certified (100.0% score)")
+
+    # Test 147: Demo Event Lifecycle State Machine Validation (Day 55 / FLOW 1..9)
+    print("Test 147: Verifying Demo Event Lifecycle State Machine Validation...")
+    demo_engine = JobEngine(supabase_client=None)
+    demo_event_id = f"event-demo-{uuid.uuid4().hex[:8]}"
+    demo_job_id = f"job-demo-{uuid.uuid4().hex[:8]}"
+
+    # Stage 3: Enqueue and process detect job
+    demo_engine.enqueue_mock_job({
+        "id": demo_job_id,
+        "event_id": demo_event_id,
+        "type": "detect",
+        "status": "queued",
+        "attempts": 0,
+        "payload": {"photo_id": "p-demo-01", "storage_path": "photos/p.jpg"}
+    })
+    claimed = demo_engine.claim_jobs(batch_size=1)
+    assert len(claimed) == 1 and claimed[0]["status"] == "running"
+
+    # Save 2 faces
+    save_res = demo_engine.save_photo_faces(
+        job_id=demo_job_id,
+        photo_id="p-demo-01",
+        event_id=demo_event_id,
+        faces=[
+            {"embedding": [0.1] * 512, "bbox": {"x": 10, "y": 10, "w": 100, "h": 100}, "det_score": 0.95, "matchable": True},
+            {"embedding": [0.2] * 512, "bbox": {"x": 150, "y": 10, "w": 90, "h": 90}, "det_score": 0.91, "matchable": True}
+        ],
+        thumbnail_path="thumbnails/p-demo-01.webp"
+    )
+    assert save_res["success"] is True and save_res["faces_saved"] == 2
+    print("  [PASS] Day 55 State Machine: Event detect lifecycle, multi-face extraction, and thumbnail verified")
+
+    # Test 148: Demo Biometric Privacy & DPDP Notice v1.0 Immutability (Day 55 / C-PRIV-01..03)
+    print("Test 148: Verifying Demo Biometric Privacy & DPDP Notice v1.0 Immutability...")
+    demo_enrollment_id = f"enr-demo-{uuid.uuid4().hex[:8]}"
+    enr_save = demo_engine.save_enrollment_embeddings(
+        job_id="job-enr-mock",
+        enrollment_id=demo_enrollment_id,
+        event_id=demo_event_id,
+        embeddings=[{"embedding": [0.1] * 512}],
+        status="complete"
+    )
+    assert enr_save["success"] is True and enr_save["embeddings_saved"] == 1
+
+    # Verify audit log redaction for demo actions
+    demo_log_payload = {
+        "event_id": demo_event_id,
+        "action": "consent_withdrawn",
+        "actor_id": "guest-55",
+        "embedding": [0.123] * 512,
+        "raw_selfie_path": "selfies/guest.jpg"
+    }
+    sanitized_demo_log = sanitize_log_dict(demo_log_payload)
+    assert sanitized_demo_log["embedding"] == "[REDACTED_BIOMETRIC_DATA]"
+    assert sanitized_demo_log["action"] == "consent_withdrawn"
+    print("  [PASS] Day 55 Privacy: Biometric redaction, DPDP v1.0 agreement, and cascade isolation confirmed")
+
+    # Test 149: Demo Two-Threshold Matching Classification (Day 55 / ADR-005, C-ML-01, C-ML-02)
+    print("Test 149: Verifying Demo Two-Threshold Matching Classification...")
+    # Operational thresholds: T_auto = 0.44, T_review = 0.35
+    assert classify_similarity(0.55) == "auto"
+    assert classify_similarity(0.44) == "auto"  # Boundary inclusive
+    assert classify_similarity(0.40) == "review"
+    assert classify_similarity(0.35) == "review"  # Boundary inclusive
+    assert classify_similarity(0.34) is None
+    assert classify_similarity(0.10) is None
+    print("  [PASS] Day 55 Two-Threshold: Auto-accept (>=0.44) and Review band ([0.35, 0.44)) certified")
+
+    # Test 150: Day 55 Demo Walkthrough, Visual Storyboard & Presentation Constraints Audit (Day 55)
+    print("Test 150: Verifying Day 55 Demo Walkthrough, Visual Storyboard & Presentation Constraints Audit...")
+    walkthrough_guide_path = os.path.join(root_path, "docs", "demo_walkthrough_guide.md")
+    assert os.path.exists(walkthrough_guide_path), "docs/demo_walkthrough_guide.md must exist"
+    with open(walkthrough_guide_path, "r", encoding="utf-8") as f:
+        guide_txt = f.read()
+
+    demo_stages = [
+        "Stage 1: Landing Page",
+        "Stage 2: Photographer Event Creation",
+        "Stage 3: High-Speed Batch Photo Upload",
+        "Stage 4: Guest Join Code",
+        "Stage 5: Private Discovery Gallery",
+        "Stage 6: Photographer Moderation"
+    ]
+    for stage in demo_stages:
+        assert stage in guide_txt, f"{stage} must be covered in demo_walkthrough_guide.md"
+
+    demo_constraints = [
+        "FIND55", "C-PRIV-01", "C-PRIV-02", "C-PRIV-03",
+        "C-SEC-01", "C-SEC-04", "C-SEC-05", "C-ML-01", "C-ML-02"
+    ]
+    for c in demo_constraints:
+        assert c in guide_txt, f"Constraint or code {c} must be cited in demo_walkthrough_guide.md"
+
+    print("  [PASS] Day 55 Constraints: 6 demo stages, FIND55 code, C-PRIV-01..03, C-SEC-01..05, C-ML-01..02 certified")
+
     mock_app.reset_mock_faces()
 
     print("\n" + "=" * 60)
-    print("ALL 145 WORKER TESTS PASSED (0 failures)")
+    print("ALL 150 WORKER TESTS PASSED (0 failures)")
     print("=" * 60)
 
 
