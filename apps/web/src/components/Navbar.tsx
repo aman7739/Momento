@@ -34,10 +34,10 @@ export const Navbar: React.FC = () => {
             </div>
             <div className="flex flex-col">
               <span className="text-base font-extrabold tracking-tight text-text-primary leading-tight">
-                FaceFind
+                Momento
               </span>
               <span className="text-[10px] font-mono text-text-muted leading-none">
-                Consent-Based Photo Discovery
+                Your Moments &bull; Your Memories
               </span>
             </div>
           </Link>

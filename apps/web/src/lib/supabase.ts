@@ -5,7 +5,7 @@ const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || ''
 
 if (!supabaseAnonKey) {
   console.warn(
-    'FaceFind Warning: VITE_SUPABASE_ANON_KEY is not defined. Set it in apps/web/.env.local'
+    'Momento Warning: VITE_SUPABASE_ANON_KEY is not defined. Set it in apps/web/.env.local'
   )
 }
 

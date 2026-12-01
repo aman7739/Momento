@@ -253,7 +253,7 @@ export const Enroll: React.FC = () => {
           Selfie Enrollment & Matching Consent
         </h1>
         <p className="text-xs sm:text-sm text-text-muted mt-1.5 leading-relaxed">
-          To find only the event photos you appear in, FaceFind generates a temporary mathematical representation of your facial landmarks using 512-dimensional vector embeddings.
+          To find only the event photos you appear in, Momento generates a temporary mathematical representation of your facial landmarks using 512-dimensional vector embeddings.
         </p>
       </div>
 

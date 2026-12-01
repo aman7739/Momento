@@ -100,7 +100,7 @@ export function useAudit() {
     const downloadUrl = URL.createObjectURL(jsonBlob)
     const link = document.createElement('a')
     link.href = downloadUrl
-    link.download = `facefind-audit-${data.event_name.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${new Date().toISOString().slice(0, 10)}.json`
+    link.download = `momento-audit-${data.event_name.toLowerCase().replace(/[^a-z0-9]/g, '-')}-${new Date().toISOString().slice(0, 10)}.json`
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)

@@ -100,7 +100,7 @@ export const CreateEvent: React.FC = () => {
             <ShieldAlert className="w-5 h-5" />
             <AlertTitle>Save this code now &mdash; shown only once</AlertTitle>
             <AlertDescription>
-              Under FaceFind&rsquo;s privacy architecture, our database stores only an irreversible SHA-256 hash. If lost, you will need to generate a new invite code from the event console.
+              Under Momento&rsquo;s privacy architecture, our database stores only an irreversible SHA-256 hash. If lost, you will need to generate a new invite code from the event console.
             </AlertDescription>
           </Alert>
 
@@ -207,7 +207,7 @@ export const CreateEvent: React.FC = () => {
               <Camera className="w-4 h-4 text-amber-400" />
               <span>Structural Privacy Architecture</span>
             </div>
-            When you create this event, FaceFind creates a private storage bucket namespace. No photos or face embeddings are accessible to the public internet or unmatched users.
+            When you create this event, Momento creates a private storage bucket namespace. No photos or face embeddings are accessible to the public internet or unmatched users.
           </div>
 
           <div className="pt-2 flex items-center gap-3">

@@ -137,7 +137,7 @@ describe('Day 53: Production Disaster Recovery & Failover Verification', () => {
         <MaintenanceBanner
           isUnavailable={true}
           fullscreen={true}
-          message="FaceFind is temporarily unavailable. Please try again in a few minutes."
+          message="Momento is temporarily unavailable. Please try again in a few minutes."
           retryAfterSeconds={15}
         />
       )
@@ -145,7 +145,7 @@ describe('Day 53: Production Disaster Recovery & Failover Verification', () => {
       expect(screen.getByTestId('maintenance-banner-fullscreen')).toBeDefined()
       expect(screen.getByText('Service Notice (FM-001)')).toBeDefined()
       expect(
-        screen.getByText('FaceFind is temporarily unavailable. Please try again in a few minutes.')
+        screen.getByText('Momento is temporarily unavailable. Please try again in a few minutes.')
       ).toBeDefined()
       expect(screen.getByTestId('maintenance-countdown').textContent).toContain('15s')
     })

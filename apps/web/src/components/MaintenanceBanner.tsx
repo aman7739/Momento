@@ -14,7 +14,7 @@ export interface MaintenanceBannerProps {
 export const MaintenanceBanner: React.FC<MaintenanceBannerProps> = ({
   isUnavailable = true,
   isOffline = false,
-  message = 'FaceFind is temporarily unavailable. Please try again in a few minutes.',
+  message = 'Momento is temporarily unavailable. Please try again in a few minutes.',
   retryAfterSeconds = 30,
   onRetry,
   fullscreen = false

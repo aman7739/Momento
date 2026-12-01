@@ -99,7 +99,7 @@ export const Landing: React.FC = () => {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-            {/* The Old Way vs FaceFind */}
+            {/* The Old Way vs Momento */}
             <div className="p-5 rounded-xl bg-surface-2/60 border border-border flex flex-col justify-between">
               <div>
                 <div className="flex items-center justify-between text-xs text-text-muted mb-3">
@@ -127,7 +127,7 @@ export const Landing: React.FC = () => {
 
               <div>
                 <div className="flex items-center justify-between text-xs text-text-muted mb-3">
-                  <span className="font-semibold text-accent">The FaceFind Protocol</span>
+                  <span className="font-semibold text-accent">The Momento Protocol</span>
                   <span className="font-mono text-[11px] text-amber-400">Consent Verified</span>
                 </div>
                 <h4 className="text-sm font-bold text-text-primary mb-2">
@@ -356,9 +356,9 @@ export const Landing: React.FC = () => {
         <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-2 text-text-primary font-bold">
             <Camera className="w-4 h-4 text-amber-400" />
-            <span>FaceFind</span>
+            <span>Momento</span>
             <span className="text-text-muted font-normal font-sans text-xs">
-              &bull; Private consent-based photo discovery
+              &bull; Your moments. Your memories.
             </span>
           </div>
           <div className="text-[11px] text-text-muted">

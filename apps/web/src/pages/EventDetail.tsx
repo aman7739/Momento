@@ -784,7 +784,7 @@ export const EventDetail: React.FC = () => {
               Privacy & Consent Controls (DPDP Compliant)
             </h3>
             <p className="text-xs text-text-muted leading-relaxed">
-              FaceFind enforces structural privacy: face embeddings and originals are decoupled from public access. Guests cannot access other guests&rsquo; photos, and consent can be withdrawn at any time.
+              Momento enforces structural privacy: face embeddings and originals are decoupled from public access. Guests cannot access other guests&rsquo; photos, and consent can be withdrawn at any time.
             </p>
 
             <div className="p-4 rounded-xl bg-surface-2 border border-border/80 space-y-2 text-xs">

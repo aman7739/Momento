@@ -49,7 +49,7 @@ export const Login: React.FC = () => {
             <Camera className="w-6 h-6" />
           </div>
           <h1 className="text-2xl font-extrabold tracking-tight text-text-primary">
-            Sign in to FaceFind
+            Sign in to Momento
           </h1>
           <p className="text-xs sm:text-sm text-text-muted mt-1">
             Access your private event photo dashboard
@@ -117,7 +117,7 @@ export const Login: React.FC = () => {
             loading={loading}
             className="w-full font-bold mt-2 text-sm"
           >
-            Sign In to FaceFind
+            Sign In to Momento
             <ArrowRight className="w-4 h-4 ml-2" />
           </Button>
         </form>

@@ -97,7 +97,7 @@ export const ConsentNotice: React.FC<ConsentNoticeProps> = ({
             className="mt-0.5 w-4 h-4 rounded border-border text-accent focus:ring-accent accent-accent cursor-pointer disabled:opacity-50"
           />
           <span className="text-xs text-text-primary leading-relaxed font-medium">
-            I give explicit, informed consent for FaceFind to generate 512-dimensional facial landmark embeddings from my reference selfies for automated photo discovery. I acknowledge notice version {noticeVersion} and understand my raw selfie photos will be permanently deleted after vectorization.
+            I give explicit, informed consent for Momento to generate 512-dimensional facial landmark embeddings from my reference selfies for automated photo discovery. I acknowledge notice version {noticeVersion} and understand my raw selfie photos will be permanently deleted after vectorization.
           </span>
         </label>
       </div>

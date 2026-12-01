@@ -51,7 +51,7 @@ export const Signup: React.FC = () => {
             Create your account
           </h1>
           <p className="text-xs sm:text-sm text-text-muted mt-1">
-            Join FaceFind for private, consent-driven photo discovery
+            Join Momento for private, consent-driven photo discovery
           </p>
         </div>
 
