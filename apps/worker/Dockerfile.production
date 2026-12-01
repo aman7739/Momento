@@ -4,8 +4,9 @@
 # =============================================================================
 FROM python:3.11.9-slim AS runtime
 
-# 1. System packages for OpenCV, ONNX Runtime CPU, health checks, and process reaping
+# 1. System packages for OpenCV, InsightFace build, ONNX Runtime CPU, health checks, and process reaping
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
     libglib2.0-0 \
     libsm6 \
     libxext6 \
@@ -31,9 +32,10 @@ ENV PYTHONUNBUFFERED=1 \
 RUN mkdir -p /home/facefind/.insightface/models && \
     chown -R facefind:facefind /home/facefind
 
-# 5. Install dependencies
+# 5. Install dependencies (pre-install numpy & Cython for insightface sdist build)
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir numpy==1.26.4 Cython==3.0.11 && \
+    pip install --no-cache-dir --no-build-isolation -r requirements.txt
 
 # 6. Copy application source code
 COPY --chown=facefind:facefind app/ ./app/

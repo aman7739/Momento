@@ -23,6 +23,9 @@ jobs:
       - name: Typecheck
         working-directory: apps/web
         run: npm run typecheck
+      - name: Test
+        working-directory: apps/web
+        run: npm run test
       - name: Build
         working-directory: apps/web
         run: npm run build
@@ -35,8 +38,15 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: 3.11.9
+      - name: Install build prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends build-essential libgl1 libglib2.0-0
       - name: Install dependencies
         working-directory: apps/worker
         run: |
           pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install numpy==1.26.4 Cython==3.0.11
+          pip install --no-build-isolation -r requirements.txt
+      - name: Run worker tests
+        run: python apps/worker/tests/run_tests.py

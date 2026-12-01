@@ -4,6 +4,7 @@ WORKDIR /app
 
 # System dependencies for OpenCV, InsightFace, and healthchecks
 RUN apt-get update && apt-get install -y --no-install-recommends \
+    build-essential \
     libglib2.0-0 \
     libsm6 \
     libxext6 \
@@ -17,7 +18,8 @@ ENV INSIGHTFACE_HOME=/root/.insightface
 RUN mkdir -p /root/.insightface/models
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+RUN pip install --no-cache-dir numpy==1.26.4 Cython==3.0.11 && \
+    pip install --no-cache-dir --no-build-isolation -r requirements.txt
 
 COPY app/ ./app/
 
