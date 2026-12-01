@@ -26,6 +26,7 @@ except ImportError:
         status_code: int = 200
 
     class status:
+        HTTP_200_OK: int = 200
         HTTP_503_SERVICE_UNAVAILABLE: int = 503
 
     class FastAPI:
@@ -134,6 +135,7 @@ def health(response: Response):
             }
         }
 
+    response.status_code = status.HTTP_200_OK
     return {
         "status": "healthy",
         "service": "facefind-worker",

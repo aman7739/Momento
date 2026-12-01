@@ -142,6 +142,10 @@ def decode_image_bytes(image_bytes: bytes) -> Any:
             return np.array(image)
         except ImportError:
             pass
+        except Exception as decode_err:
+            from app.models import MockFaceAnalysis
+            if not isinstance(get_face_app(), MockFaceAnalysis):
+                raise decode_err
 
         # Lightweight dummy array for local dev/testing
         return np.zeros((settings.DETECTION_INPUT_SIZE, settings.DETECTION_INPUT_SIZE, 3), dtype=np.uint8)
