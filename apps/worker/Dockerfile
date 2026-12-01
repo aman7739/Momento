@@ -18,7 +18,8 @@ ENV INSIGHTFACE_HOME=/root/.insightface
 RUN mkdir -p /root/.insightface/models
 
 COPY requirements.txt .
-RUN pip install --no-cache-dir numpy==1.26.4 Cython==3.0.11 && \
+RUN pip install --no-cache-dir --upgrade pip setuptools wheel && \
+    pip install --no-cache-dir numpy==1.26.4 Cython==3.0.11 && \
     pip install --no-cache-dir --no-build-isolation -r requirements.txt
 
 COPY app/ ./app/

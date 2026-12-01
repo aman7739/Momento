@@ -194,6 +194,12 @@ pydantic-settings==2.6.1
 python-dotenv==1.0.1
 structlog==24.4.0
 tenacity==9.0.0
+albumentations==1.4.18
+scikit-image==0.24.0
+scipy==1.13.1
+scikit-learn==1.5.2
+matplotlib==3.9.2
+onnx==1.17.0
 ```
 
 ### Dockerfile (worker)
