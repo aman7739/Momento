@@ -17,7 +17,7 @@ CREATE OR REPLACE FUNCTION public.match_enrollment_against_photos(
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
   v_enrollment RECORD;
@@ -163,7 +163,7 @@ CREATE OR REPLACE FUNCTION public.match_photo_against_enrollments(
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
   v_inserted_count INT := 0;

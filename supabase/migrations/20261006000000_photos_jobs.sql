@@ -88,7 +88,7 @@ RETURNS TABLE (
 )
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
   v_user_id UUID;
@@ -195,22 +195,4 @@ BEGIN
 
   RETURN;
 END;
-$$;
-
--- Alias overload supporting parameter names without 'p_' prefix
-CREATE OR REPLACE FUNCTION public.get_signed_upload_urls(
-  event_id UUID,
-  filenames TEXT[]
-)
-RETURNS TABLE (
-  photo_id UUID,
-  filename TEXT,
-  storage_path TEXT,
-  signed_url TEXT
-)
-LANGUAGE sql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-  SELECT * FROM public.get_signed_upload_urls(p_event_id => event_id, p_filenames => filenames);
 $$;

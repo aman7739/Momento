@@ -125,7 +125,7 @@ $$;
 -- 2. Patch complete_upload_batch to enforce event active status
 CREATE OR REPLACE FUNCTION public.complete_upload_batch(
   p_event_id UUID,
-  p_photos   JSONB
+  p_items    JSONB
 )
 RETURNS JSONB
 LANGUAGE plpgsql
@@ -169,7 +169,7 @@ BEGIN
   END IF;
 
   -- 5. Process each photo item
-  FOR v_photo IN SELECT * FROM jsonb_array_elements(p_photos)
+  FOR v_photo IN SELECT * FROM jsonb_array_elements(p_items)
   LOOP
     v_photo_id := (v_photo->>'photo_id')::uuid;
     v_path     := v_photo->>'storage_path';

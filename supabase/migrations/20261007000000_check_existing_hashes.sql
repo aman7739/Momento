@@ -39,18 +39,3 @@ BEGIN
     AND p.sha256_hash = ANY(p_hashes);
 END;
 $$;
-
--- Alias overload for unprefixed parameter names
-CREATE OR REPLACE FUNCTION public.check_existing_hashes(
-  event_id UUID,
-  hashes TEXT[]
-)
-RETURNS TABLE (
-  sha256_hash TEXT
-)
-LANGUAGE sql
-SECURITY DEFINER
-SET search_path = public
-AS $$
-  SELECT * FROM public.check_existing_hashes(p_event_id => event_id, p_hashes => hashes);
-$$;

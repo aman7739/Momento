@@ -11,7 +11,7 @@ CREATE OR REPLACE FUNCTION public.save_photo_faces(
 RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
-SET search_path = public
+SET search_path = public, extensions
 AS $$
 DECLARE
   v_face RECORD;
