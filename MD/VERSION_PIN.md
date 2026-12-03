@@ -188,7 +188,7 @@ opencv-python-headless==4.10.0.84
 numpy==1.26.4
 Pillow==11.0.0
 httpx==0.27.2
-supabase==2.10.0
+supabase==2.34.1
 pydantic==2.10.3
 pydantic-settings==2.6.1
 python-dotenv==1.0.1

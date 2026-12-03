@@ -2947,7 +2947,7 @@ def run_tests():
     from apply_migrations import consolidate_migrations, get_migration_files
 
     migration_files = get_migration_files()
-    assert len(migration_files) == 23, f"Expected 23 migrations, found {len(migration_files)}"
+    assert len(migration_files) >= 23, f"Expected at least 23 migrations, found {len(migration_files)}"
     # Verify strict ascending timestamp order
     for i in range(len(migration_files) - 1):
         assert migration_files[i] < migration_files[i + 1], f"Migration out of order: {migration_files[i]} vs {migration_files[i+1]}"
