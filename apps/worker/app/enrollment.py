@@ -71,7 +71,8 @@ class GuestEnrollmentProcessor:
             selfie_count=len(selfie_paths)
         )
 
-        extracted_embeddings: List[Dict[str, Any]] = []
+        solo_embeddings: List[Dict[str, Any]] = []
+        multi_face_embeddings: List[Dict[str, Any]] = []
         unusable_selfies_count = 0
 
         try:
@@ -101,16 +102,31 @@ class GuestEnrollmentProcessor:
 
                     # Select primary (highest quality) face in the selfie
                     primary_face = max(matchable_faces, key=lambda f: f.quality_score or 0.0)
-
-                    extracted_embeddings.append({
+                    emb_record = {
                         "embedding": primary_face.embedding,
                         "quality_score": primary_face.quality_score,
                         "model_version": primary_face.model_version
-                    })
+                    }
+
+                    if len(matchable_faces) == 1:
+                        solo_embeddings.append(emb_record)
+                    else:
+                        logger.warning(
+                            "selfie_contains_multiple_faces",
+                            path=path,
+                            matchable_faces=len(matchable_faces)
+                        )
+                        multi_face_embeddings.append(emb_record)
 
                 except Exception as selfie_err:
                     logger.error("error_processing_single_selfie", path=path, error=str(selfie_err))
                     unusable_selfies_count += 1
+
+            # Prefer solo-face selfies so a bystander/friend in a group selfie never contaminates matching
+            if len(solo_embeddings) >= MIN_REQUIRED_USABLE_SELFIES:
+                extracted_embeddings = solo_embeddings
+            else:
+                extracted_embeddings = solo_embeddings + multi_face_embeddings
 
             # 2. Quality Gate Check: Must have at least 3 usable face embeddings (C-PERF-02)
             if len(extracted_embeddings) < MIN_REQUIRED_USABLE_SELFIES:

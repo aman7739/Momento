@@ -20,6 +20,7 @@ export function useMatches(initialEventId?: string) {
   const [selectedPhoto, setSelectedPhoto] = useState<MyPhotoItem | null>(null)
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null)
   const [downloadingPhotoId, setDownloadingPhotoId] = useState<string | null>(null)
+  const [feedbackNotice, setFeedbackNotice] = useState<string | null>(null)
 
   // Multi-selection state
   const [isSelectionMode, setIsSelectionMode] = useState<boolean>(false)
@@ -110,8 +111,21 @@ export function useMatches(initialEventId?: string) {
       }
 
       try {
-        const { error: rpcErr } = await reportMatchNotMe(matchId)
+        const { data, error: rpcErr } = await reportMatchNotMe(matchId)
         if (rpcErr) throw rpcErr
+
+        if (data?.calibrated_threshold !== undefined) {
+          const pct = (data.calibrated_threshold * 100).toFixed(1)
+          const demoted = data.demoted_count || 0
+          setFeedbackNotice(
+            demoted > 0
+              ? `Match removed. Your accuracy threshold was calibrated to ${pct}% and ${demoted} borderline ${demoted === 1 ? 'photo was' : 'photos were'} moved to review.`
+              : `Match removed. Your matching threshold was calibrated to ${pct}% to prevent similar false matches.`
+          )
+          if (demoted > 0 && activeEventIdRef.current) {
+            void loadPhotos(activeEventIdRef.current)
+          }
+        }
         return true
       } catch (err: any) {
         console.error('Failed to report match:', err)
@@ -124,7 +138,7 @@ export function useMatches(initialEventId?: string) {
         return false
       }
     },
-    [photos, selectedPhoto, lightboxIndex]
+    [photos, selectedPhoto, lightboxIndex, loadPhotos]
   )
 
   /**
@@ -288,6 +302,8 @@ export function useMatches(initialEventId?: string) {
     isSelectionMode,
     selectedIds,
     batchProgress,
+    feedbackNotice,
+    setFeedbackNotice,
     loadPhotos,
     loadMore,
     reportNotMe,

@@ -40,15 +40,15 @@ export const SelfieGuide: React.FC = () => {
         <div>
           <div className="flex items-center gap-1.5 font-bold text-text-primary mb-1">
             <User className="w-3.5 h-3.5 text-text-primary" />
-            <span>Clear Unobstructed View</span>
+            <span className="font-bold">Solo View, No Obstructions</span>
           </div>
           <p className="text-text-muted text-[11px] leading-relaxed">
-            Remove dark sunglasses, broad-brim hats, and medical masks. Clear eye corners, nose bridge, and jawline are required for C-ML-04 quality.
+            Upload solo selfies only (1 face per photo) without sunglasses, hats, or masks so another person&rsquo;s face is never enrolled by mistake.
           </p>
         </div>
         <div className="mt-2.5 flex items-center gap-1 text-[10px] text-danger font-medium">
           <XCircle className="w-3 h-3 shrink-0" />
-          <span>No glasses or heavy shadows</span>
+          <span>1 face per selfie &bull; no glasses</span>
         </div>
       </div>
     </div>

@@ -47,6 +47,8 @@ export const MyPhotos: React.FC = () => {
     isSelectionMode,
     selectedIds,
     batchProgress,
+    feedbackNotice,
+    setFeedbackNotice,
     loadPhotos,
     loadMore,
     reportNotMe,
@@ -253,6 +255,27 @@ export const MyPhotos: React.FC = () => {
           </span>
         </div>
       </div>
+
+      {/* Adaptive Feedback Calibration Toast */}
+      {feedbackNotice && (
+        <div
+          role="status"
+          className="mb-6 p-4 rounded-xl bg-success/10 border border-success/30 text-success text-xs flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 shrink-0" />
+            <span>{feedbackNotice}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFeedbackNotice?.(null)}
+            className="text-success/80 hover:text-success p-1"
+            aria-label="Dismiss feedback notice"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Error Banner */}
       {error && (

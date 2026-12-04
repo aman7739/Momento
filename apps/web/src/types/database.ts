@@ -291,6 +291,8 @@ export interface ReportNotMeResult {
   success: boolean;
   match_id: string;
   status: 'rejected';
+  calibrated_threshold?: number;
+  demoted_count?: number;
 }
 
 export type InquiryType = 'missing_photo' | 'general';
