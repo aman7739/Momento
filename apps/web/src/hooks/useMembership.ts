@@ -5,14 +5,16 @@ import type { EventMemberWithProfile, JoinEventResult } from '../types/database'
 
 export function useMembership() {
   const { user } = useAuth()
+  const userId = user?.id
   const [members, setMembers] = useState<EventMemberWithProfile[]>([])
   const [myMemberships, setMyMemberships] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
+  const [joining, setJoining] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const joinEvent = useCallback(
     async (code: string): Promise<{ result: JoinEventResult | null; error: Error | null }> => {
-      setLoading(true)
+      setJoining(true)
       setError(null)
       try {
         const { data, error: rpcErr } = await supabase.rpc('join_event', {
@@ -27,7 +29,7 @@ export function useMembership() {
         setError(message)
         return { result: null, error: err }
       } finally {
-        setLoading(false)
+        setJoining(false)
       }
     },
     []
@@ -64,7 +66,10 @@ export function useMembership() {
   }, [])
 
   const fetchMyMemberships = useCallback(async () => {
-    if (!user) return []
+    if (!userId) {
+      setLoading(false)
+      return []
+    }
     setLoading(true)
     setError(null)
     try {
@@ -80,7 +85,7 @@ export function useMembership() {
             created_at
           )
         `)
-        .eq('user_id', user.id)
+        .eq('user_id', userId)
         .order('joined_at', { ascending: false })
 
       if (fetchErr) throw fetchErr
@@ -92,7 +97,7 @@ export function useMembership() {
     } finally {
       setLoading(false)
     }
-  }, [user])
+  }, [userId])
 
   const approveMember = useCallback(async (memberId: string) => {
     try {
@@ -130,6 +135,7 @@ export function useMembership() {
     members,
     myMemberships,
     loading,
+    joining,
     error,
     joinEvent,
     fetchEventMembers,

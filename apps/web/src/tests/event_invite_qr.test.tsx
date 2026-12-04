@@ -18,6 +18,7 @@ vi.mock('../hooks/useMembership', () => ({
     fetchMyMemberships: vi.fn().mockResolvedValue([]),
     myMemberships: [],
     loading: false,
+    joining: false,
     error: null
   })
 }))

@@ -104,14 +104,23 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange(
-      async (_event, session) => {
+      (_event, session) => {
         if (session?.user) {
-          set({ session, user: session.user })
-          await get().fetchProfile(session.user.id)
+          const prevUser = get().user
+          const sameUser = prevUser?.id === session.user.id
+          set({
+            session,
+            user: sameUser ? prevUser : session.user,
+            loading: false
+          })
+          // Defer profile query outside GoTrue's navigatorLock to avoid auth-lock deadlocks
+          const uid = session.user.id
+          setTimeout(() => {
+            void get().fetchProfile(uid)
+          }, 0)
         } else {
-          set({ session: null, user: null, profile: null })
+          set({ session: null, user: null, profile: null, loading: false })
         }
-        set({ loading: false })
       }
     )
 

@@ -44,6 +44,7 @@ const DEV_SAMPLE_EVENTS: Event[] = [
 
 export function useEvent() {
   const { user } = useAuth()
+  const userId = user?.id
   const [events, setEvents] = useState<Event[]>([])
   const [currentEvent, setCurrentEvent] = useState<Event | null>(null)
   const [photoStats, setPhotoStats] = useState<PhotoStats | null>(null)
@@ -51,14 +52,14 @@ export function useEvent() {
   const [error, setError] = useState<string | null>(null)
 
   const fetchMyEvents = useCallback(async () => {
-    if (!user) return []
+    if (!userId) return []
     setLoading(true)
     setError(null)
     try {
       const { data, error: fetchErr } = await supabase
         .from('events')
         .select('*')
-        .eq('owner_id', user.id)
+        .eq('owner_id', userId)
         .order('created_at', { ascending: false })
 
       if (fetchErr) throw fetchErr
@@ -74,7 +75,7 @@ export function useEvent() {
     } finally {
       setLoading(false)
     }
-  }, [user])
+  }, [userId])
 
   const fetchEvent = useCallback(async (eventId: string) => {
     setLoading(true)

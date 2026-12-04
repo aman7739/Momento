@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useMemo } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   Camera,
@@ -59,7 +59,10 @@ export const Enroll: React.FC = () => {
   }, [fetchMyMemberships])
 
   // Active event memberships
-  const activeMemberships = myMemberships.filter((m) => m.status === 'active')
+  const activeMemberships = useMemo(
+    () => myMemberships.filter((m) => m.status === 'active'),
+    [myMemberships]
+  )
 
   // Auto-select event if not specified in URL or if only 1 active event exists
   useEffect(() => {

@@ -25,7 +25,7 @@ export const JoinEvent: React.FC = () => {
   const initialCode = (searchParams.get('code') || '').trim().toUpperCase().slice(0, 8)
   const [code, setCode] = useState(initialCode)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
-  const { joinEvent, fetchMyMemberships, myMemberships, loading, error } = useMembership()
+  const { joinEvent, fetchMyMemberships, myMemberships, joining, error } = useMembership()
 
   useEffect(() => {
     fetchMyMemberships()
@@ -108,7 +108,7 @@ export const JoinEvent: React.FC = () => {
             type="submit"
             variant="amber"
             size="lg"
-            loading={loading}
+            loading={joining}
             disabled={code.trim().length !== 8}
             className="w-full text-sm font-bold"
           >
