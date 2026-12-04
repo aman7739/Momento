@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import { useMembership } from '../hooks/useMembership'
 import {
@@ -21,13 +21,22 @@ import { Badge } from '../components/ui/badge'
 
 export const JoinEvent: React.FC = () => {
   const { profile } = useAuth()
-  const [code, setCode] = useState('')
+  const [searchParams] = useSearchParams()
+  const initialCode = (searchParams.get('code') || '').trim().toUpperCase().slice(0, 8)
+  const [code, setCode] = useState(initialCode)
   const [successMessage, setSuccessMessage] = useState<string | null>(null)
   const { joinEvent, fetchMyMemberships, myMemberships, loading, error } = useMembership()
 
   useEffect(() => {
     fetchMyMemberships()
   }, [fetchMyMemberships])
+
+  useEffect(() => {
+    const paramCode = (searchParams.get('code') || '').trim().toUpperCase().slice(0, 8)
+    if (paramCode) {
+      setCode(paramCode)
+    }
+  }, [searchParams])
 
   const handleJoin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -154,7 +163,7 @@ export const JoinEvent: React.FC = () => {
                   </div>
 
                   <h3 className="text-base font-bold text-text-primary">
-                    Event #{membership.event_id.substring(0, 8)}…
+                    {membership.events?.name || `Event #${membership.event_id.substring(0, 8)}…`}
                   </h3>
                   <p className="text-xs text-text-muted mt-0.5">
                     {membership.status === 'active'

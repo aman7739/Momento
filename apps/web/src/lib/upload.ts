@@ -58,7 +58,7 @@ export async function getBatchSignedUploadUrls(
     if (error) throw error
 
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || ''
-    const results = ((data as SignedUploadUrlResult[]) || []).map((item) => {
+    const baseResults = ((data as SignedUploadUrlResult[]) || []).map((item) => {
       // If signed_url is relative, qualify it with supabaseUrl
       let fullUrl = item.signed_url
       if (fullUrl.startsWith('/') && supabaseUrl) {
@@ -70,7 +70,32 @@ export async function getBatchSignedUploadUrls(
       }
     })
 
-    return { urls: results, error: null }
+    // On Hosted Supabase, Postgres cannot access the project JWT secret to sign Storage URLs.
+    // Re-sign via the official Storage API (enforced by storage_originals_owner_insert RLS) when available.
+    const storageApi = typeof supabase.storage?.from === 'function' ? supabase.storage.from('originals') : null
+    if (storageApi && typeof storageApi.createSignedUploadUrl === 'function') {
+      const results = await runUploadBatch(
+        baseResults,
+        async (item) => {
+          const objectPath = item.storage_path.startsWith('originals/')
+            ? item.storage_path.slice('originals/'.length)
+            : item.storage_path
+          try {
+            const { data: signedData, error: signErr } = await storageApi.createSignedUploadUrl(objectPath)
+            if (!signErr && signedData?.signedUrl) {
+              return { ...item, signed_url: signedData.signedUrl }
+            }
+          } catch {
+            // Fall back to RPC-generated URL if storage signing is mocked/unavailable
+          }
+          return item
+        },
+        4
+      )
+      return { urls: results, error: null }
+    }
+
+    return { urls: baseResults, error: null }
   } catch (err: any) {
     return { urls: [], error: err }
   }

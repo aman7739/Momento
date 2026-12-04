@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import type { UserRole } from '../types/database'
 import { Camera, Lock, Mail, User, AlertCircle, ArrowRight, ShieldCheck, Users } from 'lucide-react'
@@ -22,6 +22,11 @@ export const Signup: React.FC = () => {
 
   const { signUp, error, clearError } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  const fromLocation = (location.state as any)?.from
+  const redirectTarget = fromLocation
+    ? `${fromLocation.pathname || ''}${fromLocation.search || ''}`
+    : null
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -29,13 +34,26 @@ export const Signup: React.FC = () => {
     clearError()
     setSuccessMsg(null)
 
-    const { error: signUpError } = await signUp(email, password, displayName, role)
+    const { error: signUpError, needsEmailConfirmation } = await signUp(
+      email,
+      password,
+      displayName,
+      role
+    )
     setLoading(false)
 
     if (!signUpError) {
+      if (needsEmailConfirmation) {
+        setSuccessMsg(
+          'Account created! Please check your email and click the confirmation link, then sign in.'
+        )
+        return
+      }
       setSuccessMsg('Account created successfully. Redirecting to your workspace...')
       setTimeout(() => {
-        navigate(role === 'photographer' ? '/events' : '/join', { replace: true })
+        const destination =
+          role === 'photographer' ? '/events' : redirectTarget || '/join'
+        navigate(destination, { replace: true })
       }, 1000)
     }
   }

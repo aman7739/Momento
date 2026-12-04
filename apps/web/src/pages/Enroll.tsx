@@ -157,7 +157,7 @@ export const Enroll: React.FC = () => {
     if (result && !error) {
       setSubmittedResult({
         enrollmentId: result.enrollment_id,
-        eventId: result.event_id,
+        eventId: result.event_id || selectedEventId,
         selfieCount: result.selfie_count,
         noticeVersion: result.notice_version
       })

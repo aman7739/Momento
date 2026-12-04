@@ -12,9 +12,12 @@ export const Navbar: React.FC = () => {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
 
   const handleSignOut = async () => {
-    await signOut()
-    setMobileMenuOpen(false)
-    navigate('/login')
+    try {
+      await signOut()
+    } finally {
+      setMobileMenuOpen(false)
+      navigate('/login', { replace: true })
+    }
   }
 
   const isActive = (path: string) => location.pathname === path
@@ -123,13 +126,16 @@ export const Navbar: React.FC = () => {
               </div>
 
               <Button
-                variant="ghost"
-                size="icon"
+                type="button"
+                variant="outline"
+                size="sm"
                 onClick={handleSignOut}
                 title="Sign out of account"
                 aria-label="Sign out"
+                className="gap-1.5 text-xs text-text-muted hover:text-danger hover:border-danger/40"
               >
-                <LogOut className="w-4 h-4" />
+                <LogOut className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Sign Out</span>
               </Button>
 
               <button

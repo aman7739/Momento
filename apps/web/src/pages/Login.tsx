@@ -15,7 +15,10 @@ export const Login: React.FC = () => {
   const navigate = useNavigate()
   const location = useLocation()
 
-  const from = (location.state as any)?.from?.pathname || '/'
+  const fromLocation = (location.state as any)?.from
+  const from = fromLocation
+    ? `${fromLocation.pathname || '/'}${fromLocation.search || ''}`
+    : '/'
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -151,7 +154,7 @@ export const Login: React.FC = () => {
 
         <div className="mt-6 text-center text-xs text-text-muted">
           Don&rsquo;t have an account yet?{' '}
-          <Link to="/signup" className="text-amber-400 font-bold hover:underline">
+          <Link to="/signup" state={location.state} className="text-amber-400 font-bold hover:underline">
             Create an account
           </Link>
         </div>

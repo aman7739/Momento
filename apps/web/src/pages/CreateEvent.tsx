@@ -5,8 +5,6 @@ import type { CreateEventResult } from '../types/database'
 import {
   Calendar,
   Sparkles,
-  Copy,
-  Check,
   ShieldAlert,
   ArrowRight,
   ArrowLeft,
@@ -19,12 +17,12 @@ import { Card, CardHeader, CardTitle, CardDescription } from '../components/ui/c
 import { Input } from '../components/ui/input'
 import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert'
 import { Badge } from '../components/ui/badge'
+import { EventInviteShareCard, saveSessionInviteCode } from '../components/EventInviteShareCard'
 
 export const CreateEvent: React.FC = () => {
   const [name, setName] = useState('')
   const [eventDate, setEventDate] = useState('')
   const [createdEvent, setCreatedEvent] = useState<CreateEventResult | null>(null)
-  const [copied, setCopied] = useState(false)
   const { createEvent, loading, error } = useEvent()
   const navigate = useNavigate()
 
@@ -34,22 +32,14 @@ export const CreateEvent: React.FC = () => {
 
     const { event, error: createErr } = await createEvent(name.trim(), eventDate || undefined)
     if (!createErr && event) {
+      if (event.plain_code) {
+        saveSessionInviteCode(event.id, event.plain_code)
+      }
       setCreatedEvent(event)
     }
   }
 
-  const handleCopyCode = async () => {
-    if (!createdEvent?.plain_code) return
-    try {
-      await navigator.clipboard.writeText(createdEvent.plain_code)
-      setCopied(true)
-      setTimeout(() => setCopied(false), 2500)
-    } catch (err) {
-      console.error('Failed to copy code:', err)
-    }
-  }
-
-  // One-time code reveal view after creation
+  // One-time QR + Shareable Link + Copy Code reveal view after creation
   if (createdEvent) {
     return (
       <div className="max-w-xl mx-auto px-4 py-12">
@@ -61,46 +51,21 @@ export const CreateEvent: React.FC = () => {
           <h2 className="text-2xl font-extrabold tracking-tight text-center text-text-primary mb-1">
             Event Created Successfully
           </h2>
-          <p className="text-xs sm:text-sm text-text-muted text-center mb-6 leading-relaxed">
-            &ldquo;{createdEvent.name}&rdquo; is now ready. Save and share the one-time invite code below.
+          <p className="text-xs sm:text-sm text-text-muted text-center mb-2 leading-relaxed">
+            &ldquo;{createdEvent.name}&rdquo; is ready. Share the QR code or invite link below with your guests.
           </p>
 
-          {/* One-time Code Display */}
-          <div className="my-6 p-6 rounded-2xl bg-surface-2 border border-amber-500/30 text-center relative overflow-hidden">
-            <div className="text-[11px] font-mono uppercase tracking-wider text-text-muted mb-2 font-semibold">
-              Guest Invitation Code (One-Time Reveal)
-            </div>
-            <div className="text-4xl md:text-5xl font-mono font-black tracking-[0.2em] text-amber-400 select-all my-3 tabular-nums">
-              {createdEvent.plain_code}
-            </div>
-
-            <Button
-              type="button"
-              variant={copied ? 'default' : 'amber'}
-              size="sm"
-              onClick={handleCopyCode}
-              className="mt-2"
-            >
-              {copied ? (
-                <>
-                  <Check className="w-4 h-4 mr-1.5" />
-                  Code Copied to Clipboard
-                </>
-              ) : (
-                <>
-                  <Copy className="w-4 h-4 mr-1.5" />
-                  Copy Join Code
-                </>
-              )}
-            </Button>
-          </div>
+          <EventInviteShareCard
+            eventName={createdEvent.name}
+            plainCode={createdEvent.plain_code}
+          />
 
           {/* Security Notice */}
           <Alert variant="warning" className="mb-6">
             <ShieldAlert className="w-5 h-5" />
-            <AlertTitle>Save this code now &mdash; shown only once</AlertTitle>
+            <AlertTitle>Save this QR / invite link now</AlertTitle>
             <AlertDescription>
-              Under Momento&rsquo;s privacy architecture, our database stores only an irreversible SHA-256 hash. If lost, you will need to generate a new invite code from the event console.
+              Under Momento&rsquo;s privacy architecture, our database stores only an irreversible SHA-256 hash of your invite code. Save the link or code before closing this browser session.
             </AlertDescription>
           </Alert>
 
@@ -113,7 +78,7 @@ export const CreateEvent: React.FC = () => {
               </Link>
             </Button>
             <Button variant="outline" size="default" className="w-full sm:flex-1" asChild>
-              <Link to={`/events/${createdEvent.id}`}>
+              <Link to={`/events/${createdEvent.id}`} state={{ plainCode: createdEvent.plain_code }}>
                 Event Dashboard
                 <ArrowRight className="w-4 h-4 ml-2" />
               </Link>

@@ -222,6 +222,42 @@ describe('Day 44: Token Expiry, Revocation & Session Security Audit', () => {
       expect(state.error).toBeNull()
       expect(supabase.auth.signOut).toHaveBeenCalled()
     })
+
+    it('signOut still clears local auth state even if supabase.auth.signOut rejects', async () => {
+      vi.spyOn(supabase.auth, 'signOut').mockRejectedValueOnce(new Error('Network error'))
+      useAuthStore.setState({
+        user: { id: 'user-logout-err' } as any,
+        session: { access_token: 'token-logout-err' } as any,
+        profile: { id: 'user-logout-err', role: 'photographer' } as any,
+        error: 'Prior error'
+      })
+
+      await useAuthStore.getState().signOut()
+
+      const state = useAuthStore.getState()
+      expect(state.user).toBeNull()
+      expect(state.session).toBeNull()
+      expect(state.profile).toBeNull()
+      expect(state.error).toBeNull()
+    })
+  })
+
+  describe('Storage Path Bucket Prefix Normalization', () => {
+    it('strips leading bucket prefix before calling createSignedUrl', async () => {
+      const createSignedUrlSpy = vi.fn().mockResolvedValue({
+        data: { signedUrl: 'https://supabase.test/storage/v1/object/sign/thumbs/e1/p1.webp?token=ok' },
+        error: null
+      })
+
+      vi.spyOn(supabase.storage, 'from').mockReturnValue({
+        createSignedUrl: createSignedUrlSpy
+      } as any)
+
+      const { url, error } = await getSignedDownloadUrl(STORAGE_BUCKETS.THUMBS, 'thumbs/e1/p1.webp', 900)
+      expect(error).toBeNull()
+      expect(url).toContain('thumbs/e1/p1.webp')
+      expect(createSignedUrlSpy).toHaveBeenCalledWith('e1/p1.webp', 900)
+    })
   })
 
   describe('Security Boundary & Architecture Audit', () => {

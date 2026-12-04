@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useMemo } from 'react'
-import { useParams, Link } from 'react-router-dom'
+import { useParams, Link, useLocation } from 'react-router-dom'
 import { useEvent } from '../hooks/useEvent'
 import { useMembership } from '../hooks/useMembership'
 import {
@@ -36,9 +36,16 @@ import {
 import { fetchReviewQueueCount } from '../lib/moderation'
 import { AuditLogViewer } from '../components/AuditLogViewer'
 import { ExpiryNoticeBanner } from '../components/ExpiryNoticeBanner'
+import { EventInviteShareCard, getSessionInviteCode } from '../components/EventInviteShareCard'
 
 export const EventDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>()
+  const location = useLocation()
+  const sessionInviteCode = useMemo(() => {
+    const stateCode = (location.state as { plainCode?: string } | null)?.plainCode
+    if (stateCode) return stateCode
+    return id ? getSessionInviteCode(id) : null
+  }, [id, location.state])
   const {
     currentEvent,
     photoStats,
@@ -453,6 +460,17 @@ export const EventDetail: React.FC = () => {
 
       {/* Expiry Warning Notice (Day 32) */}
       {expiryNotice && <ExpiryNoticeBanner notice={expiryNotice} />}
+
+      {/* Session Invite QR & Share Links (shown when created in this browser session) */}
+      {currentEvent.status === 'active' && sessionInviteCode && (
+        <div className="mb-8">
+          <EventInviteShareCard
+            eventName={currentEvent.name}
+            plainCode={sessionInviteCode}
+            compact
+          />
+        </div>
+      )}
 
       {/* Metric Tiles */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">

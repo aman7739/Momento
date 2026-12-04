@@ -3,6 +3,11 @@ import type { User, Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import type { Profile, UserRole } from '../types/database'
 
+interface AuthResult {
+  error: Error | null
+  needsEmailConfirmation?: boolean
+}
+
 interface AuthState {
   user: User | null
   session: Session | null
@@ -17,9 +22,22 @@ interface AuthState {
     password: string,
     displayName: string,
     role: UserRole
-  ) => Promise<{ error: Error | null }>
+  ) => Promise<AuthResult>
   signOut: () => Promise<void>
   clearError: () => void
+}
+
+function buildFallbackProfile(user: User): Profile | null {
+  const meta = user.user_metadata as { role?: string; display_name?: string; avatar_url?: string } | undefined
+  if (!meta) return null
+  const role: UserRole = meta.role === 'photographer' ? 'photographer' : 'guest'
+  return {
+    id: user.id,
+    display_name: meta.display_name || user.email?.split('@')[0] || 'User',
+    avatar_url: meta.avatar_url || null,
+    role,
+    created_at: user.created_at || new Date().toISOString()
+  }
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -41,6 +59,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
       if (error) {
         console.warn('Could not load profile:', error.message)
+        const currentUser = get().user
+        if (currentUser && currentUser.id === userId) {
+          const fallback = buildFallbackProfile(currentUser)
+          if (fallback) {
+            set({ profile: fallback })
+            return fallback
+          }
+        }
         return null
       }
 
@@ -48,6 +74,14 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       return data as Profile
     } catch (err: any) {
       console.error('Error fetching profile:', err)
+      const currentUser = get().user
+      if (currentUser && currentUser.id === userId) {
+        const fallback = buildFallbackProfile(currentUser)
+        if (fallback) {
+          set({ profile: fallback })
+          return fallback
+        }
+      }
       return null
     }
   },
@@ -122,6 +156,10 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       }
 
       if (data.user) {
+        set({
+          user: data.user,
+          session: data.session ?? get().session
+        })
         await get().fetchProfile(data.user.id)
       }
       return { error: null }
@@ -153,10 +191,13 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         return { error }
       }
 
-      if (data.user) {
+      if (data.session && data.user) {
+        set({ user: data.user, session: data.session })
         await get().fetchProfile(data.user.id)
+        return { error: null, needsEmailConfirmation: false }
       }
-      return { error: null }
+
+      return { error: null, needsEmailConfirmation: true }
     } catch (err: any) {
       set({ error: err.message || 'Signup failed' })
       return { error: err }
@@ -164,7 +205,24 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   signOut: async () => {
-    await supabase.auth.signOut()
-    set({ user: null, session: null, profile: null, error: null })
+    try {
+      await supabase.auth.signOut({ scope: 'local' })
+    } catch (err) {
+      console.warn('Supabase signOut error (clearing local state anyway):', err)
+    } finally {
+      try {
+        localStorage.removeItem('facefind.auth.token')
+        // Clear any cached invite codes from the current session
+        for (let i = sessionStorage.length - 1; i >= 0; i--) {
+          const key = sessionStorage.key(i)
+          if (key && key.startsWith('momento_invite_code_')) {
+            sessionStorage.removeItem(key)
+          }
+        }
+      } catch {
+        // Ignore storage access errors in restricted environments
+      }
+      set({ user: null, session: null, profile: null, error: null, loading: false })
+    }
   }
 }))

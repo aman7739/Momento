@@ -126,9 +126,11 @@ export async function getSignedDownloadUrl(
       Math.max(1, expiresIn),
       MAX_SIGNED_DOWNLOAD_EXPIRY_SECONDS
     )
+    const bucketPrefix = `${bucket}/`
+    const objectPath = path.startsWith(bucketPrefix) ? path.slice(bucketPrefix.length) : path
     const { data, error } = await supabase.storage
       .from(bucket)
-      .createSignedUrl(path, clampedExpiresIn)
+      .createSignedUrl(objectPath, clampedExpiresIn)
 
     if (error) throw error
     return { url: data.signedUrl, error: null }
