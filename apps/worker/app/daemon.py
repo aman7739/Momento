@@ -140,14 +140,10 @@ class WorkerDaemon:
 
         while self.is_running:
             try:
-                # Periodic stale job recovery check
-                self.check_stale_jobs_if_due()
-
-                # Periodic expired events check (Day 32)
-                self.check_expired_events_if_due()
-
-                # Process batch
-                processed = self.run_once()
+                # Offload blocking sync I/O and CPU ML work so /health stays responsive
+                await asyncio.to_thread(self.check_stale_jobs_if_due)
+                await asyncio.to_thread(self.check_expired_events_if_due)
+                processed = await asyncio.to_thread(self.run_once)
 
                 # Adaptive backoff / scheduling
                 if processed >= settings.WORKER_BATCH_SIZE:

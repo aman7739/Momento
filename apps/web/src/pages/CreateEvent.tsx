@@ -17,7 +17,8 @@ import { Card, CardHeader, CardTitle, CardDescription } from '../components/ui/c
 import { Input } from '../components/ui/input'
 import { Alert, AlertDescription, AlertTitle } from '../components/ui/alert'
 import { Badge } from '../components/ui/badge'
-import { EventInviteShareCard, saveSessionInviteCode } from '../components/EventInviteShareCard'
+import { EventInviteShareCard } from '../components/EventInviteShareCard'
+import { saveSessionInviteCode } from '../lib/inviteShare'
 
 export const CreateEvent: React.FC = () => {
   const [name, setName] = useState('')

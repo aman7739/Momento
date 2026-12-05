@@ -36,7 +36,8 @@ import {
 import { fetchReviewQueueCount } from '../lib/moderation'
 import { AuditLogViewer } from '../components/AuditLogViewer'
 import { ExpiryNoticeBanner } from '../components/ExpiryNoticeBanner'
-import { EventInviteShareCard, getSessionInviteCode } from '../components/EventInviteShareCard'
+import { EventInviteShareCard } from '../components/EventInviteShareCard'
+import { getSessionInviteCode } from '../lib/inviteShare'
 
 export const EventDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>()

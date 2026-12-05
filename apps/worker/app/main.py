@@ -1,4 +1,5 @@
 import asyncio
+import hmac
 from contextlib import asynccontextmanager
 from typing import Optional
 from app.config import settings
@@ -19,14 +20,23 @@ except ImportError:
     logger = logging.getLogger(__name__)
 
 try:
-    from fastapi import FastAPI, Response, status
+    from fastapi import FastAPI, Header, HTTPException, Response, status
 except ImportError:
     # Minimal fallback mock for local runner tests when FastAPI is not yet in global Python
+    def Header(default=None, **_kwargs):
+        return default
+
+    class HTTPException(Exception):
+        def __init__(self, status_code: int, detail: str = ""):
+            self.status_code = status_code
+            self.detail = detail
+
     class Response:
         status_code: int = 200
 
     class status:
         HTTP_200_OK: int = 200
+        HTTP_403_FORBIDDEN: int = 403
         HTTP_503_SERVICE_UNAVAILABLE: int = 503
 
     class FastAPI:
@@ -169,11 +179,25 @@ def root():
 
 
 @app.post("/jobs/process-batch")
-def process_batch(batch_size: Optional[int] = None):
+def process_batch(
+    batch_size: Optional[int] = None,
+    authorization: Optional[str] = Header(default=None)
+):
     """
     Manually triggers one processing cycle for up to batch_size ready detect jobs.
-    Useful for testing, debugging, or webhook-driven invocations.
+    Requires Bearer SUPABASE_SERVICE_KEY authorization in production.
     """
+    if settings.ENVIRONMENT == "production":
+        expected = settings.SUPABASE_SERVICE_KEY or ""
+        token = ""
+        if authorization and authorization.lower().startswith("bearer "):
+            token = authorization[7:].strip()
+        if not expected or not token or not hmac.compare_digest(token, expected):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail="Forbidden: valid worker bearer token required"
+            )
+
     processed = worker_daemon.run_once(batch_size=batch_size)
     return {
         "processed_count": processed,

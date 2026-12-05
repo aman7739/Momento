@@ -16,9 +16,10 @@ export const Login: React.FC = () => {
   const location = useLocation()
 
   const fromLocation = (location.state as any)?.from
-  const from = fromLocation
+  const rawFrom = fromLocation
     ? `${fromLocation.pathname || '/'}${fromLocation.search || ''}`
     : '/'
+  const from = rawFrom.startsWith('/') && !rawFrom.startsWith('//') ? rawFrom : '/'
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

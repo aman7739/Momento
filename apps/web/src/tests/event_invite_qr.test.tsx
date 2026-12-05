@@ -2,7 +2,8 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MemoryRouter, Routes, Route } from 'react-router-dom'
-import { EventInviteShareCard, getInviteShareUrl } from '../components/EventInviteShareCard'
+import { EventInviteShareCard } from '../components/EventInviteShareCard'
+import { getInviteShareUrl } from '../lib/inviteShare'
 import { JoinEvent } from '../pages/JoinEvent'
 
 vi.mock('../hooks/useAuth', () => ({
