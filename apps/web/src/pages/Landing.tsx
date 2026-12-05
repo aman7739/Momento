@@ -25,16 +25,60 @@ interface SampleFrame {
   moment: string
   time: string
   matchesAnanya: boolean
+  composition: 'portrait' | 'wide' | 'duo' | 'crowd' | 'close' | 'arch'
 }
 
 const CONTACT_FRAMES: SampleFrame[] = [
-  { id: 'f1', frame: '004', moment: 'Bridal entrance, south aisle', time: '18:12', matchesAnanya: true },
-  { id: 'f2', frame: '007', moment: 'Stage wide, string quartet', time: '18:29', matchesAnanya: false },
-  { id: 'f3', frame: '011', moment: 'Toast at table four', time: '19:04', matchesAnanya: true },
-  { id: 'f4', frame: '014', moment: 'Courtyard lantern lighting', time: '19:22', matchesAnanya: false },
-  { id: 'f5', frame: '018', moment: 'Portrait by east steps', time: '19:48', matchesAnanya: true },
-  { id: 'f6', frame: '023', moment: 'Reception dance floor wide', time: '20:35', matchesAnanya: false }
+  { id: 'f1', frame: '004', moment: 'Bridal entrance, south aisle', time: '18:12', matchesAnanya: true, composition: 'duo' },
+  { id: 'f2', frame: '007', moment: 'Stage wide, string quartet', time: '18:29', matchesAnanya: false, composition: 'wide' },
+  { id: 'f3', frame: '011', moment: 'Toast at table four', time: '19:04', matchesAnanya: true, composition: 'close' },
+  { id: 'f4', frame: '014', moment: 'Courtyard lantern lighting', time: '19:22', matchesAnanya: false, composition: 'arch' },
+  { id: 'f5', frame: '018', moment: 'Portrait by east steps', time: '19:48', matchesAnanya: true, composition: 'portrait' },
+  { id: 'f6', frame: '023', moment: 'Reception dance floor wide', time: '20:35', matchesAnanya: false, composition: 'crowd' }
 ]
+
+const FrameIllustration: React.FC<{
+  composition: SampleFrame['composition']
+  active: boolean
+  isDark: boolean
+}> = ({ composition, active, isDark }) => {
+  const bgFill = isDark ? '#1A1815' : '#EAE3D5'
+  const strokeTone = active ? (isDark ? '#E5A032' : '#B46909') : isDark ? '#8A847A' : '#7B7266'
+  return (
+    <svg
+      viewBox="0 0 160 90"
+      fill="none"
+      aria-hidden="true"
+      className="w-full h-full object-cover"
+    >
+      <rect width="160" height="90" fill={bgFill} />
+      <circle
+        cx={composition === 'close' ? 92 : 80}
+        cy={34}
+        r={composition === 'wide' || composition === 'crowd' ? 11 : 14}
+        stroke={strokeTone}
+        strokeWidth="1.25"
+        opacity={active ? 0.92 : 0.45}
+      />
+      <path
+        d={
+          composition === 'duo'
+            ? 'M42 84 C44 64, 72 64, 74 84 M82 84 C84 61, 118 61, 120 84'
+            : composition === 'crowd'
+            ? 'M22 84 C24 68, 46 68, 48 84 M54 84 C56 64, 84 64, 86 84 M92 84 C94 66, 122 66, 124 84'
+            : 'M52 84 C54 58, 106 58, 108 84'
+        }
+        stroke={strokeTone}
+        strokeWidth="1.25"
+        strokeLinecap="round"
+        opacity={active ? 0.88 : 0.42}
+      />
+      {composition === 'duo' && (
+        <circle cx="58" cy="39" r="10" stroke={strokeTone} strokeWidth="1.15" opacity="0.55" />
+      )}
+    </svg>
+  )
+}
 
 export const Landing: React.FC = () => {
   const { user, isPhotographer } = useAuth()
@@ -45,85 +89,69 @@ export const Landing: React.FC = () => {
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-bg text-text-primary selection:bg-accent/25">
-      {/* Hero with Darkroom Lens Scene */}
+      {/* Hero with Darkroom / Daylight Studio Scene */}
       <section className="relative overflow-hidden border-b border-border">
-        {/* Night mode: Edge-to-edge blended darkroom backdrop */}
-        {isDark && (
-          <div className="absolute inset-0 pointer-events-none select-none" aria-hidden="true">
-            <img
-              src="/hero-darkroom.jpg"
-              alt=""
-              className="w-full h-full object-cover object-right opacity-80"
-            />
-            <div
-              className="absolute inset-0"
-              style={{
-                background:
-                  'linear-gradient(90deg, #161513 0%, rgba(22,21,19,0.92) 42%, rgba(22,21,19,0.45) 75%, rgba(22,21,19,0.72) 100%), linear-gradient(180deg, rgba(22,21,19,0.4) 0%, rgba(22,21,19,0) 35%, #161513 100%)'
-              }}
-            />
-          </div>
-        )}
+        <div className="absolute inset-0 pointer-events-none select-none" aria-hidden="true">
+          <img
+            src={isDark ? '/hero-darkroom.jpg' : '/hero-day.jpg'}
+            alt=""
+            className={`w-full h-full object-cover object-right transition-opacity duration-200 ease-out ${
+              isDark ? 'opacity-80' : 'opacity-95'
+            }`}
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background: isDark
+                ? 'linear-gradient(90deg, #161513 0%, rgba(22,21,19,0.92) 42%, rgba(22,21,19,0.45) 75%, rgba(22,21,19,0.72) 100%), linear-gradient(180deg, rgba(22,21,19,0.4) 0%, rgba(22,21,19,0) 35%, #161513 100%)'
+                : 'linear-gradient(90deg, #F7F4EE 0%, rgba(247,244,238,0.9) 46%, rgba(247,244,238,0.12) 74%, rgba(247,244,238,0.35) 100%), linear-gradient(180deg, rgba(247,244,238,0.35) 0%, rgba(247,244,238,0) 30%, #F7F4EE 100%)'
+            }}
+          />
+        </div>
 
-        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-14 pb-16 md:pt-20 md:pb-20">
-          <div className={isDark ? 'max-w-2xl' : 'grid grid-cols-1 lg:grid-cols-12 gap-10 items-center'}>
-            <div className={isDark ? '' : 'lg:col-span-7'}>
-              <p className="text-xs font-mono text-text-secondary mb-5 reveal-up">
-                Consent-based event photo delivery &middot; Zero public links
-              </p>
+        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-16 pb-16 md:pt-24 md:pb-20">
+          <div className="max-w-2xl">
+            <p className="text-xs font-mono text-text-secondary mb-5 reveal-up">
+              Consent-based event photo delivery &middot; Zero public links
+            </p>
 
-              <h1 className="font-serif font-normal text-4xl sm:text-5xl md:text-[62px] tracking-[-0.025em] text-text-primary leading-[1.04] mb-6 reveal-up stagger-1 text-balance">
-                Find your moments without exposing everyone else’s.
-              </h1>
+            <h1 className="font-serif font-normal text-4xl sm:text-5xl md:text-[62px] tracking-[-0.025em] text-text-primary leading-[1.04] mb-6 reveal-up stagger-1 text-balance">
+              Find your moments without exposing everyone else’s.
+            </h1>
 
-              <p className="text-base sm:text-lg text-text-secondary max-w-[34rem] mb-8 leading-relaxed reveal-up stagger-2 text-pretty">
-                Photographers upload the shoot once. Guests join by QR pass, verify consent with a selfie, and receive only the frames they appear in.
-              </p>
+            <p className="text-base sm:text-lg text-text-secondary max-w-[34rem] mb-8 leading-relaxed reveal-up stagger-2 text-pretty">
+              Photographers upload the shoot once. Guests join by QR pass, verify consent with a selfie, and receive only the frames they appear in.
+            </p>
 
-              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 reveal-up stagger-3">
-                {user ? (
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 reveal-up stagger-3">
+              {user ? (
+                <Button variant="amber" size="lg" asChild>
+                  <Link to={isPhotographer ? '/events' : '/join'}>
+                    Open {isPhotographer ? 'Photographer Workspace' : 'Guest Portal'}
+                    <ArrowRight className="w-4 h-4 ml-2" strokeWidth={1.5} />
+                  </Link>
+                </Button>
+              ) : (
+                <>
                   <Button variant="amber" size="lg" asChild>
-                    <Link to={isPhotographer ? '/events' : '/join'}>
-                      Open {isPhotographer ? 'Photographer Workspace' : 'Guest Portal'}
-                      <ArrowRight className="w-4 h-4 ml-2" strokeWidth={1.5} />
+                    <Link to="/signup?role=photographer">
+                      <Camera className="w-4 h-4 mr-2" strokeWidth={1.5} />
+                      For Photographers
                     </Link>
                   </Button>
-                ) : (
-                  <>
-                    <Button variant="amber" size="lg" asChild>
-                      <Link to="/signup?role=photographer">
-                        <Camera className="w-4 h-4 mr-2" strokeWidth={1.5} />
-                        For Photographers
-                      </Link>
-                    </Button>
-                    <Button variant="secondary" size="lg" asChild>
-                      <Link to="/signup?role=guest">
-                        <Users className="w-4 h-4 mr-2" strokeWidth={1.5} />
-                        For Event Guests
-                      </Link>
-                    </Button>
-                  </>
-                )}
-              </div>
+                  <Button variant="secondary" size="lg" asChild>
+                    <Link to="/signup?role=guest">
+                      <Users className="w-4 h-4 mr-2" strokeWidth={1.5} />
+                      For Event Guests
+                    </Link>
+                  </Button>
+                </>
+              )}
             </div>
-
-            {/* Day mode: Framed darkroom camera study on warm paper */}
-            {!isDark && (
-              <div className="lg:col-span-5 reveal-up stagger-2">
-                <div className="relative rounded-2xl border border-border bg-[#161513] overflow-hidden aspect-[4/3] group">
-                  <ViewfinderCorners size="md" active />
-                  <img
-                    src="/hero-darkroom.jpg"
-                    alt="35mm camera lens and darkroom loupe on a matte charcoal table"
-                    className="w-full h-full object-cover object-right"
-                  />
-                </div>
-              </div>
-            )}
           </div>
 
           {/* Product Moment: Interactive Contact Sheet -> Private Guest Roll */}
-          <div className="mt-14 md:mt-16 rounded-2xl border border-border bg-surface/95 overflow-hidden reveal-up stagger-4">
+          <div className="mt-14 md:mt-16 rounded-2xl border border-border bg-surface overflow-hidden reveal-up stagger-4">
             <div className="px-5 py-4 border-b border-border bg-deep flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3">
                 <Aperture className="w-4 h-4 text-accent shrink-0" strokeWidth={1.5} />
@@ -170,9 +198,9 @@ export const Landing: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-6 items-stretch">
+            <div className="p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-[1fr_296px] gap-6 items-stretch">
               {/* Contact Sheet Strip */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
                 {CONTACT_FRAMES.map((frame) => {
                   const isVisibleToGuest = rollMode === 'full' || frame.matchesAnanya
                   const isMatchedHighlight = rollMode === 'guest' && frame.matchesAnanya
@@ -180,35 +208,45 @@ export const Landing: React.FC = () => {
                   return (
                     <div
                       key={frame.id}
-                      className={`group relative rounded-xl border p-3.5 min-h-[112px] flex flex-col justify-between transition-[opacity,border-color,background-color] duration-200 ease-out ${
+                      className={`group rounded-xl border p-2.5 flex flex-col justify-between transition-[opacity,border-color,background-color] duration-200 ease-out ${
                         isMatchedHighlight
-                          ? 'bg-surface-2 border-accent/50 opacity-100'
+                          ? 'bg-surface-2 border-accent/55 opacity-100'
                           : isVisibleToGuest
                           ? 'bg-surface-2 border-border opacity-100'
-                          : 'bg-deep/70 border-border/60 opacity-35'
+                          : 'bg-surface border-border opacity-55'
                       }`}
                     >
-                      {isMatchedHighlight && <ViewfinderCorners size="sm" active />}
-
-                      <div className="flex items-center justify-between text-[11px] font-mono tabular-figures">
-                        <span className={isMatchedHighlight ? 'text-accent' : 'text-text-muted'}>
-                          #{frame.frame}
-                        </span>
+                      <div className="relative aspect-[16/9] rounded-lg overflow-hidden bg-deep mb-2.5 border border-border/60">
                         {isVisibleToGuest ? (
-                          <span className="text-text-muted">{frame.time}</span>
+                          <>
+                            <FrameIllustration
+                              composition={frame.composition}
+                              active={isMatchedHighlight}
+                              isDark={isDark}
+                            />
+                            {isMatchedHighlight && <ViewfinderCorners size="sm" active />}
+                          </>
                         ) : (
-                          <span className="inline-flex items-center gap-1 text-text-muted">
-                            <Lock className="w-3 h-3" strokeWidth={1.5} />
-                            Hidden
-                          </span>
+                          <div className="w-full h-full flex items-center justify-center bg-deep/90">
+                            <Lock className="w-4 h-4 text-text-muted" strokeWidth={1.5} />
+                          </div>
                         )}
                       </div>
 
-                      <div>
-                        <p className="text-xs font-medium text-text-primary leading-snug">
+                      <div className="px-0.5">
+                        <div className="flex items-center justify-between text-[11px] font-mono tabular-figures mb-1">
+                          <span className={isMatchedHighlight ? 'text-accent font-medium' : 'text-text-muted'}>
+                            #{frame.frame}
+                          </span>
+                          <span className="text-text-muted">
+                            {isVisibleToGuest ? frame.time : 'Locked'}
+                          </span>
+                        </div>
+
+                        <p className="text-xs font-medium text-text-primary leading-snug truncate">
                           {isVisibleToGuest ? frame.moment : 'Restricted frame'}
                         </p>
-                        <p className="text-[11px] font-mono text-text-muted mt-1">
+                        <p className="text-[11px] font-mono text-text-muted mt-0.5">
                           {isMatchedHighlight
                             ? 'Matched to Ananya'
                             : isVisibleToGuest
@@ -237,13 +275,13 @@ export const Landing: React.FC = () => {
                   </div>
 
                   <p className="text-xs text-text-secondary leading-relaxed mt-3">
-                    Row-level database policies isolate every guest stream. Ananya sees only frames `#004`, `#011`, and `#018` from the 4,200-photo archive.
+                    Row-level database policies isolate every guest stream. Ananya sees only frames #004, #011, and #018 from the 4,200-photo archive.
                   </p>
                 </div>
 
-                <div className="pt-3 border-t border-border flex items-center justify-between text-xs font-mono text-text-muted tabular-figures">
-                  <span>Selfies purged post-embed</span>
-                  <span className="text-success">90d auto-expiry</span>
+                <div className="pt-3 border-t border-border flex items-center justify-between gap-2 text-[11px] font-mono text-text-muted tabular-figures">
+                  <span>Selfies purged</span>
+                  <span className="text-success">90d retention</span>
                 </div>
               </div>
             </div>

@@ -12,29 +12,49 @@ export const ThemeToggle: React.FC<ThemeToggleProps> = ({
   className,
   showLabel = true
 }) => {
-  const { theme, toggleTheme } = useThemeStore()
+  const { theme, setTheme } = useThemeStore()
   const isDark = theme === 'dark'
 
   return (
-    <button
-      type="button"
-      onClick={toggleTheme}
-      aria-label={isDark ? 'Switch to Day mode' : 'Switch to Night mode'}
-      aria-pressed={!isDark}
-      title={isDark ? 'Switch to Day (light) mode' : 'Switch to Night (dark) mode'}
+    <div
+      role="group"
+      aria-label="Color theme"
       className={cn(
-        'inline-flex items-center gap-1.5 h-9 px-2.5 rounded-lg border border-border bg-surface text-text-secondary hover:text-text-primary hover:bg-surface-2 transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer text-xs font-medium',
+        'inline-flex items-center h-9 p-1 rounded-[10px] border border-border bg-surface-2 select-none',
         className
       )}
     >
-      {isDark ? (
-        <Sun className="w-4 h-4 text-accent" strokeWidth={1.5} />
-      ) : (
-        <Moon className="w-4 h-4 text-accent" strokeWidth={1.5} />
-      )}
-      {showLabel && (
-        <span className="hidden sm:inline">{isDark ? 'Day' : 'Night'}</span>
-      )}
-    </button>
+      <button
+        type="button"
+        onClick={() => setTheme('dark')}
+        aria-label="Night mode"
+        aria-pressed={isDark}
+        className={cn(
+          'inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[7px] text-xs font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer',
+          isDark
+            ? 'bg-surface text-text-primary shadow-sm'
+            : 'text-text-muted hover:text-text-primary'
+        )}
+      >
+        <Moon className={cn('w-3.5 h-3.5', isDark ? 'text-accent' : '')} strokeWidth={1.5} />
+        {showLabel && <span className="hidden sm:inline">Night</span>}
+      </button>
+
+      <button
+        type="button"
+        onClick={() => setTheme('light')}
+        aria-label="Day mode"
+        aria-pressed={!isDark}
+        className={cn(
+          'inline-flex items-center gap-1.5 h-7 px-2.5 rounded-[7px] text-xs font-medium transition-[background-color,color,transform] duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent cursor-pointer',
+          !isDark
+            ? 'bg-surface text-text-primary shadow-sm'
+            : 'text-text-muted hover:text-text-primary'
+        )}
+      >
+        <Sun className={cn('w-3.5 h-3.5', !isDark ? 'text-accent' : '')} strokeWidth={1.5} />
+        {showLabel && <span className="hidden sm:inline">Day</span>}
+      </button>
+    </div>
   )
 }
