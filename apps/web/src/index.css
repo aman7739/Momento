@@ -115,15 +115,15 @@ body {
 
 @layer utilities {
   .reveal-up {
-    animation: craft-fade-rise 380ms var(--ease-craft) both;
+    animation: craft-fade-rise 380ms var(--ease-craft) backwards;
   }
 
   .dialog-enter {
-    animation: craft-dialog-enter 220ms var(--ease-craft) both;
+    animation: craft-dialog-enter 220ms var(--ease-craft) backwards;
   }
 
   .fade-enter {
-    animation: craft-fade-in 180ms var(--ease-craft) both;
+    animation: craft-fade-in 180ms var(--ease-craft) backwards;
   }
 
   .stagger-1 {

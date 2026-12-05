@@ -146,24 +146,32 @@ export const PhotoGrid: React.FC<PhotoGridProps> = ({
 
               <div className="flex items-center gap-1.5 shrink-0">
                 <Button
+                  type="button"
                   variant="ghost"
                   size="icon"
                   className="h-8 w-8 min-h-[32px] min-w-[32px] text-text-muted hover:text-danger hover:bg-danger/10"
                   title="Not me (remove false positive)"
                   aria-label={`Not me for photo ${index + 1}`}
-                  onClick={() => onReportNotMe(item)}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onReportNotMe(item)
+                  }}
                 >
                   <EyeOff className="w-4 h-4" strokeWidth={1.5} />
                 </Button>
 
                 <Button
+                  type="button"
                   variant="amber"
                   size="icon"
                   className="h-8 w-8 min-h-[32px] min-w-[32px]"
                   title="Download high-resolution photo"
                   aria-label={`Download photo ${index + 1}`}
                   disabled={isDownloading}
-                  onClick={() => onDownload(item.photo_id)}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    onDownload(item.photo_id)
+                  }}
                 >
                   {isDownloading ? (
                     <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />

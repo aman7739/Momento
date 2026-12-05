@@ -173,8 +173,53 @@ export async function reportMatchNotMe(
 }
 
 /**
+ * Downloads a remote image URL locally via a same-origin Blob when possible,
+ * preventing cross-origin popup blocking or inline tab navigation after async awaits.
+ */
+export async function triggerBrowserDownload(url: string, filename: string): Promise<void> {
+  if (typeof document === 'undefined') return
+
+  if (
+    typeof fetch === 'function' &&
+    typeof URL !== 'undefined' &&
+    typeof URL.createObjectURL === 'function'
+  ) {
+    try {
+      const response = await fetch(url)
+      if (response.ok) {
+        const blob = await response.blob()
+        const blobUrl = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = blobUrl
+        a.download = filename
+        a.style.display = 'none'
+        document.body.appendChild(a)
+        a.click()
+        document.body.removeChild(a)
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 10000)
+        return
+      }
+    } catch {
+      // Fall through to signed attachment URL fallback
+    }
+  }
+
+  const separator = url.includes('?') ? '&' : '?'
+  const downloadUrl = url.includes('download=')
+    ? url
+    : `${url}${separator}download=${encodeURIComponent(filename)}`
+  const a = document.createElement('a')
+  a.href = downloadUrl
+  a.download = filename
+  a.style.display = 'none'
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+}
+
+/**
  * Downloads a batch of matched photos using 15-minute signed URLs.
- * Sequential execution with brief inter-download pause avoids browser popup blocking.
+ * Sequential execution with brief inter-download pause avoids browser throttling.
  */
 export async function downloadBatchPhotos(
   photoIds: string[],
@@ -193,17 +238,7 @@ export async function downloadBatchPhotos(
       if (error || !data?.original_url) {
         failed++
       } else {
-        // Trigger browser download via anchor element if in browser environment
-        if (typeof document !== 'undefined') {
-          const a = document.createElement('a')
-          a.href = data.original_url
-          a.download = `photo_${photoId}.jpg`
-          a.target = '_blank'
-          a.rel = 'noopener noreferrer'
-          document.body.appendChild(a)
-          a.click()
-          document.body.removeChild(a)
-        }
+        await triggerBrowserDownload(data.original_url, `momento_${photoId.slice(0, 8)}.jpg`)
         successful++
       }
     } catch {

@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback } from 'react'
+import { createPortal } from 'react-dom'
 import {
   X,
   ChevronLeft,
@@ -87,7 +88,7 @@ export const Lightbox: React.FC<LightboxProps> = ({
         minute: '2-digit'
       })
 
-  return (
+  const viewer = (
     <div
       role="dialog"
       aria-modal="true"
@@ -236,4 +237,10 @@ export const Lightbox: React.FC<LightboxProps> = ({
       </div>
     </div>
   )
+
+  if (typeof document !== 'undefined' && document.body) {
+    return createPortal(viewer, document.body)
+  }
+
+  return viewer
 }

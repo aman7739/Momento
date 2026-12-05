@@ -4,7 +4,8 @@ import {
   getPhotoDownloadUrl,
   reportMatchNotMe,
   downloadBatchPhotos,
-  submitGuestInquiry
+  submitGuestInquiry,
+  triggerBrowserDownload
 } from '../lib/gallery'
 import { withdrawConsent } from '../lib/consent'
 import type { MyPhotoItem, BatchDownloadProgress } from '../types/database'
@@ -153,15 +154,7 @@ export function useMatches(initialEventId?: string) {
       if (dlErr) throw dlErr
       if (!data?.original_url) throw new Error('No download URL returned')
 
-      // Trigger download via anchor element
-      const a = document.createElement('a')
-      a.href = data.original_url
-      a.download = `photo_${photoId}.jpg`
-      a.target = '_blank'
-      a.rel = 'noopener noreferrer'
-      document.body.appendChild(a)
-      a.click()
-      document.body.removeChild(a)
+      await triggerBrowserDownload(data.original_url, `momento_${photoId.slice(0, 8)}.jpg`)
 
       return data.original_url
     } catch (err: any) {
@@ -295,6 +288,7 @@ export function useMatches(initialEventId?: string) {
     isLoading,
     isLoadingMore,
     error,
+    setError,
     hasMore,
     selectedPhoto,
     lightboxIndex,

@@ -41,6 +41,7 @@ export const MyPhotos: React.FC = () => {
     isLoading,
     isLoadingMore,
     error,
+    setError,
     hasMore,
     lightboxIndex,
     downloadingPhotoId,
@@ -164,9 +165,9 @@ export const MyPhotos: React.FC = () => {
   const activeEventName = activeMembership?.events?.name || 'Event Discovery'
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 md:py-12 relative pb-24 reveal-up">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 md:py-12 relative pb-24">
       {/* Stream Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8 reveal-up">
         <div>
           <div className="flex items-center gap-2 mb-1">
             <span className="text-xs font-mono text-text-muted">Private photo gallery</span>
@@ -278,9 +279,22 @@ export const MyPhotos: React.FC = () => {
 
       {/* Error Banner */}
       {error && (
-        <div className="mb-6 p-4 rounded-xl bg-danger/10 border border-danger/20 text-danger text-xs flex items-center gap-2">
-          <AlertTriangle className="w-4 h-4 shrink-0" />
-          <span>{error}</span>
+        <div
+          role="alert"
+          className="mb-6 p-4 rounded-xl bg-danger/10 border border-danger/25 text-danger text-xs flex items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.5} />
+            <span>{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setError?.(null)}
+            className="text-danger/80 hover:text-danger p-1"
+            aria-label="Dismiss error"
+          >
+            <X className="w-3.5 h-3.5" strokeWidth={1.5} />
+          </button>
         </div>
       )}
 
@@ -625,6 +639,27 @@ export const MyPhotos: React.FC = () => {
             </Button>
           </DialogFooter>
         </Dialog>
+      )}
+
+      {/* Floating Viewport Toast for Scrolled Feedback / Errors */}
+      {error && (
+        <div
+          role="status"
+          className="fixed bottom-6 right-6 z-50 max-w-sm p-3.5 rounded-xl bg-surface border border-danger/40 text-danger text-xs flex items-center justify-between gap-3 shadow-2xl dialog-enter"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.5} />
+            <span className="break-words">{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setError?.(null)}
+            className="text-danger/80 hover:text-danger p-1 shrink-0"
+            aria-label="Dismiss toast error"
+          >
+            <X className="w-3.5 h-3.5" strokeWidth={1.5} />
+          </button>
+        </div>
       )}
     </div>
   )

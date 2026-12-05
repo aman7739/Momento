@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import { cn } from '../../lib/utils'
 
@@ -31,7 +32,7 @@ export const Dialog: React.FC<DialogProps> = ({
 
   if (!open) return null
 
-  return (
+  const content = (
     <div
       className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6"
       role="dialog"
@@ -60,6 +61,12 @@ export const Dialog: React.FC<DialogProps> = ({
       </div>
     </div>
   )
+
+  if (typeof document !== 'undefined' && document.body) {
+    return createPortal(content, document.body)
+  }
+
+  return content
 }
 
 export const DialogHeader: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
