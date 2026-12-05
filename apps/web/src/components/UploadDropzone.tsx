@@ -130,12 +130,12 @@ export const UploadDropzone: React.FC<UploadDropzoneProps> = ({
         onDragOver={handleDragOver}
         onDragLeave={handleDragLeave}
         onDrop={handleDrop}
-        className={`relative flex flex-col items-center justify-center p-8 md:p-12 rounded-2xl border-2 border-dashed transition-all cursor-pointer ${
+        className={`relative flex flex-col items-center justify-center p-8 md:p-12 rounded-2xl border-2 border-dashed transition-[border-color,background-color] duration-150 ease-out cursor-pointer ${
           disabled
-            ? 'opacity-50 cursor-not-allowed bg-surface/30 border-border'
+            ? 'opacity-50 cursor-not-allowed bg-surface border-border'
             : isDragOver
-            ? 'border-accent bg-accent/10 shadow-lg shadow-accent/5 scale-[1.005]'
-            : 'border-border hover:border-accent/50 bg-surface/40 hover:bg-surface/70'
+            ? 'border-accent bg-accent/10'
+            : 'border-border hover:border-accent/60 bg-surface hover:bg-surface-2'
         }`}
         role="button"
         tabIndex={disabled ? -1 : 0}
@@ -159,30 +159,32 @@ export const UploadDropzone: React.FC<UploadDropzoneProps> = ({
         />
 
         <div
-          className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-4 transition-colors ${
-            isDragOver ? 'bg-accent text-white' : 'bg-surface-2 text-accent'
+          className={`w-12 h-12 rounded-xl flex items-center justify-center mb-4 border transition-[background-color,color,border-color] duration-150 ${
+            isDragOver
+              ? 'bg-accent text-deep border-accent'
+              : 'bg-surface-2 text-accent border-border'
           }`}
         >
-          <UploadCloud className="w-7 h-7" />
+          <UploadCloud className="w-5 h-5" strokeWidth={1.5} />
         </div>
 
-        <h3 className="text-base md:text-lg font-bold text-text-primary mb-1 text-center">
+        <h3 className="text-base md:text-lg font-medium text-text-primary mb-1 text-center">
           {isDragOver ? 'Drop event photos to add' : 'Drag & drop event photos here'}
         </h3>
 
-        <p className="text-xs md:text-sm text-text-muted mb-4 text-center max-w-sm">
-          or <span className="text-accent font-semibold underline underline-offset-2">browse files</span> from your computer
+        <p className="text-xs sm:text-sm text-text-secondary mb-5 text-center max-w-sm">
+          or <span className="text-accent font-medium underline underline-offset-4">browse files</span> from your computer
         </p>
 
-        <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] text-text-muted">
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface-2 border border-border/60">
-            <Image className="w-3.5 h-3.5 text-accent" />
+        <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-text-muted">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-2 border border-border">
+            <Image className="w-3.5 h-3.5 text-text-secondary" strokeWidth={1.5} />
             JPEG, PNG, WebP
           </span>
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface-2 border border-border/60 font-mono">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface-2 border border-border font-mono tabular-figures">
             Max 50MB / photo
           </span>
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface-2 border border-border/60 font-mono">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface-2 border border-border font-mono tabular-figures">
             4 concurrent uploads
           </span>
         </div>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
-  Sparkles,
+  Aperture,
   Download,
   ShieldCheck,
   EyeOff,
@@ -164,21 +164,21 @@ export const MyPhotos: React.FC = () => {
   const activeEventName = activeMembership?.events?.name || 'Event Discovery'
 
   return (
-    <div className="max-w-6xl mx-auto px-4 py-8 md:py-12 relative pb-24">
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 md:py-12 relative pb-24 reveal-up">
       {/* Stream Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
         <div>
           <div className="flex items-center gap-2 mb-1">
-            <span className="text-xs font-mono text-amber-400">PRIVATE DISCOVERY STREAM</span>
-            <span className="text-border">&bull;</span>
-            <Badge variant="success" className="text-[10px]">
-              RLS VERIFIED
+            <span className="text-xs font-mono text-text-muted">Private photo gallery</span>
+            <span className="text-border">&middot;</span>
+            <Badge variant="success" className="text-[11px]">
+              Row-level isolated
             </Badge>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-text-primary">
+          <h1 className="text-2xl sm:text-3xl font-medium tracking-tight text-text-primary">
             {activeEventName}
           </h1>
-          <p className="text-xs sm:text-sm text-text-muted mt-0.5">
+          <p className="text-sm text-text-secondary mt-1">
             Only you can view your matched photos. Unmatched guests cannot access your stream.
           </p>
         </div>
@@ -190,7 +190,7 @@ export const MyPhotos: React.FC = () => {
               aria-label="Select joined event"
               value={activeEventId || ''}
               onChange={(e) => handleSelectEvent(e.target.value)}
-              className="bg-surface border border-border rounded-lg text-xs px-3 py-1.5 text-text-primary focus:outline-none focus:ring-1 focus:ring-accent"
+              className="bg-surface-2 border border-border rounded-[10px] text-xs px-3 py-2 text-text-primary focus:outline-none focus:ring-2 focus:ring-accent"
             >
               {myMemberships.map((m) => (
                 <option key={m.events?.id} value={m.events?.id}>
@@ -205,18 +205,17 @@ export const MyPhotos: React.FC = () => {
               <Button
                 variant={isSelectionMode ? 'amber' : 'outline'}
                 size="sm"
-                className="text-xs"
                 onClick={() => {
                   setIsSelectionMode(!isSelectionMode)
                   if (isSelectionMode) deselectAll()
                 }}
               >
-                <CheckSquare className="w-3.5 h-3.5 mr-1" />
+                <CheckSquare className="w-4 h-4 mr-1.5" strokeWidth={1.5} />
                 {isSelectionMode ? 'Cancel Selection' : 'Select'}
               </Button>
 
-              <Badge variant="amber" className="text-xs py-1 px-3">
-                <Sparkles className="w-3.5 h-3.5 mr-1" />
+              <Badge variant="amber" className="text-xs py-1 px-2.5 tabular-figures">
+                <Aperture className="w-3.5 h-3.5 mr-1" strokeWidth={1.5} />
                 {totalCount} Matches Found
               </Badge>
             </>
@@ -226,7 +225,7 @@ export const MyPhotos: React.FC = () => {
             variant="ghost"
             size="sm"
             onClick={() => setWithdrawModalOpen(true)}
-            className="text-xs text-text-muted hover:text-danger"
+            className="text-text-secondary hover:text-danger"
           >
             Withdraw Consent
           </Button>
@@ -234,24 +233,24 @@ export const MyPhotos: React.FC = () => {
       </div>
 
       {/* Privacy Guarantee Pill */}
-      <div className="mb-8 p-4 rounded-2xl bg-surface border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-text-muted">
+      <div className="mb-8 p-4 rounded-xl bg-surface border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-text-secondary">
         <div className="flex items-center gap-2.5">
-          <ShieldCheck className="w-4 h-4 text-success shrink-0" />
+          <ShieldCheck className="w-4 h-4 text-success shrink-0" strokeWidth={1.5} />
           <span>
-            Downloads use short-lived 15-minute signed URLs. Original raw files remain in encrypted private storage.
+            Downloads use short-lived 15-minute signed URLs. Original raw files remain in private encrypted storage.
           </span>
         </div>
         <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => setInquiryModalOpen(true)}
-            className="text-xs text-amber-400 hover:text-amber-300 flex items-center gap-1 font-medium transition-colors"
+            className="text-xs text-accent hover:text-accent-hover flex items-center gap-1.5 font-medium transition-colors"
           >
-            <HelpCircle className="w-3.5 h-3.5" />
+            <HelpCircle className="w-3.5 h-3.5" strokeWidth={1.5} />
             Missing a photo?
           </button>
-          <span className="font-mono text-[11px] text-text-muted shrink-0">
-            C-SEC-04 COMPLIANT
+          <span className="font-mono text-xs text-text-muted shrink-0">
+            DPDP C-SEC-04
           </span>
         </div>
       </div>
@@ -398,10 +397,10 @@ export const MyPhotos: React.FC = () => {
 
       {/* Floating Multi-Select Action Bar */}
       {isSelectionMode && selectedIds.size > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-surface/95 backdrop-blur-md border border-accent/40 shadow-2xl rounded-2xl px-5 py-3 flex items-center gap-4 text-xs animate-in slide-in-from-bottom duration-200">
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-surface border border-accent/40 shadow-2xl rounded-xl px-5 py-3 flex items-center gap-4 text-xs dialog-enter">
           <div className="flex items-center gap-2">
-            <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
-            <span className="font-medium text-text-primary">
+            <span className="w-2 h-2 rounded-full bg-accent" />
+            <span className="font-medium text-text-primary tabular-figures">
               {selectedIds.size} photo{selectedIds.size > 1 ? 's' : ''} selected
             </span>
           </div>

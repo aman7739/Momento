@@ -24,28 +24,28 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
     ref
   ) => {
     const baseStyles =
-      'inline-flex items-center justify-center whitespace-nowrap rounded-xl text-xs sm:text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:pointer-events-none disabled:opacity-50 select-none cursor-pointer'
+      'inline-flex items-center justify-center whitespace-nowrap rounded-[10px] text-sm font-medium transition-[background-color,border-color,color,transform] duration-150 ease-out active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent focus-visible:ring-offset-2 focus-visible:ring-offset-bg disabled:pointer-events-none disabled:opacity-50 select-none cursor-pointer'
 
     const variantStyles = {
       default:
-        'bg-accent hover:bg-accent-hover text-white shadow-sm active:translate-y-[0.5px]',
+        'bg-text-primary hover:bg-[#E4DDD0] text-deep shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]',
       amber:
-        'bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold shadow-sm active:translate-y-[0.5px]',
+        'bg-accent hover:bg-accent-hover text-deep font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]',
       destructive:
-        'bg-danger hover:bg-red-600 text-white shadow-sm active:translate-y-[0.5px]',
+        'bg-danger hover:bg-[#D63C41] text-text-primary',
       outline:
-        'border border-border bg-surface/60 hover:bg-surface-2 text-text-primary hover:text-white',
+        'border border-border bg-surface hover:bg-surface-2 text-text-primary',
       secondary:
-        'bg-surface-2 hover:bg-surface text-text-primary border border-border/80',
+        'bg-surface-2 hover:bg-[#2F2C28] text-text-primary border border-border',
       ghost:
-        'hover:bg-surface-2 text-text-muted hover:text-text-primary'
+        'hover:bg-surface-2 text-text-secondary hover:text-text-primary'
     }
 
     const sizeStyles = {
       default: 'h-10 px-4 py-2 min-h-[40px]',
-      sm: 'h-8 rounded-lg px-3 text-xs min-h-[32px]',
-      lg: 'h-12 rounded-xl px-6 text-base min-h-[48px]',
-      icon: 'h-10 w-10 min-h-[40px] min-w-[40px] p-0'
+      sm: 'h-9 rounded-lg px-3.5 text-[13px] min-h-[36px]',
+      lg: 'h-11 rounded-[10px] px-5 text-sm min-h-[44px]',
+      icon: 'h-9 w-9 min-h-[36px] min-w-[36px] p-0'
     }
 
     const combinedClass = cn(

@@ -4,17 +4,20 @@
 
 :root {
   color-scheme: dark;
-  --color-bg: #0C0D12;
-  --color-surface: #151720;
-  --color-surface-2: #1D202D;
-  --color-accent: #6366F1;
-  --color-accent-hover: #4F46E5;
-  --color-success: #10B981;
-  --color-warning: #F59E0B;
-  --color-danger: #EF4444;
-  --color-text-primary: #F8FAFC;
-  --color-text-muted: #94A3B8;
-  --color-border: #26293A;
+  --color-deep: #12110f;
+  --color-bg: #161513;
+  --color-surface: #1c1a18;
+  --color-surface-2: #262421;
+  --color-accent: #e5a032;
+  --color-accent-hover: #edae47;
+  --color-success: #4cc38a;
+  --color-warning: #e5a032;
+  --color-danger: #e5484d;
+  --color-text-primary: #efe9de;
+  --color-text-secondary: #b6afa3;
+  --color-text-muted: #8a847a;
+  --color-border: #2d2a26;
+  --ease-craft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html {
@@ -38,7 +41,7 @@ html {
 body {
   background-color: var(--color-bg);
   color: var(--color-text-primary);
-  font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Instrument Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
   margin: 0;
   padding: 0;
   min-height: 100vh;
@@ -48,4 +51,73 @@ body {
 :focus-visible {
   outline: 2px solid var(--color-accent);
   outline-offset: 2px;
+}
+
+/* Single ease-out craft keyframes */
+@keyframes craft-fade-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes craft-dialog-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes craft-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@layer utilities {
+  .reveal-up {
+    animation: craft-fade-rise 380ms var(--ease-craft) both;
+  }
+
+  .dialog-enter {
+    animation: craft-dialog-enter 220ms var(--ease-craft) both;
+  }
+
+  .fade-enter {
+    animation: craft-fade-in 180ms var(--ease-craft) both;
+  }
+
+  .stagger-1 {
+    animation-delay: 40ms;
+  }
+  .stagger-2 {
+    animation-delay: 80ms;
+  }
+  .stagger-3 {
+    animation-delay: 120ms;
+  }
+  .stagger-4 {
+    animation-delay: 160ms;
+  }
+  .stagger-5 {
+    animation-delay: 200ms;
+  }
+  .stagger-6 {
+    animation-delay: 240ms;
+  }
+
+  .tabular-figures {
+    font-variant-numeric: tabular-nums;
+  }
 }

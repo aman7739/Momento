@@ -7,7 +7,7 @@ import {
   ArrowRight,
   UploadCloud,
   X,
-  Sparkles,
+  Images,
   Calendar,
   Layers,
   Clock,
@@ -170,67 +170,67 @@ export const Enroll: React.FC = () => {
   // Submitted / Success Confirmation View
   if (submittedResult) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-16">
-        <Card className="bg-surface border-border p-8 text-center shadow-2xl relative overflow-hidden">
-          <div className="w-16 h-16 rounded-2xl bg-success/15 border border-success/30 text-success flex items-center justify-center mx-auto mb-5 shadow-inner">
-            <CheckCircle2 className="w-9 h-9" />
+      <div className="max-w-xl mx-auto px-4 py-16 reveal-up">
+        <Card className="bg-surface border-border p-8 text-center">
+          <div className="w-12 h-12 rounded-xl bg-success/10 border border-success/25 text-success flex items-center justify-center mx-auto mb-5">
+            <CheckCircle2 className="w-6 h-6" strokeWidth={1.5} />
           </div>
 
-          <Badge variant="success" className="mb-3 font-mono text-[11px]">
-            ENROLLMENT JOB QUEUED
+          <Badge variant="success" className="mb-3">
+            Enrollment queued
           </Badge>
 
-          <h2 className="text-2xl font-extrabold text-text-primary mb-2">
-            Selfie Enrollment Registered!
+          <h2 className="text-2xl font-medium text-text-primary mb-2">
+            Selfie Enrollment Registered
           </h2>
-          <p className="text-xs sm:text-sm text-text-muted mb-6 leading-relaxed max-w-md mx-auto">
+          <p className="text-sm text-text-secondary mb-6 leading-relaxed max-w-md mx-auto">
             Your {submittedResult.selfieCount} reference selfies have been received. The background worker is generating 512-dimensional ArcFace embeddings and matching your face against event photos.
           </p>
 
-          <div className="p-4 rounded-xl bg-surface-2 border border-border/80 text-xs text-text-muted mb-8 text-left space-y-2.5">
+          <div className="p-4 rounded-xl bg-surface-2 border border-border text-xs text-text-secondary mb-8 text-left space-y-2.5 tabular-figures">
             <div className="flex items-center justify-between">
               <span>Enrollment ID:</span>
-              <span className="font-mono text-text-primary font-bold">
+              <span className="font-mono text-text-primary">
                 {submittedResult.enrollmentId.substring(0, 13)}…
               </span>
             </div>
             <div className="flex items-center justify-between">
               <span>Event reference:</span>
-              <span className="font-mono text-text-primary font-bold">
+              <span className="font-mono text-text-primary">
                 {submittedResult.eventId.substring(0, 13)}…
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span>DPDP Notice Version:</span>
-              <span className="font-mono text-amber-400 font-bold">
+              <span>DPDP notice version:</span>
+              <span className="font-mono text-accent">
                 v{submittedResult.noticeVersion}
               </span>
             </div>
             <div className="flex items-center justify-between">
-              <span>Biometric Model:</span>
-              <span className="font-mono text-accent font-bold">
+              <span>Biometric model:</span>
+              <span className="font-mono text-text-primary">
                 InsightFace buffalo_l (512-dim)
               </span>
             </div>
             <div className="flex items-center justify-between">
               <span>Raw selfie storage:</span>
-              <span className="font-mono text-success font-bold">
+              <span className="font-mono text-success">
                 Purged post-vectorization (ADR-007)
               </span>
             </div>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-3">
-            <Button variant="amber" size="lg" className="w-full font-bold" asChild>
+            <Button variant="amber" size="lg" className="w-full" asChild>
               <Link to={`/my-photos?event_id=${submittedResult.eventId}`}>
-                <Sparkles className="w-4 h-4 mr-2" />
+                <Images className="w-4 h-4 mr-2" strokeWidth={1.5} />
                 Go to My Photo Stream
               </Link>
             </Button>
             <Button
               variant="outline"
               size="lg"
-              className="w-full sm:w-auto text-xs"
+              className="w-full sm:w-auto"
               onClick={() => {
                 setSubmittedResult(null)
                 setSelfies([])
@@ -245,17 +245,17 @@ export const Enroll: React.FC = () => {
   }
 
   return (
-    <div className="max-w-3xl mx-auto px-4 py-10 md:py-14">
+    <div className="max-w-3xl mx-auto px-4 sm:px-6 py-10 md:py-14 reveal-up">
       {/* Header */}
       <div className="mb-8">
         <div className="flex items-center gap-2 mb-2">
-          <Badge variant="amber">DPDP COMPLIANT ONBOARDING</Badge>
-          <span className="text-xs text-text-muted">&bull; Flow 5: Biometric Enrollment</span>
+          <Badge variant="amber">DPDP consent onboarding</Badge>
+          <span className="text-xs text-text-muted">&middot; Biometric enrollment</span>
         </div>
-        <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-text-primary">
-          Selfie Enrollment & Matching Consent
+        <h1 className="text-2xl md:text-3xl font-medium tracking-tight text-text-primary">
+          Selfie Enrollment &amp; Matching Consent
         </h1>
-        <p className="text-xs sm:text-sm text-text-muted mt-1.5 leading-relaxed">
+        <p className="text-sm text-text-secondary mt-1.5 leading-relaxed">
           To find only the event photos you appear in, Momento generates a temporary mathematical representation of your facial landmarks using 512-dimensional vector embeddings.
         </p>
       </div>
@@ -321,7 +321,7 @@ export const Enroll: React.FC = () => {
                   key={m.id}
                   type="button"
                   onClick={() => handleEventChange(m.event_id)}
-                  className={`p-3.5 rounded-xl border text-left transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+                  className={`p-3.5 rounded-xl border text-left transition-[background-color,border-color,color] duration-150 ease-out cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                     isSelected
                       ? 'bg-accent/10 border-accent text-text-primary shadow-sm'
                       : 'bg-surface-2 border-border/80 text-text-muted hover:border-border hover:text-text-primary'

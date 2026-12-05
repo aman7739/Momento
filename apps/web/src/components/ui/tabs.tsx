@@ -32,7 +32,7 @@ export const TabsList: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
 }) => (
   <div
     className={cn(
-      'inline-flex h-11 items-center justify-center rounded-xl bg-surface-2 p-1 text-text-muted border border-border/80',
+      'inline-flex h-10 items-center justify-center rounded-[10px] bg-surface-2 p-1 text-text-muted border border-border',
       className
     )}
     role="tablist"
@@ -62,10 +62,10 @@ export const TabsTrigger: React.FC<TabsTriggerProps> = ({
       aria-selected={isSelected}
       onClick={() => ctx.onValueChange(value)}
       className={cn(
-        'inline-flex items-center justify-center whitespace-nowrap rounded-lg px-3.5 py-1.5 text-xs sm:text-sm font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-50 cursor-pointer min-h-[36px]',
+        'inline-flex items-center justify-center whitespace-nowrap rounded-lg px-3.5 py-1.5 text-[13px] font-medium transition-[background-color,color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent disabled:pointer-events-none disabled:opacity-50 cursor-pointer min-h-[32px]',
         isSelected
-          ? 'bg-surface text-text-primary shadow-sm'
-          : 'text-text-muted hover:text-text-primary hover:bg-surface/50',
+          ? 'bg-surface text-text-primary shadow-[inset_0_1px_0_rgba(239,233,222,0.08)]'
+          : 'text-text-secondary hover:text-text-primary',
         className
       )}
       {...props}
@@ -93,7 +93,7 @@ export const TabsContent: React.FC<TabsContentProps> = ({
   return (
     <div
       role="tabpanel"
-      className={cn('mt-4 focus-visible:outline-none', className)}
+      className={cn('mt-4 focus-visible:outline-none fade-enter', className)}
       {...props}
     >
       {children}

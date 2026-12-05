@@ -21,8 +21,8 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
 
   const sizeClasses = {
     sm: 'h-1.5',
-    md: 'h-2.5',
-    lg: 'h-4'
+    md: 'h-2',
+    lg: 'h-3'
   }
 
   const statusColors = {
@@ -36,10 +36,10 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
     <div className={`w-full ${className}`}>
       {(label || showPercentage) && (
         <div className="flex items-center justify-between text-xs mb-1.5 font-medium">
-          {label && <span className="text-text-muted truncate pr-2">{label}</span>}
+          {label && <span className="text-text-secondary truncate pr-2">{label}</span>}
           {showPercentage && (
             <span
-              className={`font-mono font-semibold ml-auto ${
+              className={`font-mono font-medium ml-auto tabular-figures ${
                 status === 'success'
                   ? 'text-success'
                   : status === 'error'
@@ -54,7 +54,7 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
       )}
 
       <div
-        className={`w-full bg-surface-2 border border-border/60 rounded-full overflow-hidden ${sizeClasses[size]}`}
+        className={`w-full bg-surface-2 border border-border rounded-full overflow-hidden ${sizeClasses[size]}`}
         role="progressbar"
         aria-valuenow={clampedProgress}
         aria-valuemin={0}
@@ -62,8 +62,8 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
         aria-label={label || 'Upload progress'}
       >
         <div
-          className={`h-full transition-all duration-300 ease-out rounded-full ${statusColors[status]}`}
-          style={{ width: `${clampedProgress}%` }}
+          className={`h-full w-full origin-left transition-transform duration-200 ease-out rounded-full ${statusColors[status]}`}
+          style={{ transform: `scaleX(${clampedProgress / 100})` }}
         />
       </div>
     </div>

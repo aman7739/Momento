@@ -7,7 +7,7 @@ import {
   Calendar,
   Camera,
   Users,
-  Sparkles,
+  Aperture,
   ShieldCheck,
   ShieldAlert,
   Upload,
@@ -275,7 +275,7 @@ export const EventDetail: React.FC = () => {
               )}
             </div>
 
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-text-primary mb-2 text-pretty">
+            <h1 className="text-2xl md:text-3xl font-medium tracking-tight text-text-primary mb-2 text-pretty">
               {currentEvent.name}
             </h1>
 
@@ -504,15 +504,15 @@ export const EventDetail: React.FC = () => {
           <p className="text-[11px] text-text-muted mt-1">Approved & pending guests</p>
         </Card>
 
-        <Card className="p-5 bg-surface/80 border-border">
-          <div className="flex items-center justify-between text-xs text-text-muted mb-2 font-medium">
+        <Card className="p-5 bg-surface border-border">
+          <div className="flex items-center justify-between text-xs text-text-secondary mb-2">
             <span>Matching Protocol</span>
-            <Sparkles className="w-4 h-4 text-success" />
+            <Aperture className="w-4 h-4 text-success" strokeWidth={1.5} />
           </div>
-          <div className="text-2xl font-bold font-mono text-success tabular-nums">
+          <div className="text-2xl font-medium font-mono text-success tabular-nums">
             512-D
           </div>
-          <p className="text-[11px] text-text-muted mt-1">Cosine vector similarity</p>
+          <p className="text-xs text-text-muted mt-1">Cosine vector similarity</p>
         </Card>
 
         <Card className="p-5 bg-surface/80 border-border">
@@ -563,11 +563,11 @@ export const EventDetail: React.FC = () => {
               </div>
 
               <div className="flex items-center gap-2 text-xs font-mono">
-                <span className="px-2.5 py-1 rounded-md bg-success/15 border border-success/30 text-success">
+                <span className="px-2.5 py-1 rounded-md bg-success/10 border border-success/25 text-success tabular-figures">
                   {activeCount} Active
                 </span>
                 {pendingCount > 0 && (
-                  <span className="px-2.5 py-1 rounded-md bg-warning/15 border border-warning/30 text-warning animate-pulse">
+                  <span className="px-2.5 py-1 rounded-md bg-warning/10 border border-warning/25 text-warning tabular-figures">
                     {pendingCount} Pending Review
                   </span>
                 )}
@@ -576,16 +576,16 @@ export const EventDetail: React.FC = () => {
 
             {members.length === 0 ? (
               <div className="py-16 text-center text-text-muted text-xs">
-                <Users className="w-8 h-8 text-text-muted/60 mx-auto mb-2" />
-                <p className="font-semibold text-text-primary">No guests have requested to join yet</p>
-                <p className="text-[11px] text-text-muted mt-1 max-w-sm mx-auto">
+                <Users className="w-6 h-6 text-text-muted mx-auto mb-2" strokeWidth={1.5} />
+                <p className="font-medium text-text-primary text-sm">No guests have requested to join yet</p>
+                <p className="text-xs text-text-secondary mt-1 max-w-sm mx-auto">
                   Share your event join code with guests. When they submit the code, their requests will appear here for verification.
                 </p>
               </div>
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-xs">
-                  <thead className="bg-surface-2 text-text-muted font-mono uppercase text-[10px] tracking-wider border-b border-border">
+                  <thead className="bg-surface-2 text-text-secondary font-medium border-b border-border">
                     <tr>
                       <th className="py-3 px-6">Guest Profile</th>
                       <th className="py-3 px-6">Joined Timestamp</th>
@@ -713,63 +713,63 @@ export const EventDetail: React.FC = () => {
             {/* Status Breakdown Grid (Day 12) */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
               <div className="p-3.5 rounded-xl bg-surface-2 border border-border">
-                <span className="text-[10px] font-mono text-text-muted uppercase tracking-wider block mb-1">
+                <span className="text-xs text-text-secondary block mb-1">
                   Total Photos
                 </span>
-                <span className="text-xl font-bold font-mono text-text-primary tabular-nums">
+                <span className="text-xl font-medium font-mono text-text-primary tabular-figures">
                   {photoStats?.total ?? 0}
                 </span>
-                <span className="text-[10px] text-text-muted block mt-0.5">In gallery</span>
+                <span className="text-xs text-text-muted block mt-0.5">In gallery</span>
               </div>
 
               <div className="p-3.5 rounded-xl bg-surface-2 border border-border">
-                <span className="text-[10px] font-mono text-text-muted uppercase tracking-wider block mb-1">
+                <span className="text-xs text-text-secondary block mb-1">
                   Uploaded
                 </span>
-                <span className="text-xl font-bold font-mono text-text-muted tabular-nums">
+                <span className="text-xl font-medium font-mono text-text-secondary tabular-figures">
                   {photoStats?.uploaded ?? 0}
                 </span>
-                <span className="text-[10px] text-text-muted block mt-0.5">Awaiting queue</span>
+                <span className="text-xs text-text-muted block mt-0.5">Awaiting queue</span>
               </div>
 
               <div className="p-3.5 rounded-xl bg-surface-2 border border-border">
-                <span className="text-[10px] font-mono text-amber-400 uppercase tracking-wider block mb-1">
+                <span className="text-xs text-accent block mb-1">
                   Queued
                 </span>
-                <span className="text-xl font-bold font-mono text-amber-400 tabular-nums">
+                <span className="text-xl font-medium font-mono text-accent tabular-figures">
                   {photoStats?.queued ?? 0}
                 </span>
-                <span className="text-[10px] text-text-muted block mt-0.5">In detect queue</span>
+                <span className="text-xs text-text-muted block mt-0.5">In detect queue</span>
               </div>
 
               <div className="p-3.5 rounded-xl bg-surface-2 border border-border">
-                <span className="text-[10px] font-mono text-accent uppercase tracking-wider block mb-1">
+                <span className="text-xs text-accent block mb-1">
                   Processing
                 </span>
-                <span className="text-xl font-bold font-mono text-accent tabular-nums">
+                <span className="text-xl font-medium font-mono text-accent tabular-figures">
                   {photoStats?.processing ?? 0}
                 </span>
-                <span className="text-[10px] text-text-muted block mt-0.5">Detecting faces</span>
+                <span className="text-xs text-text-muted block mt-0.5">Detecting faces</span>
               </div>
 
               <div className="p-3.5 rounded-xl bg-surface-2 border border-border">
-                <span className="text-[10px] font-mono text-success uppercase tracking-wider block mb-1">
+                <span className="text-xs text-success block mb-1">
                   Indexed
                 </span>
-                <span className="text-xl font-bold font-mono text-success tabular-nums">
+                <span className="text-xl font-medium font-mono text-success tabular-figures">
                   {photoStats?.done ?? 0}
                 </span>
-                <span className="text-[10px] text-text-muted block mt-0.5">512-D vectors</span>
+                <span className="text-xs text-text-muted block mt-0.5">512-D vectors</span>
               </div>
 
               <div className="p-3.5 rounded-xl bg-surface-2 border border-border">
-                <span className="text-[10px] font-mono text-danger uppercase tracking-wider block mb-1">
+                <span className="text-xs text-danger block mb-1">
                   Failed
                 </span>
-                <span className="text-xl font-bold font-mono text-danger tabular-nums">
+                <span className="text-xl font-medium font-mono text-danger tabular-figures">
                   {photoStats?.failed ?? 0}
                 </span>
-                <span className="text-[10px] text-text-muted block mt-0.5">Unprocessable</span>
+                <span className="text-xs text-text-muted block mt-0.5">Unprocessable</span>
               </div>
             </div>
 

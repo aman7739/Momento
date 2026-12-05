@@ -4,7 +4,7 @@ import { useEvent } from '../hooks/useEvent'
 import type { CreateEventResult } from '../types/database'
 import {
   Calendar,
-  Sparkles,
+  CheckCircle2,
   ShieldAlert,
   ArrowRight,
   ArrowLeft,
@@ -43,16 +43,16 @@ export const CreateEvent: React.FC = () => {
   // One-time QR + Shareable Link + Copy Code reveal view after creation
   if (createdEvent) {
     return (
-      <div className="max-w-xl mx-auto px-4 py-12">
-        <Card className="bg-surface border-border shadow-2xl p-6 sm:p-8">
-          <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto mb-4">
-            <Sparkles className="w-6 h-6" />
+      <div className="max-w-xl mx-auto px-4 py-12 reveal-up">
+        <Card className="bg-surface border-border p-6 sm:p-8">
+          <div className="w-11 h-11 rounded-xl bg-surface-2 border border-border text-accent flex items-center justify-center mx-auto mb-4">
+            <CheckCircle2 className="w-5 h-5" strokeWidth={1.5} />
           </div>
 
-          <h2 className="text-2xl font-extrabold tracking-tight text-center text-text-primary mb-1">
+          <h2 className="text-2xl font-medium tracking-tight text-center text-text-primary mb-1.5">
             Event Created Successfully
           </h2>
-          <p className="text-xs sm:text-sm text-text-muted text-center mb-2 leading-relaxed">
+          <p className="text-sm text-text-secondary text-center mb-2 leading-relaxed">
             &ldquo;{createdEvent.name}&rdquo; is ready. Share the QR code or invite link below with your guests.
           </p>
 
@@ -102,12 +102,12 @@ export const CreateEvent: React.FC = () => {
         </Link>
       </div>
 
-      <Card className="bg-surface border-border p-6 sm:p-8 shadow-xl">
+      <Card className="bg-surface border-border p-6 sm:p-8 reveal-up">
         <CardHeader className="p-0 mb-6">
-          <div className="flex items-center gap-2 mb-1">
-            <Badge variant="amber">NEW PHOTO SESSION</Badge>
+          <div className="flex items-center gap-2 mb-1.5">
+            <Badge variant="amber">New photo session</Badge>
           </div>
-          <CardTitle className="text-2xl font-extrabold text-text-primary">
+          <CardTitle className="text-2xl font-medium text-text-primary">
             Create a Private Event
           </CardTitle>
           <CardDescription>
@@ -117,7 +117,7 @@ export const CreateEvent: React.FC = () => {
 
         {error && (
           <Alert variant="destructive" className="mb-6">
-            <AlertCircle className="w-4 h-4" />
+            <AlertCircle className="w-4 h-4" strokeWidth={1.5} />
             <AlertTitle>Creation Failed</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
@@ -127,20 +127,20 @@ export const CreateEvent: React.FC = () => {
           <div>
             <label
               htmlFor="event-name-input"
-              className="block text-xs font-bold text-text-primary uppercase tracking-wider mb-2 font-mono"
+              className="block text-xs font-medium text-text-secondary mb-2"
             >
-              Event Name / Client Title <span className="text-danger">*</span>
+              Event name / client title <span className="text-danger">*</span>
             </label>
             <Input
               id="event-name-input"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="e.g. Maya & Arjun Wedding Reception"
+              placeholder="Maya & Arjun Wedding Reception"
               required
               disabled={loading}
               autoFocus
             />
-            <p className="text-[11px] text-text-muted mt-1.5">
+            <p className="text-xs text-text-muted mt-1.5">
               Identifies the event for you and your guests.
             </p>
           </div>
@@ -148,9 +148,9 @@ export const CreateEvent: React.FC = () => {
           <div>
             <label
               htmlFor="event-date-input"
-              className="block text-xs font-bold text-text-primary uppercase tracking-wider mb-2 font-mono"
+              className="block text-xs font-medium text-text-secondary mb-2"
             >
-              Event Date <span className="text-text-muted font-normal">(Optional)</span>
+              Event date <span className="text-text-muted font-normal">(optional)</span>
             </label>
             <div className="relative">
               <Input
@@ -161,19 +161,19 @@ export const CreateEvent: React.FC = () => {
                 disabled={loading}
                 className="pl-10"
               />
-              <Calendar className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Calendar className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.5} />
             </div>
-            <p className="text-[11px] text-text-muted mt-1.5">
+            <p className="text-xs text-text-muted mt-1.5">
               Used to calculate default code validity (30 days from creation or event date + 7 days).
             </p>
           </div>
 
-          <div className="p-4 rounded-xl bg-surface-2 border border-border/80 text-xs text-text-muted leading-relaxed">
-            <div className="flex items-center gap-2 text-text-primary font-bold mb-1">
-              <Camera className="w-4 h-4 text-amber-400" />
-              <span>Structural Privacy Architecture</span>
+          <div className="p-4 rounded-xl bg-surface-2 border border-border text-xs text-text-secondary leading-relaxed">
+            <div className="flex items-center gap-2 text-text-primary font-medium mb-1">
+              <Camera className="w-4 h-4 text-accent" strokeWidth={1.5} />
+              <span>Private storage isolation</span>
             </div>
-            When you create this event, Momento creates a private storage bucket namespace. No photos or face embeddings are accessible to the public internet or unmatched users.
+            When you create this event, Momento initializes an isolated storage namespace. No photos or face embeddings are accessible to the public internet or unmatched users.
           </div>
 
           <div className="pt-2 flex items-center gap-3">

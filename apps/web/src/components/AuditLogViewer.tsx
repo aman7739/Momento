@@ -124,49 +124,49 @@ export const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ eventId, eventNa
       {complianceSummary && (
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <Card className="p-4 bg-surface border-border">
-            <span className="text-[10px] font-mono text-text-muted uppercase tracking-wider block mb-1">
+            <span className="text-xs text-text-secondary block mb-1.5">
               Consents Granted
             </span>
-            <span className="text-xl font-bold font-mono text-success tabular-nums">
+            <span className="text-2xl font-medium font-mono text-success tabular-figures">
               {complianceSummary.consents_granted}
             </span>
-            <span className="text-[10px] text-text-muted block mt-0.5">
+            <span className="text-xs text-text-muted block mt-1 tabular-figures">
               {complianceSummary.consents_withdrawn} withdrawn
             </span>
           </Card>
 
           <Card className="p-4 bg-surface border-border">
-            <span className="text-[10px] font-mono text-text-muted uppercase tracking-wider block mb-1">
+            <span className="text-xs text-text-secondary block mb-1.5">
               Match Moderation
             </span>
-            <span className="text-xl font-bold font-mono text-amber-400 tabular-nums">
+            <span className="text-2xl font-medium font-mono text-accent tabular-figures">
               {complianceSummary.matches_accepted + complianceSummary.matches_rejected}
             </span>
-            <span className="text-[10px] text-text-muted block mt-0.5">
-              {complianceSummary.matches_accepted} accepted &bull; {complianceSummary.matches_rejected} rejected
+            <span className="text-xs text-text-muted block mt-1 tabular-figures">
+              {complianceSummary.matches_accepted} accepted &middot; {complianceSummary.matches_rejected} rejected
             </span>
           </Card>
 
           <Card className="p-4 bg-surface border-border">
-            <span className="text-[10px] font-mono text-text-muted uppercase tracking-wider block mb-1">
+            <span className="text-xs text-text-secondary block mb-1.5">
               Retention Days
             </span>
-            <span className="text-xl font-bold font-mono text-text-primary tabular-nums">
+            <span className="text-2xl font-medium font-mono text-text-primary tabular-figures">
               {complianceSummary.retention_days} Days
             </span>
-            <span className="text-[10px] text-text-muted block mt-0.5">
+            <span className="text-xs text-text-muted block mt-1 tabular-figures">
               {complianceSummary.days_remaining}d remaining
             </span>
           </Card>
 
           <Card className="p-4 bg-surface border-border">
-            <span className="text-[10px] font-mono text-text-muted uppercase tracking-wider block mb-1">
+            <span className="text-xs text-text-secondary block mb-1.5">
               Audit Events
             </span>
-            <span className="text-xl font-bold font-mono text-accent tabular-nums">
+            <span className="text-2xl font-medium font-mono text-text-primary tabular-figures">
               {complianceSummary.audit_events_count}
             </span>
-            <span className="text-[10px] text-text-muted block mt-0.5">Immutable records</span>
+            <span className="text-xs text-text-muted block mt-1">Immutable records</span>
           </Card>
         </div>
       )}
@@ -175,11 +175,11 @@ export const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ eventId, eventNa
       <Card className="p-5 bg-surface border-border">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h4 className="text-sm font-bold text-text-primary flex items-center gap-2">
-              <Calendar className="w-4 h-4 text-amber-400" />
+            <h4 className="text-sm font-medium text-text-primary flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-text-secondary" strokeWidth={1.5} />
               Event Retention Policy
             </h4>
-            <p className="text-xs text-text-muted mt-1 leading-relaxed">
+            <p className="text-xs text-text-secondary mt-1 leading-relaxed">
               Define how long photos and biometric face vectors are retained before automated cascade deletion (C-PRIV-03).
             </p>
           </div>
@@ -192,7 +192,7 @@ export const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ eventId, eventNa
                 size="sm"
                 onClick={() => handleRetentionChange(days)}
                 disabled={updatingPolicy || complianceSummary?.status === 'archived'}
-                className="font-mono text-xs"
+                className="font-mono text-xs tabular-figures"
               >
                 {days}d
               </Button>
@@ -203,13 +203,13 @@ export const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ eventId, eventNa
 
       {/* Audit Log Header & Controls */}
       <Card className="bg-surface border-border overflow-hidden">
-        <div className="p-5 border-b border-border/80 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="p-5 border-b border-border flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h3 className="text-base font-bold text-text-primary flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-success" />
+            <h3 className="text-base font-medium text-text-primary flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4 text-success" strokeWidth={1.5} />
               Compliance Audit Trail
             </h3>
-            <p className="text-xs text-text-muted mt-0.5">
+            <p className="text-xs text-text-secondary mt-0.5">
               DPDP Article 8 verifiable audit trail for &ldquo;{eventName}&rdquo;.
             </p>
           </div>
@@ -222,25 +222,25 @@ export const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ eventId, eventNa
               disabled={exporting || auditEntries.length === 0}
               className="text-xs border-border"
             >
-              <Download className="w-3.5 h-3.5 mr-1.5" />
+              <Download className="w-3.5 h-3.5 mr-1.5" strokeWidth={1.5} />
               {exporting ? 'Exporting…' : 'Export Audit JSON'}
             </Button>
           </div>
         </div>
 
         {/* Action Category Filters */}
-        <div className="px-5 py-3 bg-surface-2 border-b border-border/60 flex flex-wrap items-center gap-2 text-xs">
-          <span className="text-text-muted font-medium flex items-center gap-1 mr-2">
-            <Filter className="w-3.5 h-3.5" /> Filter:
+        <div className="px-5 py-3 bg-surface-2 border-b border-border flex flex-wrap items-center gap-2 text-xs">
+          <span className="text-text-secondary font-medium flex items-center gap-1.5 mr-2">
+            <Filter className="w-3.5 h-3.5" strokeWidth={1.5} /> Filter:
           </span>
           {(['all', 'moderation', 'consent', 'lifecycle'] as const).map((filter) => (
             <button
               key={filter}
               onClick={() => setSelectedFilter(filter)}
-              className={`px-2.5 py-1 rounded-md capitalize font-mono text-[11px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+              className={`px-2.5 py-1 rounded-md capitalize font-mono text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 selectedFilter === filter
-                  ? 'bg-accent text-white font-semibold'
-                  : 'text-text-muted hover:text-text-primary hover:bg-surface'
+                  ? 'bg-accent text-deep font-medium'
+                  : 'text-text-secondary hover:text-text-primary hover:bg-surface'
               }`}
             >
               {filter}

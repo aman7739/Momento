@@ -3,7 +3,7 @@ import {
   Camera,
   Download,
   EyeOff,
-  Sparkles,
+  Aperture,
   CheckCircle2,
   Check,
   Loader2
@@ -11,6 +11,7 @@ import {
 import { Card } from './ui/card'
 import { Button } from './ui/button'
 import { Badge } from './ui/badge'
+import { ViewfinderCorners } from './ViewfinderMark'
 import type { MyPhotoItem } from '../types/database'
 
 export interface PhotoGridProps {
@@ -38,11 +39,12 @@ export const PhotoGrid: React.FC<PhotoGridProps> = ({
     <div
       role="region"
       aria-label="Matched photos collection"
-      className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6"
+      className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"
     >
       {photos.map((item, index) => {
         const isDownloading = downloadingPhotoId === item.photo_id
         const isSelected = selectedIds.has(item.photo_id)
+        const frameNum = String(index + 1).padStart(2, '0')
 
         const displayDate = item.photo_created_at
           ? new Date(item.photo_created_at).toLocaleTimeString([], {
@@ -57,7 +59,7 @@ export const PhotoGrid: React.FC<PhotoGridProps> = ({
         return (
           <Card
             key={item.match_id}
-            className={`bg-surface border-border overflow-hidden group hover:border-accent/50 transition-all flex flex-col justify-between shadow-sm relative ${
+            className={`bg-surface border-border overflow-hidden group hover:border-text-muted/40 transition-colors duration-150 ease-out flex flex-col justify-between relative ${
               isSelected ? 'ring-2 ring-accent border-accent' : ''
             }`}
           >
@@ -70,75 +72,75 @@ export const PhotoGrid: React.FC<PhotoGridProps> = ({
                   onPhotoClick(item, index)
                 }
               }}
-              className="w-full aspect-[4/3] bg-surface-2 flex items-center justify-center relative cursor-pointer overflow-hidden select-none"
+              className="w-full aspect-[4/3] bg-deep flex items-center justify-center relative cursor-pointer overflow-hidden select-none"
             >
               {item.thumbnail_url ? (
                 <img
                   src={item.thumbnail_url}
                   alt={`Matched event photo ${index + 1}`}
-                  className="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105"
+                  className="w-full h-full object-cover transition-opacity duration-200 ease-out group-hover:opacity-90"
                   loading="lazy"
                   onError={(e) => {
                     (e.target as HTMLImageElement).style.display = 'none'
                   }}
                 />
               ) : (
-                <Camera className="w-10 h-10 text-text-muted/40" />
+                <Camera className="w-8 h-8 text-text-muted/40" strokeWidth={1.5} />
               )}
 
-              {/* Lens Focal Framing Overlay */}
-              <div className="absolute inset-3 border border-dashed border-white/20 rounded-lg pointer-events-none group-hover:border-accent/40 transition-colors" />
+              {/* Precision Optical Viewfinder Brackets */}
+              <ViewfinderCorners size="sm" active={isSelected} />
 
-              {/* Selection Checkbox Pill (Visible in Selection Mode or Hover) */}
+              {/* Selection Checkbox */}
               {isSelectionMode && (
                 <div
-                  className={`absolute top-3 left-3 w-6 h-6 rounded-md flex items-center justify-center transition-all z-10 ${
+                  className={`absolute top-3 left-3 w-6 h-6 rounded-md flex items-center justify-center transition-[background-color,border-color] duration-150 z-20 ${
                     isSelected
-                      ? 'bg-accent text-white shadow-md'
-                      : 'bg-black/60 border border-white/30 text-transparent hover:border-white'
+                      ? 'bg-accent text-deep'
+                      : 'bg-deep/80 border border-text-primary/30 text-transparent hover:border-text-primary'
                   }`}
                   role="checkbox"
                   aria-checked={isSelected}
                   aria-label={`Select photo ${index + 1}`}
                 >
-                  <Check className={`w-3.5 h-3.5 ${isSelected ? 'opacity-100' : 'opacity-0'}`} />
+                  <Check className={`w-3.5 h-3.5 ${isSelected ? 'opacity-100' : 'opacity-0'}`} strokeWidth={2} />
                 </div>
               )}
 
               {/* Status Badge */}
-              <div className="absolute top-3 right-3">
+              <div className="absolute top-3 right-3 z-20">
                 <Badge
                   variant={item.status === 'accepted' ? 'success' : 'amber'}
-                  className="text-[10px] font-mono shadow-md backdrop-blur-md"
+                  className="bg-deep/85 text-[11px]"
                 >
                   {item.status === 'accepted' ? (
                     <>
-                      <CheckCircle2 className="w-3 h-3 mr-1" />
+                      <CheckCircle2 className="w-3 h-3 mr-1" strokeWidth={1.5} />
                       Verified
                     </>
                   ) : (
                     <>
-                      <Sparkles className="w-3 h-3 mr-1" />
+                      <Aperture className="w-3 h-3 mr-1" strokeWidth={1.5} />
                       Matched
                     </>
                   )}
                 </Badge>
               </div>
 
-              {/* Timestamp & Index Overlay */}
-              <span className="absolute bottom-2 left-3 text-[10px] font-mono text-white/80 bg-black/50 px-2 py-0.5 rounded backdrop-blur-sm">
-                #{index + 1} &bull; {displayDate}
+              {/* Film Frame Index Overlay */}
+              <span className="absolute bottom-3 left-3 text-[11px] font-mono text-text-primary/90 bg-deep/80 border border-border px-2 py-0.5 rounded-md tabular-figures z-20">
+                {frameNum} &middot; {displayDate}
               </span>
             </div>
 
             {/* Bottom Details & Quick Actions Bar */}
-            <div className="p-3.5 flex items-center justify-between gap-2 border-t border-border/70">
+            <div className="p-3.5 flex items-center justify-between gap-2 border-t border-border bg-surface">
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium text-text-primary truncate">
-                  Event Photo #{index + 1}
+                <p className="text-sm font-medium text-text-primary truncate tabular-figures">
+                  Frame #{index + 1}
                 </p>
-                <p className="text-[10px] font-mono text-text-muted">
-                  15-min signed token
+                <p className="text-xs font-mono text-text-muted">
+                  15m signed URL
                 </p>
               </div>
 
@@ -146,12 +148,12 @@ export const PhotoGrid: React.FC<PhotoGridProps> = ({
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="h-8 w-8 text-text-muted hover:text-danger hover:bg-danger/10"
+                  className="h-8 w-8 min-h-[32px] min-w-[32px] text-text-muted hover:text-danger hover:bg-danger/10"
                   title="Not me (remove false positive)"
                   aria-label={`Not me for photo ${index + 1}`}
                   onClick={() => onReportNotMe(item)}
                 >
-                  <EyeOff className="w-3.5 h-3.5" />
+                  <EyeOff className="w-4 h-4" strokeWidth={1.5} />
                 </Button>
 
                 <Button
@@ -164,9 +166,9 @@ export const PhotoGrid: React.FC<PhotoGridProps> = ({
                   onClick={() => onDownload(item.photo_id)}
                 >
                   {isDownloading ? (
-                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <Loader2 className="w-4 h-4 animate-spin" strokeWidth={1.5} />
                   ) : (
-                    <Download className="w-3.5 h-3.5" />
+                    <Download className="w-4 h-4" strokeWidth={1.5} />
                   )}
                 </Button>
               </div>

@@ -3,6 +3,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { Check, Copy, Link2, QrCode, Share2, KeyRound } from 'lucide-react'
 import { Button } from './ui/button'
 import { getInviteShareUrl } from '../lib/inviteShare'
+import { ViewfinderCorners } from './ViewfinderMark'
 
 interface EventInviteShareCardProps {
   eventName: string
@@ -55,39 +56,39 @@ export const EventInviteShareCard: React.FC<EventInviteShareCardProps> = ({
   }
 
   return (
-    <div className="my-6 p-5 sm:p-6 rounded-2xl bg-surface-2 border border-amber-500/30 space-y-5">
+    <div className="my-6 p-5 sm:p-6 rounded-2xl bg-surface-2 border border-border space-y-5">
       {/* Primary QR Code Section */}
       <div className="flex flex-col items-center text-center">
-        <div className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-amber-400 font-semibold mb-3">
-          <QrCode className="w-3.5 h-3.5" />
-          <span>Guest Event QR Pass</span>
+        <div className="inline-flex items-center gap-1.5 text-xs font-mono text-accent mb-3">
+          <QrCode className="w-4 h-4" strokeWidth={1.5} />
+          <span>Guest event QR pass</span>
         </div>
 
-        <div className="bg-white p-4 rounded-2xl shadow-lg border border-white/20">
+        <div className="relative p-4 rounded-xl bg-[#EFE9DE] border border-border group">
+          <ViewfinderCorners size="sm" active />
           <QRCodeSVG
             value={shareUrl}
-            size={compact ? 168 : 200}
+            size={compact ? 168 : 196}
             level="M"
-            bgColor="#ffffff"
-            fgColor="#111827"
+            bgColor="#EFE9DE"
+            fgColor="#12110F"
           />
         </div>
 
-        <p className="text-xs text-text-muted mt-3 max-w-xs leading-relaxed">
-          Guests can scan this QR code with their phone camera to open &ldquo;{eventName}&rdquo; directly.
+        <p className="text-xs sm:text-sm text-text-secondary mt-3 max-w-xs leading-relaxed">
+          Guests scan this QR code with their phone camera to open &ldquo;{eventName}&rdquo; directly.
         </p>
       </div>
 
-      {/* Shareable Link & Copy Code Options Below QR */}
-      <div className="space-y-3 pt-4 border-t border-border/70">
-        {/* Shareable Link */}
+      {/* Shareable Link & Copy Code Options */}
+      <div className="space-y-3 pt-4 border-t border-border">
         <div>
-          <span className="text-[11px] font-mono uppercase tracking-wider text-text-muted block mb-1.5">
-            Shareable Invite Link
+          <span className="text-xs font-mono text-text-muted block mb-1.5">
+            Shareable invite link
           </span>
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-            <div className="flex-1 flex items-center gap-2 px-3 py-2 rounded-xl bg-surface border border-border text-xs font-mono text-text-primary min-w-0">
-              <Link2 className="w-3.5 h-3.5 text-amber-400 shrink-0" />
+            <div className="flex-1 flex items-center gap-2 px-3 py-2 rounded-[10px] bg-surface border border-border text-xs font-mono text-text-primary min-w-0">
+              <Link2 className="w-4 h-4 text-text-muted shrink-0" strokeWidth={1.5} />
               <span className="truncate select-all">{shareUrl}</span>
             </div>
 
@@ -101,12 +102,12 @@ export const EventInviteShareCard: React.FC<EventInviteShareCardProps> = ({
               >
                 {copiedLink ? (
                   <>
-                    <Check className="w-3.5 h-3.5 mr-1.5" />
+                    <Check className="w-4 h-4 mr-1.5" strokeWidth={1.5} />
                     Link Copied
                   </>
                 ) : (
                   <>
-                    <Copy className="w-3.5 h-3.5 mr-1.5" />
+                    <Copy className="w-4 h-4 mr-1.5" strokeWidth={1.5} />
                     Copy Link
                   </>
                 )}
@@ -120,7 +121,7 @@ export const EventInviteShareCard: React.FC<EventInviteShareCardProps> = ({
                   onClick={handleNativeShare}
                   title="Share invite link"
                 >
-                  <Share2 className="w-3.5 h-3.5 mr-1.5" />
+                  <Share2 className="w-4 h-4 mr-1.5" strokeWidth={1.5} />
                   Share
                 </Button>
               )}
@@ -128,12 +129,11 @@ export const EventInviteShareCard: React.FC<EventInviteShareCardProps> = ({
           </div>
         </div>
 
-        {/* Copy Code Option */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-surface border border-border/80">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3.5 py-2.5 rounded-[10px] bg-surface border border-border">
           <div className="flex items-center gap-2 text-xs">
-            <KeyRound className="w-3.5 h-3.5 text-text-muted shrink-0" />
-            <span className="text-text-muted">Invite Code:</span>
-            <code className="font-mono font-bold tracking-widest text-amber-400 select-all">
+            <KeyRound className="w-4 h-4 text-text-muted shrink-0" strokeWidth={1.5} />
+            <span className="text-text-secondary">Invite code:</span>
+            <code className="font-mono font-medium tracking-widest text-accent select-all tabular-figures">
               {plainCode}
             </code>
           </div>
@@ -143,16 +143,15 @@ export const EventInviteShareCard: React.FC<EventInviteShareCardProps> = ({
             variant={copiedCode ? 'default' : 'outline'}
             size="sm"
             onClick={handleCopyCode}
-            className="text-xs"
           >
             {copiedCode ? (
               <>
-                <Check className="w-3.5 h-3.5 mr-1.5" />
+                <Check className="w-4 h-4 mr-1.5" strokeWidth={1.5} />
                 Code Copied
               </>
             ) : (
               <>
-                <Copy className="w-3.5 h-3.5 mr-1.5" />
+                <Copy className="w-4 h-4 mr-1.5" strokeWidth={1.5} />
                 Copy Code
               </>
             )}

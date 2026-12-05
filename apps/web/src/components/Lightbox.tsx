@@ -10,7 +10,7 @@ import {
   Camera,
   Loader2,
   CheckCircle2,
-  Sparkles
+  Aperture
 } from 'lucide-react'
 import { Button } from './ui/button'
 import { Badge } from './ui/badge'
@@ -57,7 +57,6 @@ export const Lightbox: React.FC<LightboxProps> = ({
     }
   }, [hasNext, currentIndex, onNavigate])
 
-  // Keyboard navigation listener (Left, Right, Escape)
   useEffect(() => {
     if (!isOpen) return
 
@@ -93,92 +92,88 @@ export const Lightbox: React.FC<LightboxProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="High-resolution photo viewer"
-      className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex flex-col justify-between p-4 sm:p-6 animate-in fade-in duration-200"
+      className="fixed inset-0 z-50 bg-deep/95 flex flex-col justify-between p-4 sm:p-6 fade-enter"
     >
       {/* Top Header Bar */}
       <div className="flex items-center justify-between gap-4 text-text-primary z-10">
         <div className="flex items-center gap-3">
-          <span className="font-mono text-xs sm:text-sm text-text-muted">
+          <span className="font-mono text-xs sm:text-sm text-text-secondary tabular-figures">
             {currentIndex + 1} / {photos.length}
           </span>
-          <span className="text-border">&bull;</span>
-          <Badge
-            variant={currentPhoto.status === 'accepted' ? 'success' : 'amber'}
-            className="text-[10px] font-mono shadow-sm"
-          >
+          <span className="text-border">|</span>
+          <Badge variant={currentPhoto.status === 'accepted' ? 'success' : 'amber'}>
             {currentPhoto.status === 'accepted' ? (
               <>
-                <CheckCircle2 className="w-3 h-3 mr-1" />
+                <CheckCircle2 className="w-3.5 h-3.5 mr-1" strokeWidth={1.5} />
                 Verified Match
               </>
             ) : (
               <>
-                <Sparkles className="w-3 h-3 mr-1" />
+                <Aperture className="w-3.5 h-3.5 mr-1" strokeWidth={1.5} />
                 Auto Matched
               </>
             )}
           </Badge>
-          <span className="hidden sm:inline-block font-mono text-xs text-text-muted">
+          <span className="hidden sm:inline-block font-mono text-xs text-text-muted tabular-figures">
             Captured {displayTime}
           </span>
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Zoom toggle */}
           <Button
             variant="ghost"
             size="icon"
             onClick={() => setIsZoomed((prev) => !prev)}
-            className="text-text-muted hover:text-text-primary"
+            className="text-text-secondary hover:text-text-primary"
             title={isZoomed ? 'Fit to screen' : 'Zoom 100%'}
             aria-label={isZoomed ? 'Fit to screen' : 'Zoom 100%'}
           >
-            {isZoomed ? <ZoomOut className="w-4 h-4" /> : <ZoomIn className="w-4 h-4" />}
+            {isZoomed ? (
+              <ZoomOut className="w-4 h-4" strokeWidth={1.5} />
+            ) : (
+              <ZoomIn className="w-4 h-4" strokeWidth={1.5} />
+            )}
           </Button>
 
-          {/* Close Lightbox */}
           <Button
             variant="ghost"
             size="icon"
             onClick={onClose}
-            className="text-text-muted hover:text-text-primary"
+            className="text-text-secondary hover:text-text-primary"
             title="Close viewer (Esc)"
             aria-label="Close viewer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-5 h-5" strokeWidth={1.5} />
           </Button>
         </div>
       </div>
 
       {/* Main Image Center Stage */}
       <div className="relative flex-1 flex items-center justify-center my-4 overflow-hidden select-none">
-        {/* Previous Button */}
         {hasPrevious && (
           <button
             type="button"
             onClick={handlePrev}
             aria-label="Previous photo"
-            className="absolute left-2 sm:left-4 z-20 p-2.5 rounded-full bg-surface/80 hover:bg-surface text-text-primary border border-border/80 shadow-lg transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-accent"
+            className="absolute left-2 sm:left-4 z-20 p-2.5 rounded-xl bg-surface hover:bg-surface-2 text-text-primary border border-border transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-accent"
           >
-            <ChevronLeft className="w-6 h-6" />
+            <ChevronLeft className="w-5 h-5" strokeWidth={1.5} />
           </button>
         )}
 
-        {/* Next Button */}
         {hasNext && (
           <button
             type="button"
             onClick={handleNext}
             aria-label="Next photo"
-            className="absolute right-2 sm:right-4 z-20 p-2.5 rounded-full bg-surface/80 hover:bg-surface text-text-primary border border-border/80 shadow-lg transition-transform hover:scale-105 focus:outline-none focus:ring-2 focus:ring-accent"
+            className="absolute right-2 sm:right-4 z-20 p-2.5 rounded-xl bg-surface hover:bg-surface-2 text-text-primary border border-border transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-accent"
           >
-            <ChevronRight className="w-6 h-6" />
+            <ChevronRight className="w-5 h-5" strokeWidth={1.5} />
           </button>
         )}
 
-        {/* Display Image */}
         <div
-          className={`transition-all duration-300 max-w-full max-h-full flex items-center justify-center ${
+          className={`transition-transform duration-200 ease-out max-w-full max-h-full flex items-center justify-center ${
             isZoomed ? 'scale-125 cursor-zoom-out' : 'cursor-zoom-in'
           }`}
           onClick={() => setIsZoomed((prev) => !prev)}
@@ -187,23 +182,23 @@ export const Lightbox: React.FC<LightboxProps> = ({
             <img
               src={currentPhoto.thumbnail_url}
               alt={`Enlarged view of photo ${currentIndex + 1}`}
-              className="max-h-[75vh] max-w-[90vw] object-contain rounded-lg shadow-2xl border border-border/40"
+              className="max-h-[75vh] max-w-[90vw] object-contain rounded-lg border border-border"
             />
           ) : (
             <div className="w-64 h-64 rounded-2xl bg-surface-2 flex items-center justify-center border border-border">
-              <Camera className="w-16 h-16 text-text-muted/40" />
+              <Camera className="w-12 h-12 text-text-muted/40" strokeWidth={1.5} />
             </div>
           )}
         </div>
       </div>
 
       {/* Bottom Action Footer */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs z-10 border-t border-border/60 pt-3">
-        <div className="text-text-muted font-mono text-[11px] text-center sm:text-left">
+      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 text-xs z-10 border-t border-border pt-3">
+        <div className="text-text-muted font-mono text-xs text-center sm:text-left tabular-figures">
           <span>15-min signed download token</span>
           {currentPhoto.width && currentPhoto.height && (
-            <span className="ml-2 text-text-muted/70">
-              &bull; {currentPhoto.width} &times; {currentPhoto.height} px
+            <span className="ml-2 text-text-muted">
+              &middot; {currentPhoto.width} &times; {currentPhoto.height} px
             </span>
           )}
         </div>
@@ -213,9 +208,9 @@ export const Lightbox: React.FC<LightboxProps> = ({
             variant="outline"
             size="sm"
             onClick={() => onReportNotMe(currentPhoto)}
-            className="text-xs text-text-muted hover:text-danger hover:border-danger/30"
+            className="text-text-secondary hover:text-danger hover:border-danger/40"
           >
-            <EyeOff className="w-3.5 h-3.5 mr-1.5" />
+            <EyeOff className="w-4 h-4 mr-1.5" strokeWidth={1.5} />
             Not Me (Remove Match)
           </Button>
 
@@ -227,12 +222,12 @@ export const Lightbox: React.FC<LightboxProps> = ({
           >
             {isDownloading ? (
               <>
-                <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                <Loader2 className="w-4 h-4 mr-1.5 animate-spin" strokeWidth={1.5} />
                 Preparing Download...
               </>
             ) : (
               <>
-                <Download className="w-3.5 h-3.5 mr-1.5" />
+                <Download className="w-4 h-4 mr-1.5" strokeWidth={1.5} />
                 Download High-Res Original
               </>
             )}

@@ -479,16 +479,16 @@ export const Upload: React.FC = () => {
 
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <div className="flex items-center gap-2 mb-1">
-              <span className="px-2.5 py-0.5 rounded-full text-[11px] font-mono uppercase font-semibold border bg-accent/15 border-accent/30 text-accent">
-                Bulk Upload
+            <div className="flex items-center gap-2 mb-1.5">
+              <span className="px-2 py-0.5 rounded-md text-xs font-mono border bg-accent/10 border-accent/25 text-accent">
+                Bulk upload
               </span>
-              <span className="text-xs text-text-muted font-mono flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5" />
+              <span className="text-xs text-text-muted font-mono flex items-center gap-1 tabular-figures">
+                <Calendar className="w-3.5 h-3.5" strokeWidth={1.5} />
                 {currentEvent.event_date || 'No date set'}
               </span>
             </div>
-            <h1 className="text-2xl md:text-3xl font-extrabold text-text-primary">
+            <h1 className="text-2xl md:text-3xl font-medium text-text-primary">
               {currentEvent.name}
             </h1>
           </div>
@@ -630,15 +630,15 @@ export const Upload: React.FC = () => {
                 type="button"
                 onClick={handleStartUpload}
                 disabled={isUploading || (counts.pending === 0 && counts.failed === 0)}
-                className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-bold transition-all shadow-sm ${
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-[10px] text-xs font-medium transition-[background-color,color] duration-150 ease-out cursor-pointer ${
                   isUploading || (counts.pending === 0 && counts.failed === 0)
                     ? 'opacity-50 cursor-not-allowed bg-surface-2 text-text-muted border border-border'
-                    : 'bg-accent hover:bg-accent-hover text-white'
+                    : 'bg-accent hover:bg-accent-hover text-deep'
                 }`}
               >
                 {isUploading ? (
                   <>
-                    <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <div className="w-3.5 h-3.5 border-2 border-deep border-t-transparent rounded-full animate-spin" />
                     Processing ({counts.uploading || counts.hashing})...
                   </>
                 ) : (

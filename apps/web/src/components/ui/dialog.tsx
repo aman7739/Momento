@@ -38,23 +38,23 @@ export const Dialog: React.FC<DialogProps> = ({
       aria-modal="true"
     >
       <div
-        className="fixed inset-0 bg-black/75 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-black/80 fade-enter"
         onClick={onClose}
         aria-hidden="true"
       />
       <div
         className={cn(
-          'relative z-50 w-full max-w-lg rounded-2xl border border-border bg-surface p-6 shadow-2xl text-text-primary animate-in fade-in zoom-in-95 duration-150',
+          'relative z-50 w-full max-w-lg rounded-2xl border border-border bg-surface p-6 shadow-2xl text-text-primary dialog-enter',
           className
         )}
       >
         <button
           type="button"
           onClick={onClose}
-          className="absolute right-4 top-4 rounded-lg p-1.5 text-text-muted hover:text-text-primary hover:bg-surface-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+          className="absolute right-4 top-4 rounded-lg p-1.5 text-text-muted hover:text-text-primary hover:bg-surface-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
           aria-label="Close dialog"
         >
-          <X className="w-4 h-4" />
+          <X className="w-4 h-4" strokeWidth={1.5} />
         </button>
         {children}
       </div>
@@ -77,7 +77,7 @@ export const DialogTitle: React.FC<React.HTMLAttributes<HTMLHeadingElement>> = (
   ...props
 }) => (
   <h2
-    className={cn('text-lg sm:text-xl font-bold tracking-tight text-text-primary', className)}
+    className={cn('text-lg font-medium tracking-tight text-text-primary', className)}
     {...props}
   />
 )
@@ -85,7 +85,7 @@ export const DialogTitle: React.FC<React.HTMLAttributes<HTMLHeadingElement>> = (
 export const DialogDescription: React.FC<
   React.HTMLAttributes<HTMLParagraphElement>
 > = ({ className, ...props }) => (
-  <p className={cn('text-xs sm:text-sm text-text-muted leading-relaxed', className)} {...props} />
+  <p className={cn('text-sm text-text-secondary leading-relaxed', className)} {...props} />
 )
 
 export const DialogFooter: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
@@ -94,7 +94,7 @@ export const DialogFooter: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
 }) => (
   <div
     className={cn(
-      'flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2 gap-2 mt-6 pt-4 border-t border-border/60',
+      'flex flex-col-reverse sm:flex-row sm:justify-end sm:space-x-2 gap-2 mt-6 pt-4 border-t border-border',
       className
     )}
     {...props}

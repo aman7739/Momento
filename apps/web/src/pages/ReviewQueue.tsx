@@ -107,7 +107,7 @@ export const ReviewQueue: React.FC = () => {
               </span>
             </div>
 
-            <h1 className="text-2xl md:text-3xl font-extrabold tracking-tight text-text-primary mb-2 text-pretty">
+            <h1 className="text-2xl md:text-3xl font-medium tracking-tight text-text-primary mb-2 text-pretty">
               {currentEvent ? currentEvent.name : 'Photo Discovery'} — Match Moderation
             </h1>
 

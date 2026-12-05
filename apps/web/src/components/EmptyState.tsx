@@ -1,6 +1,7 @@
 import React from 'react'
 import { Card } from './ui/card'
 import { LucideIcon } from 'lucide-react'
+import { ViewfinderCorners } from './ViewfinderMark'
 
 export interface EmptyStateProps {
   icon: LucideIcon
@@ -19,23 +20,25 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
   action,
   secondaryAction,
   className = '',
-  iconClassName = 'text-text-muted/50'
+  iconClassName = 'text-text-secondary'
 }) => {
   return (
     <Card
       role="region"
       aria-label={title}
-      className={`p-12 text-center bg-surface border-border flex flex-col items-center justify-center ${className}`}
+      className={`relative p-12 text-center bg-surface border-border flex flex-col items-center justify-center group ${className}`}
     >
-      <div className="w-14 h-14 rounded-2xl bg-surface-2 border border-border/60 flex items-center justify-center mb-4 text-text-muted">
-        <Icon className={`w-7 h-7 ${iconClassName}`} aria-hidden="true" />
+      <ViewfinderCorners size="md" />
+
+      <div className="w-12 h-12 rounded-xl bg-surface-2 border border-border flex items-center justify-center mb-4 text-text-secondary">
+        <Icon className={`w-5 h-5 ${iconClassName}`} strokeWidth={1.5} aria-hidden="true" />
       </div>
 
-      <h3 className="font-bold text-text-primary text-base sm:text-lg mb-1 tracking-tight">
+      <h3 className="font-medium text-text-primary text-base sm:text-lg mb-1.5 tracking-tight">
         {title}
       </h3>
 
-      <p className="text-xs sm:text-sm text-text-muted max-w-sm mx-auto mb-6 leading-relaxed">
+      <p className="text-sm text-text-secondary max-w-sm mx-auto mb-6 leading-relaxed">
         {description}
       </p>
 

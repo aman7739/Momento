@@ -2,150 +2,228 @@ import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
   ShieldCheck,
-  Sparkles,
   Users,
   Lock,
   ArrowRight,
   Camera,
-  CheckCircle2,
   Clock,
   EyeOff,
-  Flame,
   FileCheck2,
-  Download
+  Download,
+  Aperture,
+  QrCode
 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
 import { Button } from '../components/ui/button'
 import { Card, CardContent } from '../components/ui/card'
-import { Badge } from '../components/ui/badge'
+import { BrandMark, ViewfinderCorners } from '../components/ViewfinderMark'
+
+interface SampleFrame {
+  id: string
+  frame: string
+  moment: string
+  time: string
+  matchesAnanya: boolean
+}
+
+const CONTACT_FRAMES: SampleFrame[] = [
+  { id: 'f1', frame: '004', moment: 'Bridal entrance, south aisle', time: '18:12', matchesAnanya: true },
+  { id: 'f2', frame: '007', moment: 'Stage wide, string quartet', time: '18:29', matchesAnanya: false },
+  { id: 'f3', frame: '011', moment: 'Toast at table four', time: '19:04', matchesAnanya: true },
+  { id: 'f4', frame: '014', moment: 'Courtyard lantern lighting', time: '19:22', matchesAnanya: false },
+  { id: 'f5', frame: '018', moment: 'Portrait by east steps', time: '19:48', matchesAnanya: true },
+  { id: 'f6', frame: '023', moment: 'Reception dance floor wide', time: '20:35', matchesAnanya: false }
+]
 
 export const Landing: React.FC = () => {
   const { user, isPhotographer } = useAuth()
   const [activeTab, setActiveTab] = useState<'guest' | 'photographer'>('guest')
+  const [rollMode, setRollMode] = useState<'guest' | 'full'>('guest')
 
   return (
-    <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-bg text-text-primary selection:bg-accent/30">
-      {/* Hero Section */}
-      <section className="relative px-4 pt-14 pb-20 md:pt-24 md:pb-28 max-w-6xl mx-auto flex flex-col items-center text-center">
-        {/* Subtle Lens Focus Ring Accent */}
-        <div className="absolute top-12 -z-10 w-96 h-96 rounded-full bg-accent/10 blur-3xl pointer-events-none" />
-        <div className="absolute top-36 -z-10 w-80 h-80 rounded-full bg-amber-500/5 blur-3xl pointer-events-none" />
-
-        {/* Eyebrow Pill */}
-        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-surface-2 border border-border text-xs text-text-muted mb-8 shadow-sm">
-          <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-          <span className="font-semibold text-text-primary">Consent-Based Photo Discovery</span>
-          <span className="text-border">|</span>
-          <span className="font-mono text-amber-400">Zero Public Links</span>
+    <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-bg text-text-primary selection:bg-accent/25">
+      {/* Hero with Darkroom Lens Scene */}
+      <section className="relative overflow-hidden border-b border-border">
+        {/* Background photography scene blended seamlessly into #161513 */}
+        <div className="absolute inset-0 pointer-events-none select-none" aria-hidden="true">
+          <img
+            src="/hero-darkroom.jpg"
+            alt=""
+            className="w-full h-full object-cover object-right opacity-80"
+          />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                'linear-gradient(90deg, #161513 0%, rgba(22,21,19,0.92) 42%, rgba(22,21,19,0.45) 75%, rgba(22,21,19,0.72) 100%), linear-gradient(180deg, rgba(22,21,19,0.4) 0%, rgba(22,21,19,0) 35%, #161513 100%)'
+            }}
+          />
         </div>
 
-        {/* Main Headline */}
-        <h1 className="text-4xl sm:text-5xl md:text-7xl font-extrabold tracking-tight text-text-primary max-w-4xl text-balance leading-[1.08] mb-6">
-          Find your moments without exposing everyone else’s.
-        </h1>
+        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-16 pb-16 md:pt-24 md:pb-20">
+          <div className="max-w-2xl">
+            <p className="text-xs font-mono text-text-secondary mb-5 reveal-up">
+              Consent-based event photo delivery &middot; Zero public links
+            </p>
 
-        <p className="text-base sm:text-lg md:text-xl text-text-muted max-w-2xl mx-auto mb-10 leading-relaxed text-pretty">
-          Photographers upload the event collection once. Guests join via secure codes, consent to face matching, and receive only the photos they personally appear in.
-        </p>
+            <h1 className="font-serif font-normal text-4xl sm:text-5xl md:text-[64px] tracking-[-0.025em] text-text-primary leading-[1.04] mb-6 reveal-up stagger-1 text-balance">
+              Find your moments without exposing everyone else’s.
+            </h1>
 
-        {/* Call to Actions */}
-        <div className="flex flex-col sm:flex-row items-center justify-center gap-3.5 w-full max-w-md mb-16">
-          {user ? (
-            <Button variant="amber" size="lg" className="w-full sm:w-auto text-sm" asChild>
-              <Link to={isPhotographer ? '/events' : '/join'}>
-                Open {isPhotographer ? 'Photographer Dashboard' : 'Guest Portal'}
-                <ArrowRight className="w-4 h-4 ml-2" />
-              </Link>
-            </Button>
-          ) : (
-            <>
-              <Button variant="amber" size="lg" className="w-full sm:w-auto text-sm" asChild>
-                <Link to="/signup?role=photographer">
-                  <Camera className="w-4 h-4 mr-2" />
-                  For Photographers
-                </Link>
-              </Button>
-              <Button variant="secondary" size="lg" className="w-full sm:w-auto text-sm" asChild>
-                <Link to="/signup?role=guest">
-                  <Users className="w-4 h-4 mr-2" />
-                  For Event Guests
-                </Link>
-              </Button>
-            </>
-          )}
-        </div>
+            <p className="text-base sm:text-lg text-text-secondary max-w-[34rem] mb-8 leading-relaxed reveal-up stagger-2 text-pretty">
+              Photographers upload the shoot once. Guests join by QR pass, verify consent with a selfie, and receive only the frames they appear in.
+            </p>
 
-        {/* Live Interactive Viewfinder Preview */}
-        <div className="w-full max-w-4xl rounded-2xl border border-border bg-surface/80 p-5 md:p-8 backdrop-blur shadow-2xl text-left">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border/80">
-            <div className="flex items-center gap-3">
-              <div className="w-3 h-3 rounded-full bg-red-500/80" />
-              <div className="w-3 h-3 rounded-full bg-amber-500/80" />
-              <div className="w-3 h-3 rounded-full bg-green-500/80" />
-              <span className="text-xs font-mono text-text-muted pl-2">
-                SESSION #FF-9024 &bull; LENS ACTIVE
-              </span>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <Badge variant="amber" className="text-xs font-mono">
-                <Sparkles className="w-3 h-3 mr-1" />
-                INSIGHTFACE 512-D
-              </Badge>
-              <Badge variant="success" className="text-xs font-mono">
-                RLS PROTECTED
-              </Badge>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 reveal-up stagger-3">
+              {user ? (
+                <Button variant="amber" size="lg" asChild>
+                  <Link to={isPhotographer ? '/events' : '/join'}>
+                    Open {isPhotographer ? 'Photographer Workspace' : 'Guest Portal'}
+                    <ArrowRight className="w-4 h-4 ml-2" strokeWidth={1.5} />
+                  </Link>
+                </Button>
+              ) : (
+                <>
+                  <Button variant="amber" size="lg" asChild>
+                    <Link to="/signup?role=photographer">
+                      <Camera className="w-4 h-4 mr-2" strokeWidth={1.5} />
+                      For Photographers
+                    </Link>
+                  </Button>
+                  <Button variant="secondary" size="lg" asChild>
+                    <Link to="/signup?role=guest">
+                      <Users className="w-4 h-4 mr-2" strokeWidth={1.5} />
+                      For Event Guests
+                    </Link>
+                  </Button>
+                </>
+              )}
             </div>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-            {/* The Old Way vs Momento */}
-            <div className="p-5 rounded-xl bg-surface-2/60 border border-border flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between text-xs text-text-muted mb-3">
-                  <span className="font-semibold text-danger">The Traditional Way</span>
-                  <span className="font-mono text-[11px]">Uncontrolled Spread</span>
-                </div>
-                <h4 className="text-sm font-bold text-text-primary mb-2">
-                  4,200 photos in a public shared drive
-                </h4>
-                <p className="text-xs text-text-muted leading-relaxed">
-                  Anyone with the link sees every person, every candid, and every family member. Guests scroll for 40 minutes or give up entirely.
-                </p>
+          {/* Product Moment: Interactive Contact Sheet -> Private Guest Roll */}
+          <div className="mt-14 md:mt-16 rounded-2xl border border-border bg-surface/95 overflow-hidden reveal-up stagger-4">
+            <div className="px-5 py-4 border-b border-border bg-deep flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <Aperture className="w-4 h-4 text-accent shrink-0" strokeWidth={1.5} />
+                <span className="text-sm font-medium text-text-primary">
+                  Rohan &amp; Meera Reception
+                </span>
+                <span className="text-border">|</span>
+                <span className="text-xs font-mono text-text-muted tabular-figures">
+                  {rollMode === 'guest' ? '18 matched of 4,200 frames' : '4,200 event frames'}
+                </span>
               </div>
 
-              <div className="mt-4 pt-3 border-t border-border/60 flex items-center gap-2 text-xs text-danger font-medium">
-                <EyeOff className="w-4 h-4 shrink-0" />
-                <span>Zero privacy &bull; High friction &bull; Privacy liability</span>
+              <div
+                className="inline-flex rounded-lg bg-surface p-1 border border-border self-start sm:self-auto"
+                role="tablist"
+                aria-label="Preview access scope"
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rollMode === 'guest'}
+                  onClick={() => setRollMode('guest')}
+                  className={`px-3 py-1 rounded-md text-xs font-medium transition-[background-color,color] duration-150 ease-out cursor-pointer ${
+                    rollMode === 'guest'
+                      ? 'bg-surface-2 text-text-primary shadow-[inset_0_1px_0_rgba(239,233,222,0.08)]'
+                      : 'text-text-secondary hover:text-text-primary'
+                  }`}
+                >
+                  Guest roll (Ananya)
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rollMode === 'full'}
+                  onClick={() => setRollMode('full')}
+                  className={`px-3 py-1 rounded-md text-xs font-medium transition-[background-color,color] duration-150 ease-out cursor-pointer ${
+                    rollMode === 'full'
+                      ? 'bg-surface-2 text-text-primary shadow-[inset_0_1px_0_rgba(239,233,222,0.08)]'
+                      : 'text-text-secondary hover:text-text-primary'
+                  }`}
+                >
+                  Photographer roll
+                </button>
               </div>
             </div>
 
-            <div className="p-5 rounded-xl bg-accent/10 border border-accent/40 flex flex-col justify-between relative overflow-hidden">
-              <div className="absolute top-2 right-2 text-accent/20">
-                <Camera className="w-20 h-20 -mr-6 -mt-6" />
+            <div className="p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-[1fr_280px] gap-6 items-stretch">
+              {/* Contact Sheet Strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                {CONTACT_FRAMES.map((frame) => {
+                  const isVisibleToGuest = rollMode === 'full' || frame.matchesAnanya
+                  const isMatchedHighlight = rollMode === 'guest' && frame.matchesAnanya
+
+                  return (
+                    <div
+                      key={frame.id}
+                      className={`group relative rounded-xl border p-3.5 min-h-[112px] flex flex-col justify-between transition-[opacity,border-color,background-color] duration-200 ease-out ${
+                        isMatchedHighlight
+                          ? 'bg-surface-2 border-accent/50 opacity-100'
+                          : isVisibleToGuest
+                          ? 'bg-surface-2 border-border opacity-100'
+                          : 'bg-deep/70 border-border/60 opacity-35'
+                      }`}
+                    >
+                      {isMatchedHighlight && <ViewfinderCorners size="sm" active />}
+
+                      <div className="flex items-center justify-between text-[11px] font-mono tabular-figures">
+                        <span className={isMatchedHighlight ? 'text-accent' : 'text-text-muted'}>
+                          #{frame.frame}
+                        </span>
+                        {isVisibleToGuest ? (
+                          <span className="text-text-muted">{frame.time}</span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-text-muted">
+                            <Lock className="w-3 h-3" strokeWidth={1.5} />
+                            Hidden
+                          </span>
+                        )}
+                      </div>
+
+                      <div>
+                        <p className="text-xs font-medium text-text-primary leading-snug">
+                          {isVisibleToGuest ? frame.moment : 'Restricted frame'}
+                        </p>
+                        <p className="text-[11px] font-mono text-text-muted mt-1">
+                          {isMatchedHighlight
+                            ? 'Matched to Ananya'
+                            : isVisibleToGuest
+                            ? 'Full shoot index'
+                            : 'Blocked by RLS'}
+                        </p>
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
 
-              <div>
-                <div className="flex items-center justify-between text-xs text-text-muted mb-3">
-                  <span className="font-semibold text-accent">The Momento Protocol</span>
-                  <span className="font-mono text-[11px] text-amber-400">Consent Verified</span>
+              {/* Companion Guest Pass Summary */}
+              <div className="rounded-xl border border-border bg-deep p-5 flex flex-col justify-between gap-4">
+                <div>
+                  <div className="flex items-center justify-between text-xs text-text-secondary mb-3">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-text-primary">
+                      <QrCode className="w-4 h-4 text-accent" strokeWidth={1.5} />
+                      Event join pass
+                    </span>
+                    <span className="font-mono text-text-muted">SHA-256</span>
+                  </div>
+
+                  <div className="rounded-lg bg-surface border border-border px-3 py-2.5 font-mono text-sm text-accent tracking-widest tabular-figures text-center">
+                    7X9K2P4M
+                  </div>
+
+                  <p className="text-xs text-text-secondary leading-relaxed mt-3">
+                    Row-level database policies isolate every guest stream. Ananya sees only frames `#004`, `#011`, and `#018` from the 4,200-photo archive.
+                  </p>
                 </div>
-                <h4 className="text-sm font-bold text-text-primary mb-2">
-                  Zero-exposure biometric matching
-                </h4>
-                <p className="text-xs text-text-muted leading-relaxed">
-                  PostgreSQL Row-Level Security ensures guests can never query the full event catalog. You see exactly the 18 photos you appear in.
-                </p>
-              </div>
 
-              <div className="mt-4 pt-3 border-t border-accent/20 flex items-center justify-between text-xs">
-                <span className="flex items-center gap-1.5 text-success font-medium">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  Matched 18 / 18 photos
-                </span>
-                <span className="font-mono text-[11px] text-text-muted">
-                  90-day auto-expiry
-                </span>
+                <div className="pt-3 border-t border-border flex items-center justify-between text-xs font-mono text-text-muted tabular-figures">
+                  <span>Selfies purged post-embed</span>
+                  <span className="text-success">90d auto-expiry</span>
+                </div>
               </div>
             </div>
           </div>
@@ -153,197 +231,197 @@ export const Landing: React.FC = () => {
       </section>
 
       {/* Stepped Process Flow */}
-      <section className="px-4 py-20 border-t border-border/80 bg-surface/30">
-        <div className="max-w-5xl mx-auto">
-          <div className="text-center max-w-xl mx-auto mb-16">
-            <Badge variant="secondary" className="mb-3">
-              THE WORKFLOW
-            </Badge>
-            <h2 className="text-2xl sm:text-3xl font-extrabold text-text-primary text-pretty mb-3">
-              How private discovery works from shoot to gallery
+      <section className="px-4 sm:px-6 py-20 border-b border-border bg-surface/40">
+        <div className="max-w-6xl mx-auto">
+          <div className="max-w-xl mb-12">
+            <p className="text-xs font-mono text-text-muted mb-2">
+              Workflow
+            </p>
+            <h2 className="text-2xl sm:text-3xl font-medium tracking-tight text-text-primary text-pretty mb-2">
+              From camera card to private guest roll
             </h2>
-            <p className="text-xs sm:text-sm text-text-muted leading-relaxed">
-              Engineered with privacy-by-design from storage buckets to browser memory.
+            <p className="text-sm text-text-secondary leading-relaxed">
+              Privacy boundaries are enforced at the storage bucket and database layer before a single thumbnail loads.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-            {/* Step 1 */}
-            <div className="p-6 rounded-2xl bg-surface border border-border flex flex-col justify-between">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div className="p-6 rounded-[14px] bg-surface border border-border flex flex-col justify-between">
               <div>
-                <span className="text-2xl font-mono font-bold text-amber-400 mb-4 block">
+                <span className="text-2xl font-mono font-medium text-accent mb-4 block tabular-figures">
                   01
                 </span>
-                <h3 className="text-sm font-bold text-text-primary mb-2">
-                  Create Event & Upload
+                <h3 className="text-base font-medium text-text-primary mb-2">
+                  Create event and upload
                 </h3>
-                <p className="text-xs text-text-muted leading-relaxed">
-                  Photographers upload the event collection once. Deduplication checks prevent redundant files, and raw images are stored in private S3 buckets.
+                <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                  Upload the shoot once. Browser SHA-256 checks skip duplicates and store raw files in private buckets.
                 </p>
               </div>
-              <div className="mt-6 pt-3 border-t border-border/60 text-[11px] font-mono text-text-muted">
-                50MB cap &bull; JPEG/PNG/WebP
+              <div className="mt-6 pt-3 border-t border-border text-xs font-mono text-text-muted tabular-figures">
+                50 MB cap &middot; JPEG, PNG, WebP
               </div>
             </div>
 
-            {/* Step 2 */}
-            <div className="p-6 rounded-2xl bg-surface border border-border flex flex-col justify-between">
+            <div className="p-6 rounded-[14px] bg-surface border border-border flex flex-col justify-between">
               <div>
-                <span className="text-2xl font-mono font-bold text-amber-400 mb-4 block">
+                <span className="text-2xl font-mono font-medium text-accent mb-4 block tabular-figures">
                   02
                 </span>
-                <h3 className="text-sm font-bold text-text-primary mb-2">
-                  Unambiguous Join Code
+                <h3 className="text-base font-medium text-text-primary mb-2">
+                  Share QR or join code
                 </h3>
-                <p className="text-xs text-text-muted leading-relaxed">
-                  Hosts share an 8-character code generated without confusing characters (no 0/O, 1/I). Brute-force rate limiting blocks unauthorized lookups.
+                <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                  Guests scan an unambiguous 8-character pass with brute-force rate limiting and host approval.
                 </p>
               </div>
-              <div className="mt-6 pt-3 border-t border-border/60 text-[11px] font-mono text-text-muted">
-                SHA-256 code hash
+              <div className="mt-6 pt-3 border-t border-border text-xs font-mono text-text-muted">
+                SHA-256 hashed pass
               </div>
             </div>
 
-            {/* Step 3 */}
-            <div className="p-6 rounded-2xl bg-surface border border-border flex flex-col justify-between">
+            <div className="p-6 rounded-[14px] bg-surface border border-border flex flex-col justify-between">
               <div>
-                <span className="text-2xl font-mono font-bold text-amber-400 mb-4 block">
+                <span className="text-2xl font-mono font-medium text-accent mb-4 block tabular-figures">
                   03
                 </span>
-                <h3 className="text-sm font-bold text-text-primary mb-2">
-                  Consent & 3–7 Selfies
+                <h3 className="text-base font-medium text-text-primary mb-2">
+                  Consent and 3 to 7 selfies
                 </h3>
-                <p className="text-xs text-text-muted leading-relaxed">
-                  Explicit DPDP consent is recorded before taking selfies. Once facial vectors are generated, source selfies are purged from storage.
+                <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                  Explicit DPDP consent is logged before vectorization. Source selfies are deleted right after matching setup.
                 </p>
               </div>
-              <div className="mt-6 pt-3 border-t border-border/60 text-[11px] font-mono text-text-muted">
-                Source selfies deleted
+              <div className="mt-6 pt-3 border-t border-border text-xs font-mono text-text-muted">
+                Source selfies purged
               </div>
             </div>
 
-            {/* Step 4 */}
-            <div className="p-6 rounded-2xl bg-surface border border-border flex flex-col justify-between">
+            <div className="p-6 rounded-[14px] bg-surface border border-border flex flex-col justify-between">
               <div>
-                <span className="text-2xl font-mono font-bold text-amber-400 mb-4 block">
+                <span className="text-2xl font-mono font-medium text-accent mb-4 block tabular-figures">
                   04
                 </span>
-                <h3 className="text-sm font-bold text-text-primary mb-2">
-                  Private Personal Stream
+                <h3 className="text-base font-medium text-text-primary mb-2">
+                  Private photo delivery
                 </h3>
-                <p className="text-xs text-text-muted leading-relaxed">
-                  The guest receives short-lived signed download URLs for only their matched photos. Cross-guest access is physically prohibited by database RLS.
+                <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
+                  Guests view and download originals through short-lived signed URLs enforced by PostgreSQL row-level security.
                 </p>
               </div>
-              <div className="mt-6 pt-3 border-t border-border/60 text-[11px] font-mono text-text-muted">
-                Signed URLs expire in 15m
+              <div className="mt-6 pt-3 border-t border-border text-xs font-mono text-text-muted tabular-figures">
+                15m signed downloads
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Audience Portals */}
-      <section className="px-4 py-20 max-w-5xl mx-auto">
-        <div className="flex justify-center mb-8">
-          <div className="inline-flex rounded-xl bg-surface-2 p-1 border border-border">
+      {/* Audience Perspectives */}
+      <section className="px-4 sm:px-6 py-20 max-w-6xl w-full mx-auto">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-10">
+          <h2 className="text-2xl font-medium tracking-tight text-text-primary">
+            Designed for both sides of the camera
+          </h2>
+
+          <div className="inline-flex rounded-[10px] bg-surface-2 p-1 border border-border self-start">
             <button
               type="button"
               onClick={() => setActiveTab('guest')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+              className={`px-3.5 py-1.5 rounded-lg text-[13px] font-medium transition-[background-color,color] duration-150 ease-out cursor-pointer ${
                 activeTab === 'guest'
-                  ? 'bg-amber-500 text-stone-950 shadow-sm'
-                  : 'text-text-muted hover:text-text-primary'
+                  ? 'bg-accent text-deep'
+                  : 'text-text-secondary hover:text-text-primary'
               }`}
             >
-              For Wedding & Event Guests
+              For Event Guests
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('photographer')}
-              className={`px-4 py-2 rounded-lg text-xs font-bold transition-all ${
+              className={`px-3.5 py-1.5 rounded-lg text-[13px] font-medium transition-[background-color,color] duration-150 ease-out cursor-pointer ${
                 activeTab === 'photographer'
-                  ? 'bg-amber-500 text-stone-950 shadow-sm'
-                  : 'text-text-muted hover:text-text-primary'
+                  ? 'bg-accent text-deep'
+                  : 'text-text-secondary hover:text-text-primary'
               }`}
             >
-              For Professional Photographers
+              For Photographers
             </button>
           </div>
         </div>
 
         {activeTab === 'guest' ? (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <Card className="bg-surface/80 border-border">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 fade-enter">
+            <Card>
               <CardContent className="p-6">
-                <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-4">
-                  <Lock className="w-5 h-5" />
+                <div className="w-9 h-9 rounded-lg bg-surface-2 border border-border flex items-center justify-center text-text-secondary mb-4">
+                  <Lock className="w-4 h-4" strokeWidth={1.5} />
                 </div>
-                <h3 className="font-bold text-text-primary text-base mb-2">No Public Exposure</h3>
-                <p className="text-xs text-text-muted leading-relaxed">
-                  Your face never appears in a searchable public gallery. You only see yourself and your approved memories.
+                <h3 className="font-medium text-text-primary text-base mb-2">No public exposure</h3>
+                <p className="text-sm text-text-secondary leading-relaxed">
+                  Your face never sits in an open shared folder. You see only photos matched to your own verified vectors.
                 </p>
               </CardContent>
             </Card>
 
-            <Card className="bg-surface/80 border-border">
+            <Card>
               <CardContent className="p-6">
-                <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-4">
-                  <Clock className="w-5 h-5" />
+                <div className="w-9 h-9 rounded-lg bg-surface-2 border border-border flex items-center justify-center text-text-secondary mb-4">
+                  <Clock className="w-4 h-4" strokeWidth={1.5} />
                 </div>
-                <h3 className="font-bold text-text-primary text-base mb-2">Instant Delivery</h3>
-                <p className="text-xs text-text-muted leading-relaxed">
-                  No waiting weeks for photographers to categorize folders. Matches appear directly in your private feed.
+                <h3 className="font-medium text-text-primary text-base mb-2">Direct delivery</h3>
+                <p className="text-sm text-text-secondary leading-relaxed">
+                  No scrolling through thousands of strangers’ candids. Approved matches appear directly in your private feed.
                 </p>
               </CardContent>
             </Card>
 
-            <Card className="bg-surface/80 border-border">
+            <Card>
               <CardContent className="p-6">
-                <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 mb-4">
-                  <Download className="w-5 h-5" />
+                <div className="w-9 h-9 rounded-lg bg-surface-2 border border-border flex items-center justify-center text-text-secondary mb-4">
+                  <Download className="w-4 h-4" strokeWidth={1.5} />
                 </div>
-                <h3 className="font-bold text-text-primary text-base mb-2">Full Resolution Downloads</h3>
-                <p className="text-xs text-text-muted leading-relaxed">
-                  Direct high-res originals without the brutal compression of social media or messaging apps.
+                <h3 className="font-medium text-text-primary text-base mb-2">Full-resolution originals</h3>
+                <p className="text-sm text-text-secondary leading-relaxed">
+                  Download untouched camera files via signed URLs instead of compressed messaging-app forwards.
                 </p>
               </CardContent>
             </Card>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <Card className="bg-surface/80 border-border">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 fade-enter">
+            <Card>
               <CardContent className="p-6">
-                <div className="w-10 h-10 rounded-xl bg-accent/10 border border-accent/30 flex items-center justify-center text-accent mb-4">
-                  <Flame className="w-5 h-5" />
+                <div className="w-9 h-9 rounded-lg bg-surface-2 border border-border flex items-center justify-center text-text-secondary mb-4">
+                  <Camera className="w-4 h-4" strokeWidth={1.5} />
                 </div>
-                <h3 className="font-bold text-text-primary text-base mb-2">Upload Once, Done</h3>
-                <p className="text-xs text-text-muted leading-relaxed">
-                  Drag and drop 2,000+ photos. The system handles browser SHA-256 deduplication and concurrent background indexing.
+                <h3 className="font-medium text-text-primary text-base mb-2">Upload once, done</h3>
+                <p className="text-sm text-text-secondary leading-relaxed">
+                  Drop an entire shoot with client-side SHA-256 deduplication and background 512-D face indexing.
                 </p>
               </CardContent>
             </Card>
 
-            <Card className="bg-surface/80 border-border">
+            <Card>
               <CardContent className="p-6">
-                <div className="w-10 h-10 rounded-xl bg-accent/10 border border-accent/30 flex items-center justify-center text-accent mb-4">
-                  <FileCheck2 className="w-5 h-5" />
+                <div className="w-9 h-9 rounded-lg bg-surface-2 border border-border flex items-center justify-center text-text-secondary mb-4">
+                  <FileCheck2 className="w-4 h-4" strokeWidth={1.5} />
                 </div>
-                <h3 className="font-bold text-text-primary text-base mb-2">Zero Guest Inquiries</h3>
-                <p className="text-xs text-text-muted leading-relaxed">
-                  Eliminate 50+ WhatsApp messages asking "did you take any photos of me at the reception?". Guests self-serve.
+                <h3 className="font-medium text-text-primary text-base mb-2">Review edge cases</h3>
+                <p className="text-sm text-text-secondary leading-relaxed">
+                  Borderline matches queue cleanly with cropped face previews so you stay in control of client delivery.
                 </p>
               </CardContent>
             </Card>
 
-            <Card className="bg-surface/80 border-border">
+            <Card>
               <CardContent className="p-6">
-                <div className="w-10 h-10 rounded-xl bg-accent/10 border border-accent/30 flex items-center justify-center text-accent mb-4">
-                  <ShieldCheck className="w-5 h-5" />
+                <div className="w-9 h-9 rounded-lg bg-surface-2 border border-border flex items-center justify-center text-text-secondary mb-4">
+                  <ShieldCheck className="w-4 h-4" strokeWidth={1.5} />
                 </div>
-                <h3 className="font-bold text-text-primary text-base mb-2">Client Trust & Compliance</h3>
-                <p className="text-xs text-text-muted leading-relaxed">
-                  Provide clients with enterprise-grade privacy compliance and audit logs for every decision and match.
+                <h3 className="font-medium text-text-primary text-base mb-2">Built-in consent ledger</h3>
+                <p className="text-sm text-text-secondary leading-relaxed">
+                  Every consent grant, revocation, moderation decision, and retention window is logged and exportable.
                 </p>
               </CardContent>
             </Card>
@@ -352,17 +430,16 @@ export const Landing: React.FC = () => {
       </section>
 
       {/* Footer */}
-      <footer className="border-t border-border/80 py-8 text-center text-xs text-text-muted font-mono bg-surface/20">
-        <div className="max-w-6xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-2 text-text-primary font-bold">
-            <Camera className="w-4 h-4 text-amber-400" />
-            <span>Momento</span>
-            <span className="text-text-muted font-normal font-sans text-xs">
-              &bull; Your moments. Your memories.
-            </span>
+      <footer className="mt-auto border-t border-border py-8 bg-deep text-xs text-text-muted">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-2.5 text-text-primary">
+            <BrandMark className="w-5 h-5" />
+            <span className="font-medium">Momento</span>
+            <span className="text-text-muted">&middot; Private event photo delivery</span>
           </div>
-          <div className="text-[11px] text-text-muted">
-            Strict DPDP Compliance &bull; PostgreSQL RLS &bull; Built 2026
+          <div className="font-mono text-xs text-text-muted flex items-center gap-2">
+            <EyeOff className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <span>DPDP consent &middot; PostgreSQL RLS &middot; Auto-expiry</span>
           </div>
         </div>
       </footer>

@@ -8,6 +8,7 @@ import { Card } from '../components/ui/card'
 import { Input } from '../components/ui/input'
 import { Alert, AlertTitle, AlertDescription } from '../components/ui/alert'
 import { Badge } from '../components/ui/badge'
+import { BrandMark } from '../components/ViewfinderMark'
 
 export const Signup: React.FC = () => {
   const [searchParams] = useSearchParams()
@@ -45,11 +46,11 @@ export const Signup: React.FC = () => {
     if (!signUpError) {
       if (needsEmailConfirmation) {
         setSuccessMsg(
-          'Account created! Please check your email and click the confirmation link, then sign in.'
+          'Account created. Please check your email and click the confirmation link, then sign in.'
         )
         return
       }
-      setSuccessMsg('Account created successfully. Redirecting to your workspace...')
+      setSuccessMsg('Account created. Redirecting to your workspace...')
       setTimeout(() => {
         const destination =
           role === 'photographer' ? '/events' : redirectTarget || '/join'
@@ -60,22 +61,20 @@ export const Signup: React.FC = () => {
 
   return (
     <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 py-12">
-      <Card className="w-full max-w-md bg-surface border-border p-6 sm:p-8 shadow-2xl">
+      <Card className="w-full max-w-md bg-surface border-border p-6 sm:p-8 reveal-up">
         <div className="text-center mb-8">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-surface-2 to-surface border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto mb-4 font-bold shadow-inner">
-            <Camera className="w-6 h-6" />
-          </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-text-primary">
+          <BrandMark className="w-10 h-10 mx-auto mb-4" />
+          <h1 className="text-2xl font-medium tracking-tight text-text-primary">
             Create your account
           </h1>
-          <p className="text-xs sm:text-sm text-text-muted mt-1">
+          <p className="text-sm text-text-secondary mt-1.5">
             Join Momento for private, consent-driven photo discovery
           </p>
         </div>
 
         {error && (
           <Alert variant="destructive" className="mb-6">
-            <AlertCircle className="w-4 h-4" />
+            <AlertCircle className="w-4 h-4" strokeWidth={1.5} />
             <AlertTitle>Registration Failed</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
@@ -83,17 +82,16 @@ export const Signup: React.FC = () => {
 
         {successMsg && (
           <Alert variant="success" className="mb-6">
-            <ShieldCheck className="w-4 h-4" />
+            <ShieldCheck className="w-4 h-4" strokeWidth={1.5} />
             <AlertTitle>Account Created</AlertTitle>
             <AlertDescription>{successMsg}</AlertDescription>
           </Alert>
         )}
 
         <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Role Selection */}
           <fieldset>
-            <legend className="block text-xs font-mono font-bold text-text-muted uppercase tracking-wider mb-2">
-              Select Your Role
+            <legend className="block text-xs font-medium text-text-secondary mb-2">
+              Select your role
             </legend>
             <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Account Role">
               <button
@@ -101,21 +99,21 @@ export const Signup: React.FC = () => {
                 role="radio"
                 aria-checked={role === 'guest'}
                 onClick={() => setRole('guest')}
-                className={`p-3.5 rounded-xl border text-left flex flex-col gap-1.5 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 min-h-[44px] ${
+                className={`p-3.5 rounded-xl border text-left flex flex-col gap-1.5 transition-[background-color,border-color] duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-accent min-h-[44px] cursor-pointer ${
                   role === 'guest'
-                    ? 'bg-amber-400/10 border-amber-500/60 text-text-primary shadow-sm'
-                    : 'bg-surface-2/60 border-border text-text-muted hover:border-text-muted/40'
+                    ? 'bg-accent/10 border-accent/60 text-text-primary'
+                    : 'bg-surface-2 border-border text-text-muted hover:border-text-muted/40'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-1.5 font-bold text-xs text-text-primary">
-                    <Users className="w-4 h-4 text-amber-400" />
+                  <span className="flex items-center gap-1.5 font-medium text-xs text-text-primary">
+                    <Users className="w-4 h-4 text-text-secondary" strokeWidth={1.5} />
                     Guest
                   </span>
                   {role === 'guest' && <Badge variant="amber" className="text-[10px] py-0 px-1.5">Active</Badge>}
                 </div>
-                <span className="text-[11px] leading-snug text-text-muted">
-                  Find my private photos from events
+                <span className="text-xs leading-snug text-text-secondary">
+                  Find my photos from events
                 </span>
               </button>
 
@@ -124,33 +122,32 @@ export const Signup: React.FC = () => {
                 role="radio"
                 aria-checked={role === 'photographer'}
                 onClick={() => setRole('photographer')}
-                className={`p-3.5 rounded-xl border text-left flex flex-col gap-1.5 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-400 min-h-[44px] ${
+                className={`p-3.5 rounded-xl border text-left flex flex-col gap-1.5 transition-[background-color,border-color] duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-accent min-h-[44px] cursor-pointer ${
                   role === 'photographer'
-                    ? 'bg-amber-400/10 border-amber-500/60 text-text-primary shadow-sm'
-                    : 'bg-surface-2/60 border-border text-text-muted hover:border-text-muted/40'
+                    ? 'bg-accent/10 border-accent/60 text-text-primary'
+                    : 'bg-surface-2 border-border text-text-muted hover:border-text-muted/40'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="flex items-center gap-1.5 font-bold text-xs text-text-primary">
-                    <Camera className="w-4 h-4 text-amber-400" />
+                  <span className="flex items-center gap-1.5 font-medium text-xs text-text-primary">
+                    <Camera className="w-4 h-4 text-text-secondary" strokeWidth={1.5} />
                     Photographer
                   </span>
                   {role === 'photographer' && <Badge variant="amber" className="text-[10px] py-0 px-1.5">Active</Badge>}
                 </div>
-                <span className="text-[11px] leading-snug text-text-muted">
-                  Host events & upload photo batches
+                <span className="text-xs leading-snug text-text-secondary">
+                  Host events and upload shoots
                 </span>
               </button>
             </div>
           </fieldset>
 
-          {/* Full Name */}
           <div>
             <label
               htmlFor="signup-name"
-              className="block text-xs font-mono font-bold text-text-muted uppercase tracking-wider mb-2"
+              className="block text-xs font-medium text-text-secondary mb-2"
             >
-              Full Name
+              Full name
             </label>
             <div className="relative">
               <Input
@@ -163,17 +160,16 @@ export const Signup: React.FC = () => {
                 placeholder="Aman Kumar"
                 className="pl-10"
               />
-              <User className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <User className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.5} />
             </div>
           </div>
 
-          {/* Email Address */}
           <div>
             <label
               htmlFor="signup-email"
-              className="block text-xs font-mono font-bold text-text-muted uppercase tracking-wider mb-2"
+              className="block text-xs font-medium text-text-secondary mb-2"
             >
-              Email Address
+              Email address
             </label>
             <div className="relative">
               <Input
@@ -187,15 +183,14 @@ export const Signup: React.FC = () => {
                 placeholder="you@example.com"
                 className="pl-10"
               />
-              <Mail className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Mail className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.5} />
             </div>
           </div>
 
-          {/* Password */}
           <div>
             <label
               htmlFor="signup-password"
-              className="block text-xs font-mono font-bold text-text-muted uppercase tracking-wider mb-2"
+              className="block text-xs font-medium text-text-secondary mb-2"
             >
               Password
             </label>
@@ -211,7 +206,7 @@ export const Signup: React.FC = () => {
                 placeholder="At least 6 characters"
                 className="pl-10"
               />
-              <Lock className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Lock className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.5} />
             </div>
           </div>
 
@@ -220,16 +215,16 @@ export const Signup: React.FC = () => {
             variant="amber"
             size="lg"
             loading={loading}
-            className="w-full font-bold mt-2 text-sm"
+            className="w-full mt-2"
           >
             Create Account
-            <ArrowRight className="w-4 h-4 ml-2" />
+            <ArrowRight className="w-4 h-4 ml-2" strokeWidth={1.5} />
           </Button>
         </form>
 
-        <p className="text-center text-xs text-text-muted mt-6">
+        <p className="text-center text-xs text-text-secondary mt-6">
           Already have an account?{' '}
-          <Link to="/login" className="text-amber-400 font-bold hover:underline">
+          <Link to="/login" className="text-accent font-medium hover:underline">
             Sign in
           </Link>
         </p>

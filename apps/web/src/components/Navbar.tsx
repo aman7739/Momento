@@ -1,9 +1,10 @@
 import React, { useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
-import { Camera, LogOut, User as UserIcon, Menu, X, PlusCircle, Sparkles } from 'lucide-react'
+import { LogOut, User as UserIcon, Menu, X, PlusCircle, Images } from 'lucide-react'
 import { Button } from './ui/button'
 import { Badge } from './ui/badge'
+import { BrandMark } from './ViewfinderMark'
 
 export const Navbar: React.FC = () => {
   const { user, profile, isPhotographer, signOut } = useAuth()
@@ -22,87 +23,53 @@ export const Navbar: React.FC = () => {
 
   const isActive = (path: string) => location.pathname === path
 
+  const navLinkClass = (active: boolean) =>
+    `inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-[background-color,color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+      active
+        ? 'bg-surface-2 text-text-primary shadow-[inset_0_1px_0_rgba(239,233,222,0.08)]'
+        : 'text-text-secondary hover:text-text-primary hover:bg-surface'
+    }`
+
   return (
-    <header className="border-b border-border bg-surface/90 backdrop-blur-md sticky top-0 z-40 transition-colors">
-      <div className="max-w-6xl mx-auto px-4 h-16 flex items-center justify-between">
-        {/* Brand */}
+    <header className="border-b border-border bg-deep/95 sticky top-0 z-40">
+      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+        {/* Brand + Navigation */}
         <div className="flex items-center gap-8">
           <Link
             to="/"
-            className="flex items-center gap-2.5 font-bold tracking-tight text-text-primary hover:opacity-90 transition-opacity focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-lg"
+            className="flex items-center gap-2.5 text-text-primary hover:opacity-90 transition-opacity duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-lg"
           >
-            <div className="relative w-9 h-9 rounded-xl bg-gradient-to-br from-surface-2 to-surface border border-border/80 flex items-center justify-center text-amber-400 shadow-inner">
-              <Camera className="w-4 h-4" />
-              <div className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-accent" />
-            </div>
-            <div className="flex flex-col">
-              <span className="text-base font-extrabold tracking-tight text-text-primary leading-tight">
-                Momento
-              </span>
-              <span className="text-[10px] font-mono text-text-muted leading-none">
-                Your Moments &bull; Your Memories
-              </span>
-            </div>
+            <BrandMark />
+            <span className="text-[17px] font-medium tracking-[-0.02em] text-text-primary">
+              Momento
+            </span>
           </Link>
 
-          {/* Desktop Navigation */}
           {user && (
-            <nav className="hidden md:flex items-center gap-1.5 text-xs font-semibold">
+            <nav className="hidden md:flex items-center gap-1" aria-label="Primary">
               {isPhotographer ? (
                 <>
-                  <Link
-                    to="/events"
-                    className={`px-3 py-1.5 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                      isActive('/events')
-                        ? 'bg-surface-2 text-text-primary'
-                        : 'text-text-muted hover:text-text-primary hover:bg-surface/60'
-                    }`}
-                  >
+                  <Link to="/events" className={navLinkClass(isActive('/events'))}>
                     My Events
                   </Link>
                   <Link
                     to="/events/create"
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                      isActive('/events/create')
-                        ? 'bg-surface-2 text-text-primary'
-                        : 'text-text-muted hover:text-text-primary hover:bg-surface/60'
-                    }`}
+                    className={navLinkClass(isActive('/events/create'))}
                   >
-                    <PlusCircle className="w-3.5 h-3.5 text-accent" />
+                    <PlusCircle className="w-4 h-4 text-text-secondary" strokeWidth={1.5} />
                     Create Event
                   </Link>
                 </>
               ) : (
                 <>
-                  <Link
-                    to="/join"
-                    className={`px-3 py-1.5 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                      isActive('/join')
-                        ? 'bg-surface-2 text-text-primary'
-                        : 'text-text-muted hover:text-text-primary hover:bg-surface/60'
-                    }`}
-                  >
+                  <Link to="/join" className={navLinkClass(isActive('/join'))}>
                     Join Event
                   </Link>
-                  <Link
-                    to="/enroll"
-                    className={`px-3 py-1.5 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                      isActive('/enroll')
-                        ? 'bg-surface-2 text-text-primary'
-                        : 'text-text-muted hover:text-text-primary hover:bg-surface/60'
-                    }`}
-                  >
+                  <Link to="/enroll" className={navLinkClass(isActive('/enroll'))}>
                     Selfie Enrollment
                   </Link>
-                  <Link
-                    to="/my-photos"
-                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
-                      isActive('/my-photos')
-                        ? 'bg-surface-2 text-text-primary'
-                        : 'text-text-muted hover:text-text-primary hover:bg-surface/60'
-                    }`}
-                  >
-                    <Sparkles className="w-3.5 h-3.5 text-amber-400" />
+                  <Link to="/my-photos" className={navLinkClass(isActive('/my-photos'))}>
+                    <Images className="w-4 h-4 text-text-secondary" strokeWidth={1.5} />
                     My Photos
                   </Link>
                 </>
@@ -114,15 +81,16 @@ export const Navbar: React.FC = () => {
         {/* Right Actions */}
         <div className="flex items-center gap-3">
           {user ? (
-            <div className="flex items-center gap-3">
-              <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-surface-2/80 border border-border text-xs">
-                <UserIcon className="w-3.5 h-3.5 text-accent" />
+            <div className="flex items-center gap-2.5">
+              <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface border border-border text-xs">
+                <UserIcon className="w-3.5 h-3.5 text-text-muted" strokeWidth={1.5} />
                 <span className="font-medium text-text-primary max-w-[130px] truncate">
                   {profile?.display_name || user.email?.split('@')[0]}
                 </span>
-                <Badge variant={isPhotographer ? 'amber' : 'default'} className="text-[10px]">
+                <span className="text-border">|</span>
+                <span className="font-mono text-[11px] text-text-muted">
                   {profile?.role || 'guest'}
-                </Badge>
+                </span>
               </div>
 
               <Button
@@ -132,27 +100,34 @@ export const Navbar: React.FC = () => {
                 onClick={handleSignOut}
                 title="Sign out of account"
                 aria-label="Sign out"
-                className="gap-1.5 text-xs text-text-muted hover:text-danger hover:border-danger/40"
+                className="gap-1.5 text-text-secondary hover:text-danger hover:border-danger/40"
               >
-                <LogOut className="w-3.5 h-3.5" />
+                <LogOut className="w-4 h-4" strokeWidth={1.5} />
                 <span className="hidden sm:inline">Sign Out</span>
               </Button>
 
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="md:hidden p-2 rounded-lg text-text-muted hover:text-text-primary hover:bg-surface-2 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="md:hidden p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 aria-label={mobileMenuOpen ? 'Close mobile menu' : 'Open mobile menu'}
                 aria-expanded={mobileMenuOpen}
               >
-                {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+                {mobileMenuOpen ? (
+                  <X className="w-5 h-5" strokeWidth={1.5} />
+                ) : (
+                  <Menu className="w-5 h-5" strokeWidth={1.5} />
+                )}
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-2">
-              <Button variant="ghost" size="sm" asChild>
-                <Link to="/login">Sign In</Link>
-              </Button>
+            <div className="flex items-center gap-4">
+              <Link
+                to="/login"
+                className="text-sm font-medium text-text-secondary hover:text-text-primary transition-colors duration-150 px-1 py-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+              >
+                Sign In
+              </Link>
               <Button variant="amber" size="sm" asChild>
                 <Link to="/signup">Get Started</Link>
               </Button>
@@ -163,15 +138,15 @@ export const Navbar: React.FC = () => {
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && user && (
-        <div className="md:hidden border-t border-border bg-surface p-4 space-y-2 animate-in slide-in-from-top-2 duration-150">
-          <div className="flex items-center justify-between pb-3 mb-2 border-b border-border/60">
+        <div className="md:hidden border-t border-border bg-surface p-4 space-y-2 fade-enter">
+          <div className="flex items-center justify-between pb-3 mb-2 border-b border-border">
             <div className="flex items-center gap-2 text-xs">
-              <UserIcon className="w-3.5 h-3.5 text-accent" />
-              <span className="font-semibold text-text-primary">
+              <UserIcon className="w-4 h-4 text-text-muted" strokeWidth={1.5} />
+              <span className="font-medium text-text-primary">
                 {profile?.display_name || user.email?.split('@')[0]}
               </span>
             </div>
-            <Badge variant={isPhotographer ? 'amber' : 'default'}>
+            <Badge variant={isPhotographer ? 'amber' : 'secondary'}>
               {profile?.role || 'guest'}
             </Badge>
           </div>
@@ -181,14 +156,14 @@ export const Navbar: React.FC = () => {
               <Link
                 to="/events"
                 onClick={() => setMobileMenuOpen(false)}
-                className="block px-3 py-2.5 rounded-xl text-sm font-semibold text-text-primary hover:bg-surface-2 transition-colors"
+                className="block px-3 py-2.5 rounded-lg text-sm font-medium text-text-primary hover:bg-surface-2 transition-colors"
               >
                 My Events
               </Link>
               <Link
                 to="/events/create"
                 onClick={() => setMobileMenuOpen(false)}
-                className="block px-3 py-2.5 rounded-xl text-sm font-semibold text-text-primary hover:bg-surface-2 transition-colors"
+                className="block px-3 py-2.5 rounded-lg text-sm font-medium text-text-primary hover:bg-surface-2 transition-colors"
               >
                 Create Event
               </Link>
@@ -198,34 +173,34 @@ export const Navbar: React.FC = () => {
               <Link
                 to="/join"
                 onClick={() => setMobileMenuOpen(false)}
-                className="block px-3 py-2.5 rounded-xl text-sm font-semibold text-text-primary hover:bg-surface-2 transition-colors"
+                className="block px-3 py-2.5 rounded-lg text-sm font-medium text-text-primary hover:bg-surface-2 transition-colors"
               >
                 Join Event
               </Link>
               <Link
                 to="/enroll"
                 onClick={() => setMobileMenuOpen(false)}
-                className="block px-3 py-2.5 rounded-xl text-sm font-semibold text-text-primary hover:bg-surface-2 transition-colors"
+                className="block px-3 py-2.5 rounded-lg text-sm font-medium text-text-primary hover:bg-surface-2 transition-colors"
               >
                 Selfie Enrollment
               </Link>
               <Link
                 to="/my-photos"
                 onClick={() => setMobileMenuOpen(false)}
-                className="block px-3 py-2.5 rounded-xl text-sm font-semibold text-text-primary hover:bg-surface-2 transition-colors"
+                className="block px-3 py-2.5 rounded-lg text-sm font-medium text-text-primary hover:bg-surface-2 transition-colors"
               >
                 My Photos
               </Link>
             </>
           )}
 
-          <div className="pt-2 border-t border-border/60">
+          <div className="pt-2 border-t border-border">
             <button
               type="button"
               onClick={handleSignOut}
-              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl text-xs font-bold text-danger hover:bg-danger/10 transition-colors"
+              className="w-full flex items-center justify-center gap-2 py-2.5 rounded-lg text-xs font-medium text-danger hover:bg-danger/10 transition-colors"
             >
-              <LogOut className="w-3.5 h-3.5" />
+              <LogOut className="w-4 h-4" strokeWidth={1.5} />
               Sign Out
             </button>
           </div>

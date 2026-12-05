@@ -1,11 +1,12 @@
 import React, { useState } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
-import { Camera, Lock, Mail, AlertCircle, ArrowRight } from 'lucide-react'
+import { Lock, Mail, AlertCircle, ArrowRight } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Input } from '../components/ui/input'
 import { Alert, AlertTitle, AlertDescription } from '../components/ui/alert'
+import { BrandMark } from '../components/ViewfinderMark'
 
 export const Login: React.FC = () => {
   const [email, setEmail] = useState('')
@@ -34,7 +35,6 @@ export const Login: React.FC = () => {
     }
   }
 
-  // Quick testing seed fill helper
   const fillSeedUser = (role: 'photographer' | 'guest') => {
     if (role === 'photographer') {
       setEmail('photographer@facefind.test')
@@ -47,22 +47,20 @@ export const Login: React.FC = () => {
 
   return (
     <div className="min-h-[calc(100vh-4rem)] flex items-center justify-center p-4 py-12">
-      <Card className="w-full max-w-md bg-surface border-border p-6 sm:p-8 shadow-2xl">
+      <Card className="w-full max-w-md bg-surface border-border p-6 sm:p-8 reveal-up">
         <div className="text-center mb-8">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-surface-2 to-surface border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto mb-4 font-bold shadow-inner">
-            <Camera className="w-6 h-6" />
-          </div>
-          <h1 className="text-2xl font-extrabold tracking-tight text-text-primary">
+          <BrandMark className="w-10 h-10 mx-auto mb-4" />
+          <h1 className="text-2xl font-medium tracking-tight text-text-primary">
             Sign in to Momento
           </h1>
-          <p className="text-xs sm:text-sm text-text-muted mt-1">
-            Access your private event photo dashboard
+          <p className="text-sm text-text-secondary mt-1.5">
+            Access your private event photo workspace
           </p>
         </div>
 
         {error && (
           <Alert variant="destructive" className="mb-6">
-            <AlertCircle className="w-4 h-4" />
+            <AlertCircle className="w-4 h-4" strokeWidth={1.5} />
             <AlertTitle>Authentication Failed</AlertTitle>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
@@ -72,9 +70,9 @@ export const Login: React.FC = () => {
           <div>
             <label
               htmlFor="login-email"
-              className="block text-xs font-mono font-bold text-text-muted uppercase tracking-wider mb-2"
+              className="block text-xs font-medium text-text-secondary mb-2"
             >
-              Email Address
+              Email address
             </label>
             <div className="relative">
               <Input
@@ -88,14 +86,14 @@ export const Login: React.FC = () => {
                 placeholder="name@example.com"
                 className="pl-10"
               />
-              <Mail className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Mail className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.5} />
             </div>
           </div>
 
           <div>
             <label
               htmlFor="login-password"
-              className="block text-xs font-mono font-bold text-text-muted uppercase tracking-wider mb-2"
+              className="block text-xs font-medium text-text-secondary mb-2"
             >
               Password
             </label>
@@ -107,10 +105,10 @@ export const Login: React.FC = () => {
                 autoComplete="current-password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
+                placeholder="Enter your password"
                 className="pl-10"
               />
-              <Lock className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <Lock className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.5} />
             </div>
           </div>
 
@@ -119,17 +117,16 @@ export const Login: React.FC = () => {
             variant="amber"
             size="lg"
             loading={loading}
-            className="w-full font-bold mt-2 text-sm"
+            className="w-full mt-2"
           >
             Sign In to Momento
-            <ArrowRight className="w-4 h-4 ml-2" />
+            <ArrowRight className="w-4 h-4 ml-2" strokeWidth={1.5} />
           </Button>
         </form>
 
-        {/* Quick Dev Seed Credentials */}
-        <div className="mt-8 pt-6 border-t border-border/80">
-          <p className="text-[11px] font-mono text-text-muted text-center mb-3">
-            DEV QUICK-FILL TEST ACCOUNTS
+        <div className="mt-8 pt-6 border-t border-border">
+          <p className="text-xs text-text-muted text-center mb-3">
+            Quick-fill test accounts
           </p>
           <div className="grid grid-cols-2 gap-2">
             <Button
@@ -137,7 +134,6 @@ export const Login: React.FC = () => {
               variant="outline"
               size="sm"
               onClick={() => fillSeedUser('photographer')}
-              className="text-xs"
             >
               Photographer Seed
             </Button>
@@ -146,16 +142,15 @@ export const Login: React.FC = () => {
               variant="outline"
               size="sm"
               onClick={() => fillSeedUser('guest')}
-              className="text-xs"
             >
               Guest Seed
             </Button>
           </div>
         </div>
 
-        <div className="mt-6 text-center text-xs text-text-muted">
+        <div className="mt-6 text-center text-xs text-text-secondary">
           Don&rsquo;t have an account yet?{' '}
-          <Link to="/signup" state={location.state} className="text-amber-400 font-bold hover:underline">
+          <Link to="/signup" state={location.state} className="text-accent font-medium hover:underline">
             Create an account
           </Link>
         </div>

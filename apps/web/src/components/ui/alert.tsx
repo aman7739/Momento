@@ -9,10 +9,10 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
   ({ className, variant = 'default', ...props }, ref) => {
     const variantStyles = {
       default: 'bg-surface-2 border-border text-text-primary',
-      amber: 'bg-amber-500/10 border-amber-500/30 text-amber-400',
-      warning: 'bg-warning/10 border-warning/30 text-warning',
-      destructive: 'bg-danger/10 border-danger/30 text-danger',
-      success: 'bg-success/10 border-success/30 text-success'
+      amber: 'bg-accent/10 border-accent/25 text-accent',
+      warning: 'bg-warning/10 border-warning/25 text-warning',
+      destructive: 'bg-danger/10 border-danger/25 text-danger',
+      success: 'bg-success/10 border-success/25 text-success'
     }
 
     return (
@@ -21,7 +21,7 @@ export const Alert = React.forwardRef<HTMLDivElement, AlertProps>(
         role="alert"
         aria-live="polite"
         className={cn(
-          'relative w-full rounded-2xl border p-4 text-xs sm:text-sm [&>svg~*]:pl-7 [&>svg+div]:translate-y-[-3px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4 [&>svg]:text-current',
+          'relative w-full rounded-xl border p-4 text-sm [&>svg~*]:pl-7 [&>svg+div]:translate-y-[-2px] [&>svg]:absolute [&>svg]:left-4 [&>svg]:top-4 [&>svg]:text-current',
           variantStyles[variant],
           className
         )}
@@ -38,7 +38,7 @@ export const AlertTitle = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <h5
     ref={ref}
-    className={cn('mb-1 font-bold leading-none tracking-tight', className)}
+    className={cn('mb-1 font-medium leading-none tracking-tight', className)}
     {...props}
   />
 ))
