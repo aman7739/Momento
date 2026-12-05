@@ -1,6 +1,6 @@
 # DATA.md — FaceFind Data Contracts
 
-> **Version:** 1.0.0 | **Date:** 2026-10-27
+> **Version:** 1.0.0 | **Date:** 2026-12-05
 > Canonical data models, JSON payload definitions, ownership rules, and cascade deletion policies.
 
 ---
@@ -329,6 +329,8 @@ Storage cleanup (manual — must be triggered by cleanup job):
 | Audit log | Indefinite (for portfolio) | Manual (see ROLLBACK.md) |
 | Profiles | Account lifetime | User deletes account |
 
+*Post-v1.0.0 adaptive feedback (`20261106000000_adaptive_feedback_calibration.sql`) records per-enrollment calibration signals on `Not-Me` feedback and solo-selfie preference without exposing biometric vectors to clients.*
+
 ---
 
-*Last updated: 2026-10-27 | Data Contract Owner: AK*
+*Last updated: 2026-12-05 | Data Contract Owner: AK*

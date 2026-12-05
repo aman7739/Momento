@@ -74,23 +74,23 @@ The worker service enforces strict event-scoped querying: every job payload carr
 ### Rationale
 - Implements the principle of least privilege in data processing.
 - Prevents cross-event vector leakage during batch face matching.
-- Worker only exposes a `/health` endpoint publicly; all tasks are pull-based from the internal queue.
+- Worker only exposes `/health`, `/worker/status`, and Bearer-authenticated (`SUPABASE_SERVICE_KEY` in `production`) `POST /jobs/process-batch`.
 
 ---
 
 ## ADR-005: Two-Threshold Matching (Auto-Accept + Review Band)
 
-**Status:** Accepted  
-**Date:** 2026-10-19
+**Status:** Accepted
+**Date:** 2026-10-19 (Calibrated 2026-11-01 / Day 40)
 
 ### Context
 A single similarity threshold forces a trade-off between false matches (exposing a photo to the wrong guest) and missed matches. False matches violate guest privacy.
 
 ### Decision
-Implement two similarity thresholds:
-- **Auto-Accept** ($\ge 0.65$): Match is high confidence; automatically appears in guest's gallery.
-- **Review Band** ($0.50 \le \text{similarity} < 0.65$): Match is uncertain; routed to photographer's review queue.
-- **Below Band** ($< 0.50$): Rejected as non-match.
+Implement two calibrated similarity thresholds (replacing earlier 0.65/0.50 draft placeholders):
+- **Auto-Accept** ($\ge 0.44$): Match is high confidence; automatically appears in guest's gallery (plus per-enrollment adaptive `Not-Me` feedback calibration in `20261106000000_adaptive_feedback_calibration.sql`).
+- **Review Band** ($0.35 \le \text{similarity} < 0.44$): Match is uncertain; routed to photographer's review queue.
+- **Below Band** ($< 0.35$): Rejected as non-match.
 
 ### Rationale
 - Privacy-first: False positives are treated as critical privacy violations, while false negatives can be manually approved by the photographer.
@@ -100,8 +100,8 @@ Implement two similarity thresholds:
 
 ## ADR-006: Modern Frontend Stack (Vite + React 19 + TypeScript + Tailwind)
 
-**Status:** Accepted  
-**Date:** 2026-10-19
+**Status:** Accepted
+**Date:** 2026-10-19 (Visual System Updated 2026-12-05)
 
 ### Context
 Need a fast, type-safe frontend with zero design system bloat.
@@ -112,7 +112,7 @@ Use Vite 6, React 19, strict TypeScript, and Tailwind CSS.
 ### Rationale
 - Rapid development with Instant HMR and optimized production builds.
 - Strict TypeScript ensures data contract compliance with the database schema.
-- Tailwind CSS provides lightweight, custom dark tokens (`#0F0F13`, `#1A1A24`, `#6C63FF`) matching product specifications.
+- Tailwind CSS powers dual Night Darkroom (`#161513`, `#1C1A18`, `#E5A032`) and Day Paper (`#F7F4EE`, `#FDFBF7`, `#B46909`) RGB-channel tokens (`momento-theme`).
 
 ---
 

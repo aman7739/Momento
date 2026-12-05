@@ -1,6 +1,6 @@
 # ARCHITECTURE.md — FaceFind Engineering Topology
 
-> **Version:** 1.0.0 | **Date:** 2026-10-27
+> **Version:** 1.0.0 | **Date:** 2026-12-05
 > Canonical source of truth for system design, database schemas, RLS policies, edge functions, directory layout, and component architecture.
 
 ---
@@ -342,15 +342,23 @@ CREATE POLICY "owner_all" ON matches FOR ALL
 ```
 apps/worker/
   app/
-    main.py       # /health endpoint, lifespan (model load at startup)
-    jobs.py       # claim_job(), retry logic, backoff, FOR UPDATE SKIP LOCKED
-    faces.py      # detect_faces(), compute_quality(), generate_embedding()
-    matching.py   # cosine_similarity(), apply_thresholds(), bulk_match()
-    cleanup.py    # expiry_cleanup(), withdrawal_cleanup()
-    storage.py    # download_signed(), upload_thumbnail()
-    config.py     # settings from env vars
+    main.py       # /health, /worker/status, bearer-protected POST /jobs/process-batch, lifespan
+    daemon.py     # WorkerDaemon loop offloading sync polling/cleanup via asyncio.to_thread
+    jobs.py       # claim_jobs(), complete/fail backoff, save_photo_faces, save_enrollment_embeddings
+    detection.py  # Buffalo_L face detection, quality gate, 512-dim ArcFace embedding
+    imaging.py    # EXIF correction, WebP thumbnails, face crops
+    enrollment.py # GuestEnrollmentProcessor + C-PRIV-02 raw selfie deletion
+    matching.py   # MatchingEngine cosine similarity & dual thresholds (0.44 / 0.35)
+    processor.py  # Job routing & processing coordinator
+    cleanup.py    # EventCleanupProcessor: DB cascade + Storage deletion
+    storage.py    # Signed download/upload & event storage sweep
+    models.py     # InsightFace singleton loader
+    metrics.py    # Latency & quality telemetry
+    logger.py     # Structured logging with biometric/token redaction
+    config.py     # Pydantic settings
+    evaluation/   # Ground truth loader, sweep metrics, calibration, ablation, robustness
   tests/
-  Dockerfile
+  Dockerfile.production
 ```
 
 ### Job Claim Query (prevents double-processing)
@@ -444,20 +452,23 @@ facefind/
 │       ├── Dockerfile
 │       └── requirements.txt
 ├── supabase/
-│   ├── migrations/
-│   │   ├── 20261001_enable_pgvector.sql
-│   │   ├── 20261002_core_tables.sql
-│   │   ├── 20261003_rls_policies.sql
-│   │   └── 20261004_indexes.sql
-│   ├── tests/
-│   │   └── rls_tests.sql             # pgTAP tests
+│   ├── migrations/                   # 26 SQL migrations (`20261001000000` .. `20261106000000`)
+│   ├── tests/                        # 23 pgTAP RLS & security SQL test suites
 │   └── seed.sql
 ├── docs/
 │   ├── decisions.md
 │   ├── LICENSES.md
 │   ├── evaluation.md
-│   └── architecture.png
+│   ├── system_architecture_and_api.md
+│   ├── security_report.md
+│   ├── disaster_recovery_runbook.md
+│   ├── demo_walkthrough_guide.md
+│   ├── demo_storyboard.json
+│   ├── production_smoke_report.md
+│   ├── vps_worker_runbook.md
+│   └── web_deployment_runbook.md
 ├── docker-compose.yml
+├── docker-compose.prod.yml
 ├── .github/
 │   └── workflows/
 │       └── ci.yml
@@ -466,4 +477,4 @@ facefind/
 
 ---
 
-*Last updated: 2026-10-27 | Architecture Owner: AK*
+*Last updated: 2026-12-05 | Architecture Owner: AK*

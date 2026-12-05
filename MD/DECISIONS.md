@@ -98,7 +98,7 @@ Prefer a dedicated `worker_role` with grants limited to: read/write on `jobs`, `
 ### Worker Security Discipline (regardless of role)
 - Every job payload carries `event_id`. Every worker query filters by it.
 - Every write checks that the job's event matches the row's event.
-- The worker only exposes `/health` publicly. No other endpoint.
+- The worker exposes `/health` and `/worker/status` for monitoring; `POST /jobs/process-batch` requires `Authorization: Bearer <SUPABASE_SERVICE_KEY>` when `ENVIRONMENT=production`.
 
 ---
 
@@ -183,5 +183,5 @@ Store only `SHA-256(join_code)` in the database. The plain code is shown **once*
 
 ---
 
-*Last updated: 2026-10-27 | ADR Owner: AK*
+*Last updated: 2026-12-05 | ADR Owner: AK*
 *To propose a new ADR: copy the template above, assign the next ADR number, set Status to "Proposed".*

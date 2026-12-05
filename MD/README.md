@@ -60,8 +60,8 @@ Full topology: see [`ARCHITECTURE.md`](./ARCHITECTURE.md)
 
 ### 1. Clone the repo
 ```bash
-git clone https://github.com/yourusername/facefind.git
-cd facefind
+git clone https://github.com/aman7739/Momento.git
+cd Momento
 ```
 
 ### 2. Start local Supabase

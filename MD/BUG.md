@@ -1,6 +1,6 @@
 # BUG.md — FaceFind Defect Tracker
 
-> **Version:** 1.0.0 | **Date:** 2026-10-27
+> **Version:** 1.0.0 | **Date:** 2026-12-05
 > Catalog of discovered bugs, root causes, regression tests, and resolution status. All bugs must be logged here before being fixed.
 
 ---
@@ -87,7 +87,32 @@ _None / Test name or SQL to verify_
 
 ## Bugs — Week 8 (Deployment)
 
-*No bugs reported yet.*
+*Certified cleanly in Week 8; post-v1.0.0 live hardening fixes logged below.*
+
+---
+
+## Bugs — Post-v1.0.0 Live Deployment Hardening
+
+### BUG-001: Auth Lock Deadlock & Hosted Supabase RPC/Grant Mismatches
+**Severity:** High | **Status:** 🟢 Fixed (`476225e`, `4873b28`)
+**Component:** frontend | database
+**Fix:** Applied migrations `20261104000000_fix_hosted_extensions_search_path.sql` & `20261105000000_fix_grants_and_hosted_rpcs.sql`, resolved GoTrue `navigatorLock` deadlock, improved logout resilience, and fixed `JoinEvent` loading state.
+
+### BUG-002: Scrolled `MyPhotos` Hide Modal Positioned Off-Screen & Cross-Origin Download Blocked
+**Severity:** High | **Status:** 🟢 Fixed (`f908be4`)
+**Component:** frontend
+**Root Cause:** `.reveal-up` used `animation-fill-mode: both` (`transform: translateY(0)`) on `MyPhotos.tsx`'s outer wrapper, creating a containing block that trapped `fixed inset-0` modals (`Dialog`/`Lightbox`) off-screen when scrolled; cross-origin `<a target="_blank" download>` after async `await` opened inline or was blocked.
+**Fix:** Switched `.reveal-up` to `backwards`, rendered `Dialog` and `Lightbox` via `createPortal(..., document.body)`, added viewport-fixed error toast, and implemented `triggerBrowserDownload` Blob download in `apps/web/src/lib/gallery.ts`. Verified live on `/my-photos`.
+
+### BUG-003: `375px` Mobile Horizontal Overflow on Navbar, Signup & Floating Gallery Controls
+**Severity:** Medium | **Status:** 🟢 Fixed (`1238be5`)
+**Component:** frontend
+**Fix:** Eliminated `Navbar.tsx`/`ThemeToggle.tsx` clipping/wrapping, stacked `Signup.tsx` role cards (`grid-cols-1 sm:grid-cols-2`), wrapped `TabsList`, bounded `MyPhotos.tsx` floating action/error bars to `left-4 right-4`, and truncated long filenames (`min-w-0`) in `Upload.tsx`. Verified `0` overflow on `/`, `/login`, `/signup` at `375x812`.
+
+### BUG-004: Worker Event Loop Blocking & Open-Redirect Guard Gap
+**Severity:** Medium | **Status:** 🟢 Fixed (`4d3f316`)
+**Component:** worker | frontend
+**Fix:** Offloaded sync `run_once()`, stale-job, and expiry checks in `apps/worker/app/daemon.py` via `asyncio.to_thread(...)`, enforced Bearer `SUPABASE_SERVICE_KEY` auth on `POST /jobs/process-batch` in `production`, and validated `from` in `Login.tsx` (`startsWith('/') && !startsWith('//')`).
 
 ---
 
@@ -131,9 +156,9 @@ These are common pitfalls documented to prevent bugs before they occur.
 
 ## Resolved Bugs (Archive)
 
-*None yet — project not started.*
+*See BUG-001 through BUG-004 above (`476225e`, `4873b28`, `4d3f316`, `f908be4`, `1238be5`).*
 
 ---
 
-*Last updated: 2026-10-27 | Bug tracker owner: AK*
+*Last updated: 2026-12-05 | Bug tracker owner: AK*
 *Add bugs in chronological order. Do not delete resolved bugs — mark them 🟢 Fixed.*
