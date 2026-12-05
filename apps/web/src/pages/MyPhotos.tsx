@@ -411,7 +411,7 @@ export const MyPhotos: React.FC = () => {
 
       {/* Floating Multi-Select Action Bar */}
       {isSelectionMode && selectedIds.size > 0 && (
-        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-40 bg-surface border border-accent/40 shadow-2xl rounded-xl px-5 py-3 flex items-center gap-4 text-xs dialog-enter">
+        <div className="fixed bottom-4 left-4 right-4 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 z-40 bg-surface border border-accent/40 shadow-2xl rounded-xl px-4 py-3 flex flex-wrap sm:flex-nowrap items-center justify-between sm:justify-center gap-2 sm:gap-4 text-xs dialog-enter">
           <div className="flex items-center gap-2">
             <span className="w-2 h-2 rounded-full bg-accent" />
             <span className="font-medium text-text-primary tabular-figures">
@@ -419,7 +419,7 @@ export const MyPhotos: React.FC = () => {
             </span>
           </div>
 
-          <div className="h-4 w-px bg-border" />
+          <div className="hidden sm:block h-4 w-px bg-border" />
 
           <Button
             variant="amber"
@@ -645,7 +645,7 @@ export const MyPhotos: React.FC = () => {
       {error && (
         <div
           role="status"
-          className="fixed bottom-6 right-6 z-50 max-w-sm p-3.5 rounded-xl bg-surface border border-danger/40 text-danger text-xs flex items-center justify-between gap-3 shadow-2xl dialog-enter"
+          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:right-6 sm:max-w-sm z-50 p-3.5 rounded-xl bg-surface border border-danger/40 text-danger text-xs flex items-center justify-between gap-3 shadow-2xl dialog-enter"
         >
           <div className="flex items-center gap-2 min-w-0">
             <AlertTriangle className="w-4 h-4 shrink-0" strokeWidth={1.5} />

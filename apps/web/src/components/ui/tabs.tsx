@@ -32,7 +32,7 @@ export const TabsList: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
 }) => (
   <div
     className={cn(
-      'inline-flex h-10 items-center justify-center rounded-[10px] bg-surface-2 p-1 text-text-muted border border-border',
+      'flex flex-wrap sm:inline-flex w-full sm:w-auto h-auto min-h-10 items-center justify-start sm:justify-center gap-1 rounded-[10px] bg-surface-2 p-1 text-text-muted border border-border',
       className
     )}
     role="tablist"

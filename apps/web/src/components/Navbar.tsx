@@ -33,15 +33,15 @@ export const Navbar: React.FC = () => {
 
   return (
     <header className="border-b border-border bg-bg sticky top-0 z-40">
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+      <div className="max-w-6xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-4">
         {/* Brand + Navigation */}
-        <div className="flex items-center gap-8">
+        <div className="flex items-center gap-6 sm:gap-8 min-w-0">
           <Link
             to="/"
-            className="flex items-center gap-2.5 text-text-primary hover:opacity-90 transition-opacity duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-lg"
+            className="flex items-center gap-2 sm:gap-2.5 shrink-0 text-text-primary hover:opacity-90 transition-opacity duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent rounded-lg"
           >
             <BrandMark />
-            <span className="text-[17px] font-medium tracking-[-0.02em] text-text-primary">
+            <span className="text-[15px] sm:text-[17px] font-medium tracking-[-0.02em] text-text-primary">
               Momento
             </span>
           </Link>
@@ -80,7 +80,7 @@ export const Navbar: React.FC = () => {
         </div>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
           <ThemeToggle />
 
           {user ? (
@@ -124,14 +124,14 @@ export const Navbar: React.FC = () => {
               </button>
             </div>
           ) : (
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 sm:gap-4 shrink-0">
               <Link
                 to="/login"
-                className="text-sm font-medium text-text-secondary hover:text-text-primary transition-colors duration-150 px-1 py-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="whitespace-nowrap text-xs sm:text-sm font-medium text-text-secondary hover:text-text-primary transition-colors duration-150 px-1.5 py-1 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
               >
                 Sign In
               </Link>
-              <Button variant="amber" size="sm" asChild>
+              <Button variant="amber" size="sm" className="h-8 sm:h-9 px-2.5 sm:px-3.5 text-xs whitespace-nowrap" asChild>
                 <Link to="/signup">Get Started</Link>
               </Button>
             </div>

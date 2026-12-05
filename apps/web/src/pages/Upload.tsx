@@ -675,8 +675,8 @@ export const Upload: React.FC = () => {
                 className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
               >
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="font-medium text-text-primary truncate max-w-xs sm:max-w-md">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mb-1 min-w-0">
+                    <span className="font-medium text-text-primary truncate min-w-0">
                       {item.name}
                     </span>
                     <span className="text-[11px] font-mono text-text-muted shrink-0">

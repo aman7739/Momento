@@ -2,12 +2,11 @@ import React, { useState } from 'react'
 import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import type { UserRole } from '../types/database'
-import { Camera, Lock, Mail, User, AlertCircle, ArrowRight, ShieldCheck, Users } from 'lucide-react'
+import { Camera, Lock, Mail, User, AlertCircle, ArrowRight, ShieldCheck, Users, CheckCircle2 } from 'lucide-react'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Input } from '../components/ui/input'
 import { Alert, AlertTitle, AlertDescription } from '../components/ui/alert'
-import { Badge } from '../components/ui/badge'
 import { BrandMark } from '../components/ViewfinderMark'
 
 export const Signup: React.FC = () => {
@@ -93,24 +92,26 @@ export const Signup: React.FC = () => {
             <legend className="block text-xs font-medium text-text-secondary mb-2">
               Select your role
             </legend>
-            <div className="grid grid-cols-2 gap-3" role="radiogroup" aria-label="Account Role">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" role="radiogroup" aria-label="Account Role">
               <button
                 type="button"
                 role="radio"
                 aria-checked={role === 'guest'}
                 onClick={() => setRole('guest')}
-                className={`p-3.5 rounded-xl border text-left flex flex-col gap-1.5 transition-[background-color,border-color] duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-accent min-h-[44px] cursor-pointer ${
+                className={`p-3.5 rounded-xl border text-left flex flex-col gap-1.5 transition-[background-color,border-color] duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-accent min-h-[44px] cursor-pointer min-w-0 ${
                   role === 'guest'
                     ? 'bg-accent/10 border-accent/60 text-text-primary'
                     : 'bg-surface-2 border-border text-text-muted hover:border-text-muted/40'
                 }`}
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5 font-medium text-xs text-text-primary">
-                    <Users className="w-4 h-4 text-text-secondary" strokeWidth={1.5} />
+                    <Users className="w-4 h-4 text-text-secondary shrink-0" strokeWidth={1.5} />
                     Guest
                   </span>
-                  {role === 'guest' && <Badge variant="amber" className="text-[10px] py-0 px-1.5">Active</Badge>}
+                  {role === 'guest' && (
+                    <CheckCircle2 className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  )}
                 </div>
                 <span className="text-xs leading-snug text-text-secondary">
                   Find my photos from events
@@ -122,18 +123,20 @@ export const Signup: React.FC = () => {
                 role="radio"
                 aria-checked={role === 'photographer'}
                 onClick={() => setRole('photographer')}
-                className={`p-3.5 rounded-xl border text-left flex flex-col gap-1.5 transition-[background-color,border-color] duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-accent min-h-[44px] cursor-pointer ${
+                className={`p-3.5 rounded-xl border text-left flex flex-col gap-1.5 transition-[background-color,border-color] duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-accent min-h-[44px] cursor-pointer min-w-0 ${
                   role === 'photographer'
                     ? 'bg-accent/10 border-accent/60 text-text-primary'
                     : 'bg-surface-2 border-border text-text-muted hover:border-text-muted/40'
                 }`}
               >
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5 font-medium text-xs text-text-primary">
-                    <Camera className="w-4 h-4 text-text-secondary" strokeWidth={1.5} />
+                    <Camera className="w-4 h-4 text-text-secondary shrink-0" strokeWidth={1.5} />
                     Photographer
                   </span>
-                  {role === 'photographer' && <Badge variant="amber" className="text-[10px] py-0 px-1.5">Active</Badge>}
+                  {role === 'photographer' && (
+                    <CheckCircle2 className="w-4 h-4 text-accent shrink-0" strokeWidth={1.75} aria-hidden="true" />
+                  )}
                 </div>
                 <span className="text-xs leading-snug text-text-secondary">
                   Host events and upload shoots

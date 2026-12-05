@@ -307,7 +307,7 @@ export const Landing: React.FC = () => {
                             {isVisibleToGuest
                               ? matchedBox
                                 ? `${matchedBox.score} match`
-                                : `${frame.facesCount} faces`
+                                : `${frame.facesCount} ${frame.facesCount === 1 ? 'face' : 'faces'}`
                               : frame.time}
                           </span>
                         </div>
