@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { QRCodeSVG } from 'qrcode.react'
 import {
   ShieldCheck,
   Users,
@@ -18,74 +19,95 @@ import { useThemeStore } from '../store/themeStore'
 import { Button } from '../components/ui/button'
 import { Card, CardContent } from '../components/ui/card'
 import { BrandMark, ViewfinderCorners } from '../components/ViewfinderMark'
+import { BiometricMatrixCanvas } from '../components/BiometricMatrixCanvas'
+
+type RollMode = 'ananya' | 'kabir' | 'full'
+
+interface FaceBox {
+  left: string
+  top: string
+  width: string
+  height: string
+  score: string
+}
 
 interface SampleFrame {
   id: string
   frame: string
+  src: string
   moment: string
   time: string
-  matchesAnanya: boolean
-  composition: 'portrait' | 'wide' | 'duo' | 'crowd' | 'close' | 'arch'
+  facesCount: number
+  ananyaBox?: FaceBox
+  kabirBox?: FaceBox
 }
 
 const CONTACT_FRAMES: SampleFrame[] = [
-  { id: 'f1', frame: '004', moment: 'Bridal entrance, south aisle', time: '18:12', matchesAnanya: true, composition: 'duo' },
-  { id: 'f2', frame: '007', moment: 'Stage wide, string quartet', time: '18:29', matchesAnanya: false, composition: 'wide' },
-  { id: 'f3', frame: '011', moment: 'Toast at table four', time: '19:04', matchesAnanya: true, composition: 'close' },
-  { id: 'f4', frame: '014', moment: 'Courtyard lantern lighting', time: '19:22', matchesAnanya: false, composition: 'arch' },
-  { id: 'f5', frame: '018', moment: 'Portrait by east steps', time: '19:48', matchesAnanya: true, composition: 'portrait' },
-  { id: 'f6', frame: '023', moment: 'Reception dance floor wide', time: '20:35', matchesAnanya: false, composition: 'crowd' }
+  {
+    id: 'f1',
+    frame: '004',
+    src: '/samples/frame-entrance.jpg',
+    moment: 'Bridal entrance, south aisle',
+    time: '18:12',
+    facesCount: 9,
+    ananyaBox: { left: '44%', top: '16%', width: '13%', height: '24%', score: '98.4%' }
+  },
+  {
+    id: 'f2',
+    frame: '007',
+    src: '/samples/frame-stage.jpg',
+    moment: 'Acoustic trio on courtyard stage',
+    time: '18:29',
+    facesCount: 5
+  },
+  {
+    id: 'f3',
+    frame: '011',
+    src: '/samples/frame-toast.jpg',
+    moment: 'Toast at table four',
+    time: '19:04',
+    facesCount: 2
+  },
+  {
+    id: 'f4',
+    frame: '014',
+    src: '/samples/frame-steps.jpg',
+    moment: 'Stone steps, cocktail hour',
+    time: '19:22',
+    facesCount: 4,
+    kabirBox: { left: '44%', top: '17%', width: '15%', height: '26%', score: '98.1%' }
+  },
+  {
+    id: 'f5',
+    frame: '018',
+    src: '/samples/frame-portrait.jpg',
+    moment: 'Portrait by lantern steps',
+    time: '19:48',
+    facesCount: 1,
+    ananyaBox: { left: '55%', top: '9%', width: '15%', height: '25%', score: '97.8%' }
+  },
+  {
+    id: 'f6',
+    frame: '023',
+    src: '/samples/frame-dance.jpg',
+    moment: 'Reception courtyard dance',
+    time: '20:35',
+    facesCount: 11,
+    kabirBox: { left: '53%', top: '38%', width: '11%', height: '19%', score: '94.6%' }
+  }
 ]
-
-const FrameIllustration: React.FC<{
-  composition: SampleFrame['composition']
-  active: boolean
-  isDark: boolean
-}> = ({ composition, active, isDark }) => {
-  const bgFill = isDark ? '#1A1815' : '#EAE3D5'
-  const strokeTone = active ? (isDark ? '#E5A032' : '#B46909') : isDark ? '#8A847A' : '#7B7266'
-  return (
-    <svg
-      viewBox="0 0 160 90"
-      fill="none"
-      aria-hidden="true"
-      className="w-full h-full object-cover"
-    >
-      <rect width="160" height="90" fill={bgFill} />
-      <circle
-        cx={composition === 'close' ? 92 : 80}
-        cy={34}
-        r={composition === 'wide' || composition === 'crowd' ? 11 : 14}
-        stroke={strokeTone}
-        strokeWidth="1.25"
-        opacity={active ? 0.92 : 0.45}
-      />
-      <path
-        d={
-          composition === 'duo'
-            ? 'M42 84 C44 64, 72 64, 74 84 M82 84 C84 61, 118 61, 120 84'
-            : composition === 'crowd'
-            ? 'M22 84 C24 68, 46 68, 48 84 M54 84 C56 64, 84 64, 86 84 M92 84 C94 66, 122 66, 124 84'
-            : 'M52 84 C54 58, 106 58, 108 84'
-        }
-        stroke={strokeTone}
-        strokeWidth="1.25"
-        strokeLinecap="round"
-        opacity={active ? 0.88 : 0.42}
-      />
-      {composition === 'duo' && (
-        <circle cx="58" cy="39" r="10" stroke={strokeTone} strokeWidth="1.15" opacity="0.55" />
-      )}
-    </svg>
-  )
-}
 
 export const Landing: React.FC = () => {
   const { user, isPhotographer } = useAuth()
   const theme = useThemeStore((s) => s.theme)
   const isDark = theme === 'dark'
   const [activeTab, setActiveTab] = useState<'guest' | 'photographer'>('guest')
-  const [rollMode, setRollMode] = useState<'guest' | 'full'>('guest')
+  const [rollMode, setRollMode] = useState<RollMode>('ananya')
+
+  const visibleCount =
+    rollMode === 'full'
+      ? CONTACT_FRAMES.length
+      : CONTACT_FRAMES.filter((f) => (rollMode === 'ananya' ? Boolean(f.ananyaBox) : Boolean(f.kabirBox))).length
 
   return (
     <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-bg text-text-primary selection:bg-accent/25">
@@ -160,27 +182,42 @@ export const Landing: React.FC = () => {
                 </span>
                 <span className="text-border">|</span>
                 <span className="text-xs font-mono text-text-muted tabular-figures">
-                  {rollMode === 'guest' ? '18 matched of 4,200 frames' : '4,200 event frames'}
+                  {rollMode === 'full'
+                    ? '6 of 6 frames · Full shoot'
+                    : `${visibleCount} matched · ${CONTACT_FRAMES.length - visibleCount} masked by RLS`}
                 </span>
               </div>
 
               <div
-                className="inline-flex rounded-lg bg-surface p-1 border border-border self-start sm:self-auto"
+                className="inline-flex flex-wrap rounded-lg bg-surface p-1 border border-border self-start sm:self-auto gap-0.5"
                 role="tablist"
                 aria-label="Preview access scope"
               >
                 <button
                   type="button"
                   role="tab"
-                  aria-selected={rollMode === 'guest'}
-                  onClick={() => setRollMode('guest')}
+                  aria-selected={rollMode === 'ananya'}
+                  onClick={() => setRollMode('ananya')}
                   className={`px-3 py-1 rounded-md text-xs font-medium transition-[background-color,color] duration-150 ease-out cursor-pointer ${
-                    rollMode === 'guest'
-                      ? 'bg-surface-2 text-text-primary shadow-[inset_0_1px_0_rgba(239,233,222,0.08)]'
+                    rollMode === 'ananya'
+                      ? 'bg-surface-2 text-text-primary shadow-sm'
                       : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
-                  Guest roll (Ananya)
+                  Ananya
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={rollMode === 'kabir'}
+                  onClick={() => setRollMode('kabir')}
+                  className={`px-3 py-1 rounded-md text-xs font-medium transition-[background-color,color] duration-150 ease-out cursor-pointer ${
+                    rollMode === 'kabir'
+                      ? 'bg-surface-2 text-text-primary shadow-sm'
+                      : 'text-text-secondary hover:text-text-primary'
+                  }`}
+                >
+                  Kabir
                 </button>
                 <button
                   type="button"
@@ -189,7 +226,7 @@ export const Landing: React.FC = () => {
                   onClick={() => setRollMode('full')}
                   className={`px-3 py-1 rounded-md text-xs font-medium transition-[background-color,color] duration-150 ease-out cursor-pointer ${
                     rollMode === 'full'
-                      ? 'bg-surface-2 text-text-primary shadow-[inset_0_1px_0_rgba(239,233,222,0.08)]'
+                      ? 'bg-surface-2 text-text-primary shadow-sm'
                       : 'text-text-secondary hover:text-text-primary'
                   }`}
                 >
@@ -198,38 +235,66 @@ export const Landing: React.FC = () => {
               </div>
             </div>
 
-            <div className="p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-[1fr_296px] gap-6 items-stretch">
+            <div className="p-5 sm:p-6 grid grid-cols-1 lg:grid-cols-[1fr_308px] gap-6 items-stretch">
               {/* Contact Sheet Strip */}
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-3.5">
                 {CONTACT_FRAMES.map((frame) => {
-                  const isVisibleToGuest = rollMode === 'full' || frame.matchesAnanya
-                  const isMatchedHighlight = rollMode === 'guest' && frame.matchesAnanya
+                  const matchedBox =
+                    rollMode === 'ananya'
+                      ? frame.ananyaBox
+                      : rollMode === 'kabir'
+                      ? frame.kabirBox
+                      : undefined
+                  const isVisibleToGuest = rollMode === 'full' || Boolean(matchedBox)
+                  const isMatchedHighlight = rollMode !== 'full' && Boolean(matchedBox)
 
                   return (
                     <div
                       key={frame.id}
                       className={`group rounded-xl border p-2.5 flex flex-col justify-between transition-[opacity,border-color,background-color] duration-200 ease-out ${
                         isMatchedHighlight
-                          ? 'bg-surface-2 border-accent/55 opacity-100'
+                          ? 'bg-surface-2 border-accent/60'
                           : isVisibleToGuest
-                          ? 'bg-surface-2 border-border opacity-100'
-                          : 'bg-surface border-border opacity-55'
+                          ? 'bg-surface-2 border-border'
+                          : 'bg-surface border-border'
                       }`}
                     >
-                      <div className="relative aspect-[16/9] rounded-lg overflow-hidden bg-deep mb-2.5 border border-border/60">
+                      <div className="relative aspect-[16/9] rounded-lg overflow-hidden bg-deep mb-2.5 border border-border/70">
                         {isVisibleToGuest ? (
                           <>
-                            <FrameIllustration
-                              composition={frame.composition}
-                              active={isMatchedHighlight}
-                              isDark={isDark}
+                            <img
+                              src={frame.src}
+                              alt={frame.moment}
+                              loading="lazy"
+                              className="w-full h-full object-cover"
                             />
                             {isMatchedHighlight && <ViewfinderCorners size="sm" active />}
+                            {matchedBox && (
+                              <div
+                                style={{
+                                  left: matchedBox.left,
+                                  top: matchedBox.top,
+                                  width: matchedBox.width,
+                                  height: matchedBox.height
+                                }}
+                                className="absolute border border-[#E5A032] bg-[#E5A032]/10 rounded-sm pointer-events-none transition-opacity duration-200"
+                              >
+                                <span className="opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute -bottom-5 left-1/2 -translate-x-1/2 px-1.5 py-0.5 bg-[#12110F]/95 text-[#E5A032] text-[9px] font-mono rounded whitespace-nowrap tabular-figures">
+                                  {matchedBox.score}
+                                </span>
+                              </div>
+                            )}
                           </>
                         ) : (
-                          <div className="w-full h-full flex items-center justify-center bg-deep/90">
-                            <Lock className="w-4 h-4 text-text-muted" strokeWidth={1.5} />
-                          </div>
+                          <>
+                            <BiometricMatrixCanvas src={frame.src} isDark={isDark} />
+                            <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-surface/90 border border-border text-[10px] font-mono text-text-secondary">
+                                <Lock className="w-3 h-3" strokeWidth={1.5} />
+                                Encrypted
+                              </span>
+                            </div>
+                          </>
                         )}
                       </div>
 
@@ -238,8 +303,12 @@ export const Landing: React.FC = () => {
                           <span className={isMatchedHighlight ? 'text-accent font-medium' : 'text-text-muted'}>
                             #{frame.frame}
                           </span>
-                          <span className="text-text-muted">
-                            {isVisibleToGuest ? frame.time : 'Locked'}
+                          <span className="text-text-muted tabular-figures">
+                            {isVisibleToGuest
+                              ? matchedBox
+                                ? `${matchedBox.score} match`
+                                : `${frame.facesCount} faces`
+                              : frame.time}
                           </span>
                         </div>
 
@@ -248,9 +317,9 @@ export const Landing: React.FC = () => {
                         </p>
                         <p className="text-[11px] font-mono text-text-muted mt-0.5">
                           {isMatchedHighlight
-                            ? 'Matched to Ananya'
+                            ? `Visible to ${rollMode === 'ananya' ? 'Ananya' : 'Kabir'}`
                             : isVisibleToGuest
-                            ? 'Full shoot index'
+                            ? 'Photographer archive'
                             : 'Blocked by RLS'}
                         </p>
                       </div>
@@ -270,18 +339,52 @@ export const Landing: React.FC = () => {
                     <span className="font-mono text-text-muted">SHA-256</span>
                   </div>
 
-                  <div className="rounded-lg bg-surface border border-border px-3 py-2.5 font-mono text-sm text-accent tracking-widest tabular-figures text-center">
-                    7X9K2P4M
+                  {/* Mini QR + Code Card */}
+                  <div className="rounded-xl bg-surface border border-border p-3 flex items-center gap-3.5 mb-4">
+                    <div className="p-2 rounded-lg bg-[#EFE9DE] border border-border shrink-0">
+                      <QRCodeSVG
+                        value="https://momento-e.vercel.app/join?code=7X9K2P4M"
+                        size={64}
+                        level="M"
+                        bgColor="#EFE9DE"
+                        fgColor="#12110F"
+                      />
+                    </div>
+                    <div className="min-w-0">
+                      <span className="text-[11px] text-text-muted block">Pass code</span>
+                      <code className="font-mono text-base font-medium text-accent tracking-widest tabular-figures block">
+                        7X9K2P4M
+                      </code>
+                      <span className="text-[11px] font-mono text-text-secondary block mt-0.5">
+                        {rollMode === 'full'
+                          ? 'Host scope: All'
+                          : `Scoped: ${rollMode === 'ananya' ? 'Ananya' : 'Kabir'}`}
+                      </span>
+                    </div>
                   </div>
 
-                  <p className="text-xs text-text-secondary leading-relaxed mt-3">
-                    Row-level database policies isolate every guest stream. Ananya sees only frames #004, #011, and #018 from the 4,200-photo archive.
+                  <p className="text-xs text-text-secondary leading-relaxed">
+                    {rollMode === 'full'
+                      ? 'The photographer indexes the entire shoot once in private storage. Guests never see the raw bucket.'
+                      : rollMode === 'ananya'
+                      ? 'Ananya unlocks only #004 and #018 from the shoot. All unmatched frames stay hidden behind row-level security.'
+                      : 'Kabir unlocks only #014 and #023 from the shoot. Other guests’ portraits remain encrypted from his session.'}
                   </p>
                 </div>
 
-                <div className="pt-3 border-t border-border flex items-center justify-between gap-2 text-[11px] font-mono text-text-muted tabular-figures">
-                  <span>Selfies purged</span>
-                  <span className="text-success">90d retention</span>
+                <div className="space-y-2 pt-3 border-t border-border text-[11px] font-mono text-text-muted tabular-figures">
+                  <div className="flex items-center justify-between">
+                    <span>Biometric space</span>
+                    <span className="text-text-primary">512-D cosine</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span>Source selfies</span>
+                    <span className="text-success">Purged post-embed</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span>Retention policy</span>
+                    <span className="text-text-primary">90d auto-expiry</span>
+                  </div>
                 </div>
               </div>
             </div>
