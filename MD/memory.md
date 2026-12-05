@@ -81,6 +81,8 @@
 | 2026-11-21 | Day 54 complete: System Architecture, Database ERD & Production API Documentation | W8 | docs/system_architecture_and_api.md (topology, 12-table ERD, 25+ RPC catalog, DPDP Section 6/8 compliance, CORS/security boundaries, ML calibration metrics, non-commercial licensing attributions), scripts/verify_system_docs.py (7/7 checks passed, 100% score), architecture_spec.test.ts (5 tests, 276/276 web tests across 33 suites), worker tests 141-145 (145/145 passing), clean typecheck & build |
 | 2026-11-21 | Day 55 complete: Production Demo Walkthrough, Visual Storyboard & Interactive Demo Verification | W8 | docs/demo_walkthrough_guide.md (6-stage 2m30s walkthrough, FIND55 event, on-screen actions, narration, checklist, Q&A defense), scripts/generate_demo_assets.py (docs/demo_storyboard.json, 6/6 scenes certified, 100% score), demo_walkthrough.test.ts (9 tests, 285/285 web tests across 34 suites), worker tests 146-150 (150/150 passing), clean typecheck & build |
 | 2026-11-21 | Day 56 complete: Final Polish, Root README.md Rewrite & v1.0.0 Release Certification | W8 | Root README.md complete rewrite (topology, badges, quick start, ML calibration, DPDP compliance, matrix), web & worker bumped to 1.0.0, scripts/verify_release_readiness.py (8/8 pillars, 100% score), release_readiness.test.ts (7 tests, 292/292 web tests across 35 suites), worker tests 151-155 (155/155 passing), tagged v1.0.0 & week-8 |
+| 2026-12-04 | Hosted Supabase, Invite QR & Adaptive Calibration (`494dc28`..`6de7d12`) | Post-v1.0 | Upgraded `supabase-py` to `2.34.1`, applied hosted migrations (`20261102000000`..`20261106000000`) to `opnkxmvreinffpdhwtpz`, fixed GoTrue `navigatorLock` deadlock & logout resilience, added `EventInviteShareCard` QR + dynamic origin links, adaptive `Not-Me` feedback threshold calibration, solo-selfie preference, and `pydantic` pin fix |
+| 2026-12-05 | Momento Darkroom/Day UI Redesign, Gallery Fixes & 375px Mobile (`4d3f316`..`1238be5`) | Post-v1.0 | Fixed ESLint 9 flat config, open-redirect validation in `Login.tsx`, async loop offloading in `daemon.py`, bearer guard on `/jobs/process-batch`; executed full darkroom UI redesign (`unslop`), added Night/Day `ThemeToggle` (`#161513` dark / `#F7F4EE` paper), upgraded Landing Contact Sheet with documentary samples & `BiometricMatrixCanvas`, fixed scrolled `MyPhotos` modal portals + Blob high-res downloads, and resolved `375px` mobile overflow; `297/297` web tests passing across `37` files |
 
 
 ---
@@ -120,6 +122,9 @@
 | Audit log viewer | `components/AuditLogViewer.tsx` | ✅ Built | W5 | DPDP Article 8 compliance console, scorecard, action filters, JSON export |
 | Expiry notice banner | `components/ExpiryNoticeBanner.tsx` | ✅ Built | W5 | Upcoming retention expiry warning banner with countdown and purge disclosure |
 | Maintenance banner | `components/MaintenanceBanner.tsx` | ✅ Built | W8 | FM-001/FM-002 platform outage & offline resilience banner with countdown and retry |
+| Theme toggle & store | `components/ThemeToggle.tsx`, `store/themeStore.ts` | ✅ Built | Post-v1.0 | Persistent Night (`#161513`) / Day (`#F7F4EE`) palette toggle (`momento-theme`) |
+| Contact sheet matrix | `components/BiometricMatrixCanvas.tsx`, `components/ViewfinderMark.tsx` | ✅ Built | Post-v1.0 | 8 fps dot-glyph privacy abstraction (` ·:+▫▪`), flat brand mark & L-crop corners |
+| Event invite QR share | `components/EventInviteShareCard.tsx`, `lib/inviteShare.ts` | ✅ Built | Post-v1.0 | Scannable `QRCodeSVG` invite pass & origin-aware shareable join links |
 | Selfie guide | `components/SelfieGuide.tsx` | ✅ Built | W4 | Multi-angle & lighting guidance overlay |
 | Event card | `components/EventCard.tsx` | 🔲 Planned | W1 | Summary card |
 | Status badge | `components/StatusBadge.tsx` | 🔲 Planned | W1 | Colored status pill |
@@ -191,25 +196,35 @@
 | Consent withdrawal & deletion | `20261018000000_consent_withdrawal_deletion.sql` | ✅ Complete | W5 |
 | Event lifecycle & cleanup | `20261019000000_event_lifecycle_cleanup.sql` | ✅ Complete | W5 |
 | Retention & compliance audit | `20261020000000_retention_audit_compliance.sql` | ✅ Complete | W5 |
+| Edge case state hardening | `20261021000000_edge_case_hardening.sql` | ✅ Complete | W5 |
+| Rate limiting hardening | `20261102000000_rate_limiting_hardening.sql` | ✅ Complete | W7 |
+| Audit log immutability | `20261103000000_audit_log_immutability.sql` | ✅ Complete | W7 |
+| Hosted extensions search path | `20261104000000_fix_hosted_extensions_search_path.sql` | ✅ Complete | Post-v1.0 |
+| Hosted grants & RPCs fix | `20261105000000_fix_grants_and_hosted_rpcs.sql` | ✅ Complete | Post-v1.0 |
+| Adaptive feedback calibration | `20261106000000_adaptive_feedback_calibration.sql` | ✅ Complete | Post-v1.0 |
 
 
 ---
 
-## Design System — Color Tokens
+## Design System — Color Tokens (Night Darkroom / Day Archival Paper)
 
-| CSS Variable | Hex Value | Tailwind Token | Usage |
-|---|---|---|---|
-| `--color-bg` | `#0F0F13` | `bg` | App background |
-| `--color-surface` | `#1A1A24` | `surface` | Cards, panels |
-| `--color-surface-2` | `#22222F` | `surface-2` | Elevated surfaces |
-| `--color-accent` | `#6C63FF` | `accent` | CTAs, links, focus rings |
-| `--color-accent-hover` | `#5A52E0` | `accent-hover` | Hover states |
-| `--color-success` | `#22C55E` | `success` | Accepted matches, done state |
-| `--color-warning` | `#F59E0B` | `warning` | Review queue, pending |
-| `--color-danger` | `#EF4444` | `danger` | Errors, rejections |
-| `--color-text-primary` | `#F1F1F5` | `text-primary` | Body text |
-| `--color-text-muted` | `#8888A0` | `text-muted` | Secondary labels |
-| `--color-border` | `#2E2E42` | `border` | Borders, dividers |
+Implemented via RGB-channel variables (`--rgb-*`) in `apps/web/src/index.css` with `html[data-theme='dark']` (default) and `html[data-theme='light']`:
+
+| CSS Variable | Night (Darkroom) | Day (Paper) | Tailwind Token | Usage |
+|---|---|---|---|---|
+| `--rgb-deep` | `#12110F` | `#EDE6DA` | `deep` | Deep frame / header strip |
+| `--rgb-bg` | `#161513` | `#F7F4EE` | `bg` | App background |
+| `--rgb-surface` | `#1C1A18` | `#FDFBF7` | `surface` | Cards, panels |
+| `--rgb-surface-2` | `#262421` | `#EFE9DF` | `surface-2` | Elevated surfaces, inputs |
+| `--rgb-accent` | `#E5A032` | `#B46909` | `accent` | CTAs, links, focus rings, viewfinder reticles |
+| `--rgb-accent-hover` | `#EDAE47` | `#9E5B07` | `accent-hover` | Hover states |
+| `--rgb-success` | `#4CC38A` | `#15803D` | `success` | Accepted matches, done state |
+| `--rgb-warning` | `#E5A032` | `#B46909` | `warning` | Review queue, pending |
+| `--rgb-danger` | `#E5484D` | `#DC2626` | `danger` | Errors, rejections |
+| `--rgb-text-primary` | `#EFE9DE` | `#1F1B16` | `text-primary` | Body text |
+| `--rgb-text-secondary` | `#B6AFA3` | `#5E554A` | `text-secondary` | Secondary prose |
+| `--rgb-text-muted` | `#8A847A` | `#7B7266` | `text-muted` | Secondary metadata |
+| `--rgb-border` | `#2D2A26` | `#DED6C9` | `border` | Hairline borders, dividers |
 
 ---
 
@@ -312,4 +327,4 @@ verified by an automated cross-user test suite.
 
 ---
 
-*Last updated: 2026-10-27 | Update this file after every session.*
+*Last updated: 2026-12-05 | Update this file after every session.*

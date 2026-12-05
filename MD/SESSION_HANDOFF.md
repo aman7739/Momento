@@ -1,6 +1,6 @@
 # SESSION_HANDOFF.md — FaceFind Handoff Ritual
 
-> **Version:** 1.0.0 | **Date:** 2026-10-27
+> **Version:** 1.0.0 | **Date:** 2026-12-05
 > Read this at the start of every dev session. Update it at the end. This is the single source of current state.
 
 ---
@@ -9,12 +9,12 @@
 
 | Field | Value |
 |---|---|
-| **Current Week** | Week 8 — Deployment, Cloud Infrastructure & Production Runbook (✅ Complete — All 8 Weeks Finished!) |
-| **Current Day** | Day 56 complete (Final Polish, Root README.md Rewrite & v1.0.0 Production Release Certified) |
-| **Git Tag** | `v1.0.0` (and `week-8`) |
-| **Last Completed Task** | Day 56: Final Polish, Root README.md Rewrite & v1.0.0 Production Release Certification. Complete rewrite of root `README.md` (high-impact badge grid, architecture Mermaid topology, dual user journeys, local stack quickstart, production deployment summary, empirical ML calibration, DPDP Act 2023 compliance, engineering documentation matrix, and non-commercial research attribution); bumped web & worker versions to `1.0.0`; authored release readiness audit runner `scripts/verify_release_readiness.py` (8/8 pillars certified, 100.0% score); authored Vitest release readiness test suite `apps/web/src/tests/release_readiness.test.ts` (7 tests, 292/292 total web tests passing across 35 suites); added worker Tests 151–155 (all 155/155 worker tests passing). |
-| **Next Action** | Project Complete! Ready for Production Demonstration & Live Evaluation |
-| **Blockers** | None |
+| **Current Week** | Week 8 Complete + Post-v1.0.0 Production Polish |
+| **Current Day** | Day 56+ (`1238be5` on `main` — Momento UI Redesign, Night/Day Theme, Gallery Fixes & 375px Mobile Hardening) |
+| **Git Tag** | `v1.0.0` / `week-8` (latest HEAD: `1238be5`) |
+| **Last Completed Task** | Post-v1.0.0 hosted deployment polish (`494dc28`..`1238be5`): hosted Supabase migration/grant fixes, adaptive Not-Me calibration (`20261106000000_adaptive_feedback_calibration.sql`), `EventInviteShareCard` QR + dynamic origin links, ESLint 9 flat config, `Login.tsx` open-redirect guard, non-blocking `WorkerDaemon` thread offloading & bearer-protected `/jobs/process-batch`, full Momento darkroom UI redesign (`unslop`), Night/Day palette switcher (`ThemeToggle.tsx`), interactive Documentary Contact Sheet hero (`BiometricMatrixCanvas.tsx`), scrolled `MyPhotos` modal portal & Blob download fixes, and `375px` mobile responsiveness fixes. |
+| **Next Action** | Host the Python ML worker (`apps/worker`) 24/7 on a free cloud tier (Hugging Face Spaces 16GB Docker Space or Oracle Cloud Always Free VM), verify cloud `/health` & E2E job processing from `https://momento-e.vercel.app/`, and run remaining live UI walkthrough checks (Withdraw Consent, Review Queue, Event Lifecycle, Audit Log export, and signed-in 375px views). |
+| **Blockers** | None (local Docker worker `facefind-worker-prod` healthy; cloud worker hosting pending) |
 
 ---
 
@@ -22,20 +22,20 @@
 
 | Gate | Command | Status |
 |---|---|---|
-| TypeScript typecheck | `npm run typecheck` | ✅ PASS (0 errors) |
-| Web test suite | `npm run test` | ✅ PASS (292/292 passed across 35 test suites) |
-| Vite production build | `npm run build` | ✅ PASS (clean build, 5.93s, 1714 modules transformed, 0 warnings, all chunks $\le 500$KB) |
+| TypeScript typecheck | `npm --prefix apps/web run typecheck` | ✅ PASS (0 errors at `1238be5`) |
+| Lint | `npm --prefix apps/web run lint` | ✅ PASS (0 errors, 0 warnings across `src/**/*.{ts,tsx}` at `1238be5`) |
+| Web test suite | `npm --prefix apps/web run test` | ✅ PASS (297/297 passed across 37 test files at `1238be5`) |
+| Vite production build | `npm --prefix apps/web run build` | ✅ PASS (`tsc -b && vite build`, exit 0 at `1238be5`) |
 | RLS tests | `supabase test db` | ✅ Written (23 pgTAP SQL test suites in `supabase/tests/`) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (155/155 tests passed) |
-| Release readiness audit | `python scripts/verify_release_readiness.py` | ✅ PASS (8/8 pillars certified, 100.0% score) |
-| Demo storyboard verification | `python scripts/generate_demo_assets.py` | ✅ PASS (6/6 scenes certified, 100.0% score) |
-| Architecture & API docs audit | `python scripts/verify_system_docs.py` | ✅ PASS (7/7 checks passed, 100.0% score) |
-| Failover & disaster recovery | `python scripts/test_failover_recovery.py` | ✅ PASS (9/9 scenarios passed, 100.0% score) |
-| E2E smoke verification | `python scripts/e2e_production_smoke.py` | ✅ PASS (10/10 steps passed, 100.0% score) |
-| Database pre-flight | `python scripts/db_preflight.py` | ✅ PASS (8/8 checks passed, 100.0% score) |
-| Web deployment pre-flight | `python scripts/deploy_web_preflight.py` | ✅ PASS (7/7 checks passed, 100.0% score) |
-| Automated security audit | `python scripts/run_security_audit.py` | ✅ PASS (16/16 checks passed, 100.0% score) |
-| Lint | `npm run lint` | ⏳ Planned |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (155/155 tests passed at `4d3f316`) |
+| Release readiness audit | `python scripts/verify_release_readiness.py` | ✅ PASS (8/8 pillars certified, 100.0% score at `4d3f316`) |
+| Demo storyboard verification | `python scripts/generate_demo_assets.py` | ✅ PASS (6/6 scenes certified, 100.0% score at Day 55) |
+| Architecture & API docs audit | `python scripts/verify_system_docs.py` | ✅ PASS (7/7 checks passed, 100.0% score at `4d3f316`) |
+| Failover & disaster recovery | `python scripts/test_failover_recovery.py` | ✅ PASS (9/9 scenarios passed, 100.0% score at Day 53) |
+| E2E smoke verification | `python scripts/e2e_production_smoke.py` | ✅ PASS (10/10 steps passed, 100.0% score at Day 52) |
+| Database pre-flight | `python scripts/db_preflight.py` | ✅ PASS (8/8 checks passed, 100.0% score at Day 49) |
+| Web deployment pre-flight | `python scripts/deploy_web_preflight.py` | ✅ PASS (7/7 checks passed, 100.0% score at Day 51) |
+| Automated security audit | `python scripts/run_security_audit.py` | ✅ PASS (16/16 checks passed, 100.0% score at `4d3f316`) |
 
 > **Rule:** Do not end a session with a failing gate. If you must stop mid-session, mark which gates are failing and why.
 
@@ -1862,6 +1862,33 @@
 **Blockers / Decisions needed:**
 - None. System is ready for live production deployment, evaluation, and demonstration.
 
+### Post-v1.0.0 Updates — 2026-12-04 to 2026-12-05 (`494dc28` .. `1238be5`)
+**What was done:**
+- **Hosted Supabase & Calibration (`494dc28`..`6de7d12`):**
+  - Upgraded `supabase-py` to `2.34.1` for `sb_secret_` key compatibility and synced migrations through `20261106000000_adaptive_feedback_calibration.sql` (26 total migrations) on Supabase project `opnkxmvreinffpdhwtpz`.
+  - Added `20261106000000_adaptive_feedback_calibration.sql` for adaptive `Not-Me` threshold calibration, solo-selfie preference, and fixed `pydantic` pin.
+  - Added QR + shareable invite card (`EventInviteShareCard.tsx`, `lib/inviteShare.ts`) using `window.location.origin` first, fixed `JoinEvent` loading state, GoTrue `navigatorLock` deadlock, and logout resilience.
+- **Audit, Security & Worker Hardening (`4d3f316`):**
+  - Fixed ESLint 9 flat config (`apps/web/eslint.config.js`), open-redirect validation in `Login.tsx`, non-blocking `await asyncio.to_thread(...)` execution in `apps/worker/app/daemon.py`, and production Bearer auth (`SUPABASE_SERVICE_KEY`) on `POST /jobs/process-batch` in `apps/worker/app/main.py`.
+- **Momento UI Redesign, Night/Day Theme & Contact Sheet (`74a593e`..`7f99db9`):**
+  - Redesigned the web app in the warm darkroom palette (`#161513`, `#EFE9DE`, Safelight Amber `#E5A032`, **Instrument Sans** / **Newsreader** / **JetBrains Mono**) and added persistent Night/Day palette switching (`themeStore.ts`, `ThemeToggle.tsx`, `#F7F4EE` paper Day mode with `hero-day.jpg`).
+  - Upgraded `Landing.tsx` with 6 documentary sample frames, `Ananya` / `Kabir` / `Photographer roll` switcher, 8 fps `BiometricMatrixCanvas.tsx` privacy glyph abstraction over RLS-locked frames, calibrated bounding reticles, and scannable `QRCodeSVG` Event Join Pass (`7X9K2P4M`).
+- **Gallery Modal Portal, Blob Download & 375px Mobile Fixes (`f908be4`..`1238be5`):**
+  - Switched `.reveal-up` to `backwards`, rendered `Dialog` and `Lightbox` via `createPortal(..., document.body)`, removed transform trap on `MyPhotos.tsx` root wrapper, added viewport-fixed error toast, and implemented `triggerBrowserDownload` Blob download in `lib/gallery.ts`. Confirmed live on `https://momento-e.vercel.app/my-photos`.
+  - Resolved `375px` mobile overflow across `Navbar.tsx`, `ThemeToggle.tsx`, `Signup.tsx` (`grid-cols-1 sm:grid-cols-2`), `TabsList`, `MyPhotos.tsx` floating bar/toast, and `Upload.tsx` filename truncation; fixed `"1 face"` singular text on frame `#018`.
+
+**Latest Quality Gates (verified at `1238be5` unless noted):**
+- `npm --prefix apps/web run lint`: PASS (`0` errors, `0` warnings)
+- `npm --prefix apps/web run typecheck`: PASS (`0` errors)
+- `npm --prefix apps/web run build`: PASS (`tsc -b && vite build`, exit `0`)
+- `npm --prefix apps/web run test`: PASS (`297/297` across `37` files, including `theme_toggle.test.tsx`)
+- `npm audit --omit=dev`: `6 vulnerabilities (2 low, 4 high)` on intentionally pinned packages per `MD/VERSION_PIN.md`
+- Earlier backend/audit gates (unchanged worker/schema): `run_tests.py` (`155/155`), `verify_release_readiness.py` (`8/8`), `verify_system_docs.py` (`7/7`), `run_security_audit.py` (`16/16`), local Docker `facefind-worker-prod` `/health` healthy.
+
+**Remaining / Next Session Targets:**
+- **Primary:** Host `apps/worker` (`Dockerfile.production`) 24/7 on a free cloud tier (Hugging Face Spaces 16GB Docker Space or Oracle Cloud Always Free VM) and verify live Vercel -> Supabase -> cloud worker job processing.
+- **Optional live UI checks:** Walk through live browser tests for **Withdraw Consent**, **Review Queue moderation**, **Close/Reopen/Archive Event**, **Audit Log JSON export**, and signed-in `375px` views on `/events/:id`, `/upload`, `/join`, `/enroll`, and `/my-photos`.
+
 ---
 
 ## Pre-Session Checklist (Run at Start of Every Session)
@@ -1932,10 +1959,10 @@ These are from DECISIONS.md — must be finalized before enrollment/matching sta
 
 | # | Question | Deadline | Status |
 |---|---|---|---|
-| 1 | Use `worker_role` (scoped grants) or service key for worker? | Before Day 15 (Week 3) | Open |
-| 2 | Which InsightFace model pack? (`buffalo_l` or lighter) | Before Day 17 | Open |
-| 3 | Final auto-accept threshold (placeholder: 0.50)? | After Week 6 evaluation | Deferred intentionally |
-| 4 | Supabase hosted project created / free slot available? | Before Day 50 (Week 8) | Open |
+| 1 | Use `worker_role` (scoped grants) or service key for worker? | Before Day 15 (Week 3) | Resolved (`SUPABASE_SERVICE_KEY` + Bearer auth on `/jobs/process-batch`) |
+| 2 | Which InsightFace model pack? (`buffalo_l` or lighter) | Before Day 17 | Resolved (`buffalo_l`) |
+| 3 | Final auto-accept threshold (placeholder: 0.50)? | After Week 6 evaluation | Resolved (`T_auto=0.44`, `T_review=0.35`, + adaptive Not-Me calibration) |
+| 4 | Supabase hosted project & 24/7 cloud worker live? | Production Launch | Supabase (`opnkxmvreinffpdhwtpz`) & Vercel (`https://momento-e.vercel.app/`) live; 24/7 cloud ML worker host next |
 
 ---
 
@@ -1966,4 +1993,4 @@ If an AI assistant is resuming this session, read these files in this order:
 
 ---
 
-*Last updated: 2026-10-27 | Update this file at the end of every development session.*
+*Last updated: 2026-12-05 | Update this file at the end of every development session.*

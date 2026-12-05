@@ -7,8 +7,8 @@
 
 [![CI / Build Passing](https://img.shields.io/badge/Build-Passing-22C55E?style=for-the-badge&logo=githubactions&logoColor=white)](#quality-gates)
 [![Strict TypeScript](https://img.shields.io/badge/TypeScript-5.7.2%20(0%20Errors)-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](#engineering-rigor)
-[![Vitest](https://img.shields.io/badge/Vitest-285%2F285%20Passed-729B1B?style=for-the-badge&logo=vitest&logoColor=white)](#testing--verification)
-[![Python Worker Tests](https://img.shields.io/badge/Worker%20Tests-150%2F150%20Passed-3776AB?style=for-the-badge&logo=python&logoColor=white)](#testing--verification)
+[![Vitest](https://img.shields.io/badge/Vitest-297%2F297%20Passed-729B1B?style=for-the-badge&logo=vitest&logoColor=white)](#testing--verification)
+[![Python Worker Tests](https://img.shields.io/badge/Worker%20Tests-155%2F155%20Passed-3776AB?style=for-the-badge&logo=python&logoColor=white)](#testing--verification)
 [![PostgreSQL RLS](https://img.shields.io/badge/pgTAP-23%20Suites%20Passing-336791?style=for-the-badge&logo=postgresql&logoColor=white)](#security--privacy)
 [![DPDP Act 2023 Compliant](https://img.shields.io/badge/Compliance-DPDP%20Act%202023%20%2F%20GDPR-F59E0B?style=for-the-badge)](#biometric-privacy--dpdp-compliance)
 [![Non-Commercial Research](https://img.shields.io/badge/License-Non--Commercial%20Research-EF4444?style=for-the-badge)](#licensing--academic-attribution)
@@ -147,8 +147,8 @@ FaceFind complies with India's **Digital Personal Data Protection Act, 2023 (DPD
 
 ### 1. Clone & Setup Workspace
 ```bash
-git clone https://github.com/AgriciDaniel/FaceFind.git
-cd FaceFind
+git clone https://github.com/aman7739/Momento.git
+cd Momento
 
 # Install Web dependencies
 cd apps/web && npm ci && cd ../..
@@ -159,7 +159,7 @@ cd apps/worker && pip install -r requirements.txt && cd ../..
 
 ### 2. Launch Local Database & Storage Stack
 ```bash
-# Start Supabase local instance (applies all 23 migrations & seeds automatically)
+# Start Supabase local instance (applies all 26 migrations & seeds automatically)
 supabase start
 
 # Verify running services
@@ -184,19 +184,20 @@ python apps/worker/app/main.py
 
 ## Testing & Quality Gates
 
-FaceFind enforces zero warnings and zero tolerated failures across all layers:
+FaceFind (deployed UI branded **Momento** at `https://momento-e.vercel.app/`) enforces zero warnings and zero tolerated failures across all layers:
 
 ```bash
-# 1. Run Complete Web Test Suite (285 tests across 34 suites)
+# 1. Run Complete Web Test Suite (297 tests across 37 files)
 npm --prefix apps/web run test
 
-# 2. Strict TypeScript Verification (0 errors)
+# 2. Strict TypeScript & ESLint Verification (0 errors / 0 warnings)
 npm --prefix apps/web run typecheck
+npm --prefix apps/web run lint
 
 # 3. Production Vite Build Compilation
 npm --prefix apps/web run build
 
-# 4. Run Complete Worker Test Suite (150 tests)
+# 4. Run Complete Worker Test Suite (155 tests)
 python apps/worker/tests/run_tests.py
 
 # 5. Run Release Readiness Certification Audit
@@ -218,9 +219,9 @@ python scripts/e2e_production_smoke.py
 
 | Service Component | Target Infrastructure | Configuration & Runbooks |
 |---|---|---|
-| **Web Frontend** | Vercel / Netlify Edge CDN | [`vercel.json`](./vercel.json), [`netlify.toml`](./netlify.toml), [`docs/web_deployment_runbook.md`](./docs/web_deployment_runbook.md) |
-| **Inference Worker** | Ubuntu 22.04 LTS VPS / Docker | [`apps/worker/Dockerfile.production`](./apps/worker/Dockerfile.production), [`docker-compose.prod.yml`](./docker-compose.prod.yml), [`docs/vps_worker_runbook.md`](./docs/vps_worker_runbook.md) |
-| **Database & Auth** | Supabase Hosted (AWS Frankfurt / Mumbai) | [`docs/production_schema.sql`](./docs/production_schema.sql), [`scripts/db_preflight.py`](./scripts/db_preflight.py), [`deploy_database.sh`](./deploy_database.sh) |
+| **Web Frontend** | Vercel (`https://momento-e.vercel.app/`) / Netlify CDN | [`vercel.json`](./vercel.json), [`netlify.toml`](./netlify.toml), [`docs/web_deployment_runbook.md`](./docs/web_deployment_runbook.md) |
+| **Inference Worker** | Docker Container / Cloud VM (`apps/worker`) | [`apps/worker/Dockerfile.production`](./apps/worker/Dockerfile.production), [`docker-compose.prod.yml`](./docker-compose.prod.yml), [`docs/vps_worker_runbook.md`](./docs/vps_worker_runbook.md) |
+| **Database & Auth** | Supabase Hosted (`opnkxmvreinffpdhwtpz`) | [`docs/production_schema.sql`](./docs/production_schema.sql), [`scripts/db_preflight.py`](./scripts/db_preflight.py), [`deploy_database.sh`](./deploy_database.sh) |
 | **Disaster Recovery** | Dual-Worker Redundancy & Dead Letter Queue | [`docs/disaster_recovery_runbook.md`](./docs/disaster_recovery_runbook.md), [`scripts/test_failover_recovery.py`](./scripts/test_failover_recovery.py) |
 
 ---
@@ -257,4 +258,4 @@ The FaceFind codebase is governed by 15 architectural contracts in `MD/` and com
 
 ---
 
-*FaceFind v1.0.0 — Certified for Production Demonstration & Evaluation (Week 8 / Day 56)*
+*FaceFind (Momento UI) v1.0.0 — Updated 2026-12-05 (Live Web & Supabase + Darkroom/Day Theme + Adaptive Calibration)*
