@@ -2,26 +2,53 @@
 @tailwind components;
 @tailwind utilities;
 
-:root {
+:root,
+html[data-theme='dark'] {
   color-scheme: dark;
-  --color-deep: #12110f;
-  --color-bg: #161513;
-  --color-surface: #1c1a18;
-  --color-surface-2: #262421;
-  --color-accent: #e5a032;
-  --color-accent-hover: #edae47;
-  --color-success: #4cc38a;
-  --color-warning: #e5a032;
-  --color-danger: #e5484d;
-  --color-text-primary: #efe9de;
-  --color-text-secondary: #b6afa3;
-  --color-text-muted: #8a847a;
-  --color-border: #2d2a26;
+  --rgb-deep: 18 17 15;             /* #12110F */
+  --rgb-bg: 22 21 19;               /* #161513 */
+  --rgb-surface: 28 26 24;          /* #1C1A18 */
+  --rgb-surface-2: 38 36 33;        /* #262421 */
+  --rgb-border: 45 42 38;           /* #2D2A26 */
+  --rgb-accent: 229 160 50;         /* #E5A032 Safelight amber */
+  --rgb-accent-hover: 237 174 71;   /* #EDAE47 */
+  --rgb-accent-ink: 18 17 15;       /* #12110F */
+  --rgb-success: 76 195 138;        /* #4CC38A */
+  --rgb-success-ink: 18 17 15;      /* #12110F */
+  --rgb-warning: 229 160 50;        /* #E5A032 */
+  --rgb-danger: 229 72 77;          /* #E5484D */
+  --rgb-text-primary: 239 233 222;  /* #EFE9DE */
+  --rgb-text-secondary: 182 175 163;/* #B6AFA3 */
+  --rgb-text-muted: 138 132 122;    /* #8A847A */
+  --color-bg: rgb(var(--rgb-bg));
+  --color-text-primary: rgb(var(--rgb-text-primary));
+  --color-accent: rgb(var(--rgb-accent));
   --ease-craft: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+html[data-theme='light'] {
+  color-scheme: light;
+  --rgb-deep: 237 230 218;          /* #EDE6DA Warm linen strip */
+  --rgb-bg: 247 244 238;            /* #F7F4EE Warm paper background */
+  --rgb-surface: 253 251 247;       /* #FDFBF7 Matte paper card */
+  --rgb-surface-2: 239 233 223;     /* #EFE9DF Raised surface / input */
+  --rgb-border: 222 214 201;        /* #DED6C9 Hairline border */
+  --rgb-accent: 180 105 9;          /* #B46909 Darkroom ochre (4.9:1 on light & white ink) */
+  --rgb-accent-hover: 158 91 7;     /* #9E5B07 */
+  --rgb-accent-ink: 253 251 247;    /* #FDFBF7 */
+  --rgb-success: 21 128 61;         /* #15803D */
+  --rgb-success-ink: 253 251 247;   /* #FDFBF7 */
+  --rgb-warning: 180 105 9;         /* #B46909 */
+  --rgb-danger: 220 38 38;          /* #DC2626 */
+  --rgb-text-primary: 31 27 22;     /* #1F1B16 Charcoal ink */
+  --rgb-text-secondary: 94 85 74;   /* #5E554A Secondary ink */
+  --rgb-text-muted: 123 114 102;    /* #7B7266 Muted meta */
+  --color-bg: rgb(var(--rgb-bg));
+  --color-text-primary: rgb(var(--rgb-text-primary));
+  --color-accent: rgb(var(--rgb-accent));
+}
+
 html {
-  color-scheme: dark;
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
@@ -42,6 +69,7 @@ body {
   background-color: var(--color-bg);
   color: var(--color-text-primary);
   font-family: 'Instrument Sans', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+  transition: background-color 200ms var(--ease-craft), color 200ms var(--ease-craft);
   margin: 0;
   padding: 0;
   min-height: 100vh;

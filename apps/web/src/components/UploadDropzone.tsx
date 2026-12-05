@@ -161,7 +161,7 @@ export const UploadDropzone: React.FC<UploadDropzoneProps> = ({
         <div
           className={`w-12 h-12 rounded-xl flex items-center justify-center mb-4 border transition-[background-color,color,border-color] duration-150 ${
             isDragOver
-              ? 'bg-accent text-deep border-accent'
+              ? 'bg-accent text-accent-ink border-accent'
               : 'bg-surface-2 text-accent border-border'
           }`}
         >

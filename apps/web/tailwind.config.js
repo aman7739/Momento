@@ -1,27 +1,30 @@
 /** @type {import('tailwindcss').Config} */
 export default {
+  darkMode: ['class', '[data-theme="dark"]'],
   content: ['./index.html', './src/**/*.{ts,tsx}'],
   theme: {
     extend: {
       colors: {
-        deep: '#12110F',
-        bg: '#161513',
-        surface: '#1C1A18',
-        'surface-2': '#262421',
-        accent: '#E5A032',
-        'accent-hover': '#EDAE47',
+        deep: 'rgb(var(--rgb-deep) / <alpha-value>)',
+        bg: 'rgb(var(--rgb-bg) / <alpha-value>)',
+        surface: 'rgb(var(--rgb-surface) / <alpha-value>)',
+        'surface-2': 'rgb(var(--rgb-surface-2) / <alpha-value>)',
+        accent: 'rgb(var(--rgb-accent) / <alpha-value>)',
+        'accent-hover': 'rgb(var(--rgb-accent-hover) / <alpha-value>)',
+        'accent-ink': 'rgb(var(--rgb-accent-ink) / <alpha-value>)',
         amber: {
-          400: '#E5A032',
-          500: '#D99226',
-          600: '#BD7B1B'
+          400: 'rgb(var(--rgb-accent) / <alpha-value>)',
+          500: 'rgb(var(--rgb-accent-hover) / <alpha-value>)',
+          600: 'rgb(var(--rgb-accent-hover) / <alpha-value>)'
         },
-        success: '#4CC38A',
-        warning: '#E5A032',
-        danger: '#E5484D',
-        'text-primary': '#EFE9DE',
-        'text-secondary': '#B6AFA3',
-        'text-muted': '#8A847A',
-        border: '#2D2A26'
+        success: 'rgb(var(--rgb-success) / <alpha-value>)',
+        'success-ink': 'rgb(var(--rgb-success-ink) / <alpha-value>)',
+        warning: 'rgb(var(--rgb-warning) / <alpha-value>)',
+        danger: 'rgb(var(--rgb-danger) / <alpha-value>)',
+        'text-primary': 'rgb(var(--rgb-text-primary) / <alpha-value>)',
+        'text-secondary': 'rgb(var(--rgb-text-secondary) / <alpha-value>)',
+        'text-muted': 'rgb(var(--rgb-text-muted) / <alpha-value>)',
+        border: 'rgb(var(--rgb-border) / <alpha-value>)'
       },
       fontFamily: {
         sans: ['"Instrument Sans"', 'system-ui', '-apple-system', 'sans-serif'],

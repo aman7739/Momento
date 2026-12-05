@@ -8,15 +8,15 @@ export const BrandMark: React.FC<{ className?: string }> = ({ className }) => (
     aria-hidden="true"
     className={cn('w-7 h-7 shrink-0', className)}
   >
-    <rect width="28" height="28" rx="7" fill="#262421" />
+    <rect width="28" height="28" rx="7" fill="rgb(var(--rgb-surface-2))" />
     <path
       d="M6.5 10.5V8.25C6.5 7.28 7.28 6.5 8.25 6.5H10.5M17.5 6.5H19.75C20.72 6.5 21.5 7.28 21.5 8.25V10.5M21.5 17.5V19.75C21.5 20.72 20.72 21.5 19.75 21.5H17.5M10.5 21.5H8.25C7.28 21.5 6.5 20.72 6.5 19.75V17.5"
-      stroke="#EFE9DE"
+      stroke="rgb(var(--rgb-text-primary))"
       strokeWidth="1.4"
       strokeLinecap="round"
     />
-    <circle cx="14" cy="14" r="3.6" stroke="#E5A032" strokeWidth="1.5" />
-    <circle cx="14" cy="14" r="1.1" fill="#E5A032" />
+    <circle cx="14" cy="14" r="3.6" stroke="rgb(var(--rgb-accent))" strokeWidth="1.5" />
+    <circle cx="14" cy="14" r="1.1" fill="rgb(var(--rgb-accent))" />
   </svg>
 )
 
@@ -35,7 +35,7 @@ export const ViewfinderCorners: React.FC<ViewfinderCornersProps> = ({
   className
 }) => {
   const dim = size === 'sm' ? 'w-2.5 h-2.5' : 'w-3.5 h-3.5'
-  const inset = size === 'sm' ? '2.5' : '3'
+  const insetClass = size === 'sm' ? 'inset-2.5' : 'inset-3'
   const tone = active
     ? 'border-accent opacity-100'
     : 'border-text-primary/25 opacity-60 group-hover:opacity-100 group-hover:border-accent/80'
@@ -44,7 +44,8 @@ export const ViewfinderCorners: React.FC<ViewfinderCornersProps> = ({
     <div
       aria-hidden="true"
       className={cn(
-        `pointer-events-none absolute inset-${inset} z-10 transition-opacity duration-150 ease-out`,
+        'pointer-events-none absolute z-10 transition-opacity duration-150 ease-out',
+        insetClass,
         className
       )}
     >

@@ -239,7 +239,7 @@ export const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ eventId, eventNa
               onClick={() => setSelectedFilter(filter)}
               className={`px-2.5 py-1 rounded-md capitalize font-mono text-xs transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
                 selectedFilter === filter
-                  ? 'bg-accent text-deep font-medium'
+                  ? 'bg-accent text-accent-ink font-medium'
                   : 'text-text-secondary hover:text-text-primary hover:bg-surface'
               }`}
             >
@@ -310,9 +310,9 @@ export const AuditLogViewer: React.FC<AuditLogViewerProps> = ({ eventId, eventNa
 
                   {/* Expandable Metadata Detail */}
                   {isExpanded && (
-                    <div className="mt-3 p-3 rounded-lg bg-black/40 border border-border/80 text-[11px] font-mono overflow-x-auto">
+                    <div className="mt-3 p-3 rounded-lg bg-surface-2 border border-border text-[11px] font-mono overflow-x-auto">
                       <span className="text-text-muted block mb-1">AUDIT METADATA:</span>
-                      <pre className="text-amber-300">
+                      <pre className="text-text-primary">
                         {JSON.stringify(entry.metadata, null, 2)}
                       </pre>
                     </div>

@@ -92,7 +92,7 @@ export const Lightbox: React.FC<LightboxProps> = ({
       role="dialog"
       aria-modal="true"
       aria-label="High-resolution photo viewer"
-      className="fixed inset-0 z-50 bg-deep/95 flex flex-col justify-between p-4 sm:p-6 fade-enter"
+      className="fixed inset-0 z-50 bg-bg/98 flex flex-col justify-between p-4 sm:p-6 fade-enter"
     >
       {/* Top Header Bar */}
       <div className="flex items-center justify-between gap-4 text-text-primary z-10">

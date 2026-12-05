@@ -96,8 +96,8 @@ export const PhotoGrid: React.FC<PhotoGridProps> = ({
                 <div
                   className={`absolute top-3 left-3 w-6 h-6 rounded-md flex items-center justify-center transition-[background-color,border-color] duration-150 z-20 ${
                     isSelected
-                      ? 'bg-accent text-deep'
-                      : 'bg-deep/80 border border-text-primary/30 text-transparent hover:border-text-primary'
+                      ? 'bg-accent text-accent-ink'
+                      : 'bg-[#12110F]/80 border border-white/30 text-transparent hover:border-white'
                   }`}
                   role="checkbox"
                   aria-checked={isSelected}
@@ -111,7 +111,7 @@ export const PhotoGrid: React.FC<PhotoGridProps> = ({
               <div className="absolute top-3 right-3 z-20">
                 <Badge
                   variant={item.status === 'accepted' ? 'success' : 'amber'}
-                  className="bg-deep/85 text-[11px]"
+                  className="bg-surface/95 text-[11px]"
                 >
                   {item.status === 'accepted' ? (
                     <>
@@ -128,7 +128,7 @@ export const PhotoGrid: React.FC<PhotoGridProps> = ({
               </div>
 
               {/* Film Frame Index Overlay */}
-              <span className="absolute bottom-3 left-3 text-[11px] font-mono text-text-primary/90 bg-deep/80 border border-border px-2 py-0.5 rounded-md tabular-figures z-20">
+              <span className="absolute bottom-3 left-3 text-[11px] font-mono text-[#EFE9DE] bg-[#12110F]/85 border border-white/15 px-2 py-0.5 rounded-md tabular-figures z-20">
                 {frameNum} &middot; {displayDate}
               </span>
             </div>

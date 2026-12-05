@@ -5,6 +5,7 @@ import { LogOut, User as UserIcon, Menu, X, PlusCircle, Images } from 'lucide-re
 import { Button } from './ui/button'
 import { Badge } from './ui/badge'
 import { BrandMark } from './ViewfinderMark'
+import { ThemeToggle } from './ThemeToggle'
 
 export const Navbar: React.FC = () => {
   const { user, profile, isPhotographer, signOut } = useAuth()
@@ -79,7 +80,9 @@ export const Navbar: React.FC = () => {
         </div>
 
         {/* Right Actions */}
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2.5">
+          <ThemeToggle />
+
           {user ? (
             <div className="flex items-center gap-2.5">
               <div className="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-lg bg-surface border border-border text-xs">

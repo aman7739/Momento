@@ -633,12 +633,12 @@ export const Upload: React.FC = () => {
                 className={`inline-flex items-center gap-2 px-4 py-2 rounded-[10px] text-xs font-medium transition-[background-color,color] duration-150 ease-out cursor-pointer ${
                   isUploading || (counts.pending === 0 && counts.failed === 0)
                     ? 'opacity-50 cursor-not-allowed bg-surface-2 text-text-muted border border-border'
-                    : 'bg-accent hover:bg-accent-hover text-deep'
+                    : 'bg-accent hover:bg-accent-hover text-accent-ink'
                 }`}
               >
                 {isUploading ? (
                   <>
-                    <div className="w-3.5 h-3.5 border-2 border-deep border-t-transparent rounded-full animate-spin" />
+                    <div className="w-3.5 h-3.5 border-2 border-accent-ink border-t-transparent rounded-full animate-spin" />
                     Processing ({counts.uploading || counts.hashing})...
                   </>
                 ) : (

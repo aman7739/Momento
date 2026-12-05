@@ -166,7 +166,7 @@ export const ReviewCard: React.FC<ReviewCardProps> = ({
             size="sm"
             onClick={() => onAccept(item.match_id)}
             disabled={isLoading}
-            className="flex-1 bg-success hover:bg-[#41B07B] text-deep font-medium focus-visible:ring-success min-h-[40px]"
+            className="flex-1 bg-success hover:opacity-90 text-success-ink font-medium focus-visible:ring-success min-h-[40px]"
             aria-label={`Accept match for ${item.guest_name}`}
           >
             <Check className="w-4 h-4 mr-1.5" strokeWidth={1.5} />

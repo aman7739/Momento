@@ -28,15 +28,15 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
 
     const variantStyles = {
       default:
-        'bg-text-primary hover:bg-[#E4DDD0] text-deep shadow-[inset_0_1px_0_rgba(255,255,255,0.2)]',
+        'bg-text-primary hover:opacity-90 text-bg shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]',
       amber:
-        'bg-accent hover:bg-accent-hover text-deep font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]',
+        'bg-accent hover:bg-accent-hover text-accent-ink font-medium shadow-[inset_0_1px_0_rgba(255,255,255,0.18)]',
       destructive:
-        'bg-danger hover:bg-[#D63C41] text-text-primary',
+        'bg-danger hover:opacity-90 text-[#FDFBF7]',
       outline:
         'border border-border bg-surface hover:bg-surface-2 text-text-primary',
       secondary:
-        'bg-surface-2 hover:bg-[#2F2C28] text-text-primary border border-border',
+        'bg-surface-2 hover:bg-border/60 text-text-primary border border-border',
       ghost:
         'hover:bg-surface-2 text-text-secondary hover:text-text-primary'
     }

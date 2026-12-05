@@ -14,6 +14,7 @@ import {
   QrCode
 } from 'lucide-react'
 import { useAuth } from '../hooks/useAuth'
+import { useThemeStore } from '../store/themeStore'
 import { Button } from '../components/ui/button'
 import { Card, CardContent } from '../components/ui/card'
 import { BrandMark, ViewfinderCorners } from '../components/ViewfinderMark'
@@ -37,6 +38,8 @@ const CONTACT_FRAMES: SampleFrame[] = [
 
 export const Landing: React.FC = () => {
   const { user, isPhotographer } = useAuth()
+  const theme = useThemeStore((s) => s.theme)
+  const isDark = theme === 'dark'
   const [activeTab, setActiveTab] = useState<'guest' | 'photographer'>('guest')
   const [rollMode, setRollMode] = useState<'guest' | 'full'>('guest')
 
@@ -44,61 +47,79 @@ export const Landing: React.FC = () => {
     <div className="flex flex-col min-h-[calc(100vh-4rem)] bg-bg text-text-primary selection:bg-accent/25">
       {/* Hero with Darkroom Lens Scene */}
       <section className="relative overflow-hidden border-b border-border">
-        {/* Background photography scene blended seamlessly into #161513 */}
-        <div className="absolute inset-0 pointer-events-none select-none" aria-hidden="true">
-          <img
-            src="/hero-darkroom.jpg"
-            alt=""
-            className="w-full h-full object-cover object-right opacity-80"
-          />
-          <div
-            className="absolute inset-0"
-            style={{
-              background:
-                'linear-gradient(90deg, #161513 0%, rgba(22,21,19,0.92) 42%, rgba(22,21,19,0.45) 75%, rgba(22,21,19,0.72) 100%), linear-gradient(180deg, rgba(22,21,19,0.4) 0%, rgba(22,21,19,0) 35%, #161513 100%)'
-            }}
-          />
-        </div>
+        {/* Night mode: Edge-to-edge blended darkroom backdrop */}
+        {isDark && (
+          <div className="absolute inset-0 pointer-events-none select-none" aria-hidden="true">
+            <img
+              src="/hero-darkroom.jpg"
+              alt=""
+              className="w-full h-full object-cover object-right opacity-80"
+            />
+            <div
+              className="absolute inset-0"
+              style={{
+                background:
+                  'linear-gradient(90deg, #161513 0%, rgba(22,21,19,0.92) 42%, rgba(22,21,19,0.45) 75%, rgba(22,21,19,0.72) 100%), linear-gradient(180deg, rgba(22,21,19,0.4) 0%, rgba(22,21,19,0) 35%, #161513 100%)'
+              }}
+            />
+          </div>
+        )}
 
-        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-16 pb-16 md:pt-24 md:pb-20">
-          <div className="max-w-2xl">
-            <p className="text-xs font-mono text-text-secondary mb-5 reveal-up">
-              Consent-based event photo delivery &middot; Zero public links
-            </p>
+        <div className="relative max-w-6xl mx-auto px-4 sm:px-6 pt-14 pb-16 md:pt-20 md:pb-20">
+          <div className={isDark ? 'max-w-2xl' : 'grid grid-cols-1 lg:grid-cols-12 gap-10 items-center'}>
+            <div className={isDark ? '' : 'lg:col-span-7'}>
+              <p className="text-xs font-mono text-text-secondary mb-5 reveal-up">
+                Consent-based event photo delivery &middot; Zero public links
+              </p>
 
-            <h1 className="font-serif font-normal text-4xl sm:text-5xl md:text-[64px] tracking-[-0.025em] text-text-primary leading-[1.04] mb-6 reveal-up stagger-1 text-balance">
-              Find your moments without exposing everyone else’s.
-            </h1>
+              <h1 className="font-serif font-normal text-4xl sm:text-5xl md:text-[62px] tracking-[-0.025em] text-text-primary leading-[1.04] mb-6 reveal-up stagger-1 text-balance">
+                Find your moments without exposing everyone else’s.
+              </h1>
 
-            <p className="text-base sm:text-lg text-text-secondary max-w-[34rem] mb-8 leading-relaxed reveal-up stagger-2 text-pretty">
-              Photographers upload the shoot once. Guests join by QR pass, verify consent with a selfie, and receive only the frames they appear in.
-            </p>
+              <p className="text-base sm:text-lg text-text-secondary max-w-[34rem] mb-8 leading-relaxed reveal-up stagger-2 text-pretty">
+                Photographers upload the shoot once. Guests join by QR pass, verify consent with a selfie, and receive only the frames they appear in.
+              </p>
 
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 reveal-up stagger-3">
-              {user ? (
-                <Button variant="amber" size="lg" asChild>
-                  <Link to={isPhotographer ? '/events' : '/join'}>
-                    Open {isPhotographer ? 'Photographer Workspace' : 'Guest Portal'}
-                    <ArrowRight className="w-4 h-4 ml-2" strokeWidth={1.5} />
-                  </Link>
-                </Button>
-              ) : (
-                <>
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 reveal-up stagger-3">
+                {user ? (
                   <Button variant="amber" size="lg" asChild>
-                    <Link to="/signup?role=photographer">
-                      <Camera className="w-4 h-4 mr-2" strokeWidth={1.5} />
-                      For Photographers
+                    <Link to={isPhotographer ? '/events' : '/join'}>
+                      Open {isPhotographer ? 'Photographer Workspace' : 'Guest Portal'}
+                      <ArrowRight className="w-4 h-4 ml-2" strokeWidth={1.5} />
                     </Link>
                   </Button>
-                  <Button variant="secondary" size="lg" asChild>
-                    <Link to="/signup?role=guest">
-                      <Users className="w-4 h-4 mr-2" strokeWidth={1.5} />
-                      For Event Guests
-                    </Link>
-                  </Button>
-                </>
-              )}
+                ) : (
+                  <>
+                    <Button variant="amber" size="lg" asChild>
+                      <Link to="/signup?role=photographer">
+                        <Camera className="w-4 h-4 mr-2" strokeWidth={1.5} />
+                        For Photographers
+                      </Link>
+                    </Button>
+                    <Button variant="secondary" size="lg" asChild>
+                      <Link to="/signup?role=guest">
+                        <Users className="w-4 h-4 mr-2" strokeWidth={1.5} />
+                        For Event Guests
+                      </Link>
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
+
+            {/* Day mode: Framed darkroom camera study on warm paper */}
+            {!isDark && (
+              <div className="lg:col-span-5 reveal-up stagger-2">
+                <div className="relative rounded-2xl border border-border bg-[#161513] overflow-hidden aspect-[4/3] group">
+                  <ViewfinderCorners size="md" active />
+                  <img
+                    src="/hero-darkroom.jpg"
+                    alt="35mm camera lens and darkroom loupe on a matte charcoal table"
+                    className="w-full h-full object-cover object-right"
+                  />
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Product Moment: Interactive Contact Sheet -> Private Guest Roll */}
@@ -330,7 +351,7 @@ export const Landing: React.FC = () => {
               onClick={() => setActiveTab('guest')}
               className={`px-3.5 py-1.5 rounded-lg text-[13px] font-medium transition-[background-color,color] duration-150 ease-out cursor-pointer ${
                 activeTab === 'guest'
-                  ? 'bg-accent text-deep'
+                  ? 'bg-accent text-accent-ink'
                   : 'text-text-secondary hover:text-text-primary'
               }`}
             >
@@ -341,7 +362,7 @@ export const Landing: React.FC = () => {
               onClick={() => setActiveTab('photographer')}
               className={`px-3.5 py-1.5 rounded-lg text-[13px] font-medium transition-[background-color,color] duration-150 ease-out cursor-pointer ${
                 activeTab === 'photographer'
-                  ? 'bg-accent text-deep'
+                  ? 'bg-accent text-accent-ink'
                   : 'text-text-secondary hover:text-text-primary'
               }`}
             >
