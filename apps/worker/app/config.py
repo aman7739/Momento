@@ -30,6 +30,8 @@ try:
         WORKER_MAX_JOB_ATTEMPTS: int = 3
         WORKER_STALE_JOB_CHECK_INTERVAL_SECONDS: float = 300.0
         WORKER_AUTO_START_POLLING: bool = True
+        WORKER_DATA_DIR: str = "/data"
+        WORKER_IN_FLIGHT_HEARTBEAT_SECONDS: float = 60.0
 
         model_config = SettingsConfigDict(
             env_file=".env",
@@ -66,6 +68,8 @@ except ImportError:
         WORKER_MAX_JOB_ATTEMPTS: int = int(os.getenv("WORKER_MAX_JOB_ATTEMPTS", "3"))
         WORKER_STALE_JOB_CHECK_INTERVAL_SECONDS: float = float(os.getenv("WORKER_STALE_JOB_CHECK_INTERVAL_SECONDS", "300.0"))
         WORKER_AUTO_START_POLLING: bool = os.getenv("WORKER_AUTO_START_POLLING", "true").lower() in ("true", "1", "yes")
+        WORKER_DATA_DIR: str = os.getenv("WORKER_DATA_DIR", "/data")
+        WORKER_IN_FLIGHT_HEARTBEAT_SECONDS: float = float(os.getenv("WORKER_IN_FLIGHT_HEARTBEAT_SECONDS", "60.0"))
 
     settings = FallbackSettings()  # type: ignore
 

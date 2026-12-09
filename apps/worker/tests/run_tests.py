@@ -6,7 +6,10 @@ import sys
 import os
 import math
 import json
+import tempfile
 import uuid
+
+os.environ.setdefault("WORKER_DATA_DIR", os.path.join(tempfile.gettempdir(), "momento-worker-test-data"))
 
 # Add apps/worker to Python path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
@@ -3740,10 +3743,113 @@ def run_tests():
 
     print("  [PASS] Day 56 Constraints: All 20 architectural constraints, locked thresholds, and v1.0.0 certified")
 
+    # =========================================================================
+    # PHASE 3: WORKER IDLE TRACKING, IN-FLIGHT HEARTBEAT & --ONCE PORTABILITY
+    # =========================================================================
+    import tempfile
+    import time as time_mod
+    from app.activity import ActivityTracker
+    from app.main import run_cli_once
+
+    # Test 156: ActivityTracker marker lifecycle & in-flight heartbeat
+    print("Test 156: Verifying ActivityTracker markers and in-flight heartbeat...")
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tracker = ActivityTracker(data_dir=tmp_dir, heartbeat_seconds=0.05)
+        assert not tracker.last_activity_path.exists()
+        assert not tracker.in_flight_path.exists()
+
+        # Startup stale marker cleanup + startup touch
+        tracker.touch_in_flight(job_count=99)
+        assert tracker.in_flight_path.exists()
+        tracker.clear_in_flight()
+        assert not tracker.in_flight_path.exists()
+
+        assert tracker.touch_last_activity(reason="startup") is True
+        assert tracker.last_activity_path.exists()
+
+        # In-flight heartbeat refreshes mtime while block executes and clears on exit
+        with tracker.track_in_flight(job_count=3, heartbeat_seconds=0.05):
+            assert tracker.in_flight_path.exists()
+            t0 = tracker.in_flight_path.stat().st_mtime_ns
+            time_mod.sleep(0.14)
+            t1 = tracker.in_flight_path.stat().st_mtime_ns
+            assert t1 > t0, "in_flight heartbeat should refresh marker mtime"
+        assert not tracker.in_flight_path.exists(), "in_flight must clear when batch completes"
+
+        # Exception safety: in_flight still clears if batch raises
+        try:
+            with tracker.track_in_flight(job_count=1, heartbeat_seconds=0.05):
+                assert tracker.in_flight_path.exists()
+                raise RuntimeError("simulated batch error")
+        except RuntimeError:
+            pass
+        assert not tracker.in_flight_path.exists(), "in_flight must clear on exception"
+    print("  [PASS] Phase 3 ActivityTracker: last_activity, heartbeat refresh, and exception-safe cleanup verified")
+
+    # Test 157: WorkerDaemon.run_once skips markers on empty poll, tracks on claimed jobs
+    print("Test 157: Verifying WorkerDaemon idle tracking ignores empty polls and tracks claimed jobs...")
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tracker = ActivityTracker(data_dir=tmp_dir, heartbeat_seconds=0.05)
+        phase3_engine = JobEngine(supabase_client=None)
+        phase3_daemon = WorkerDaemon(engine=phase3_engine, tracker=tracker)
+
+        # Empty poll must NOT touch last_activity or create in_flight
+        empty_count = phase3_daemon.run_once(batch_size=4)
+        assert empty_count == 0
+        assert not tracker.last_activity_path.exists(), "Empty poll must never touch last_activity"
+        assert not tracker.in_flight_path.exists(), "Empty poll must never create in_flight"
+
+        # Enqueue a detect job and process it
+        phase3_engine.enqueue_mock_job({
+            "id": "job-p3-01",
+            "event_id": "event-p3",
+            "type": "detect",
+            "status": "queued",
+            "attempts": 0,
+            "payload": {"photo_id": "photo-p3-01", "storage_path": "originals/event-p3/p1.jpg"}
+        })
+        processed_p3 = phase3_daemon.run_once(batch_size=4)
+        assert processed_p3 == 1
+        assert tracker.last_activity_path.exists(), "Claimed job must update last_activity"
+        assert not tracker.in_flight_path.exists(), "in_flight must be cleared after run_once"
+    print("  [PASS] Phase 3 Daemon: Empty polls stay silent; claimed jobs update last_activity and clear in_flight")
+
+    # Test 158: --once CLI mode drains multiple batches and exits cleanly
+    print("Test 158: Verifying --once CLI drain mode for Trigger.dev portability...")
+    with tempfile.TemporaryDirectory() as tmp_dir:
+        tracker = ActivityTracker(data_dir=tmp_dir, heartbeat_seconds=0.05)
+        once_engine = JobEngine(supabase_client=None)
+        once_daemon = WorkerDaemon(engine=once_engine, tracker=tracker)
+        tracker.touch_in_flight(job_count=77)  # Simulate stale crash marker
+
+        for idx in range(5):
+            once_engine.enqueue_mock_job({
+                "id": f"job-once-{idx}",
+                "event_id": "event-once",
+                "type": "detect",
+                "status": "queued",
+                "attempts": 0,
+                "payload": {"photo_id": f"photo-once-{idx}", "storage_path": f"originals/event-once/p{idx}.jpg"}
+            })
+
+        total_once = run_cli_once(batch_size=2, daemon=once_daemon, tracker=tracker)
+        assert total_once == 5, f"Expected --once to drain all 5 jobs across batches, got {total_once}"
+        assert tracker.last_activity_path.exists()
+        assert not tracker.in_flight_path.exists()
+    print("  [PASS] Phase 3 --once Mode: Cleared stale marker, drained 5 jobs in 2-job batches, exited cleanly")
+
+    # Test 159: docker-compose.prod.yml Phase 3 grace period and /data mount
+    print("Test 159: Verifying docker-compose.prod.yml Phase 3 stop_grace_period and /data mount...")
+    with open(os.path.join(root_path, "docker-compose.prod.yml"), "r", encoding="utf-8") as f:
+        p3_compose_txt = f.read()
+    assert "stop_grace_period: 90s" in p3_compose_txt
+    assert "/var/lib/momento:/data" in p3_compose_txt
+    print("  [PASS] Phase 3 Compose: stop_grace_period=90s and /var/lib/momento:/data mount verified")
+
     mock_app.reset_mock_faces()
 
     print("\n" + "=" * 60)
-    print("ALL 155 WORKER TESTS PASSED (0 failures) — v1.0.0 RELEASE CERTIFIED")
+    print("ALL 159 WORKER TESTS PASSED (0 failures) — PHASE 3 READY")
     print("=" * 60)
 
 

@@ -1,9 +1,8 @@
 # =============================================================================
 # FaceFind Production Docker Compose Stack (Day 50 / Week 8)
 # Orchestrates production worker container with resource limits, model cache,
-# log rotation, and non-root security boundaries.
+# log rotation, idle-tracking data mount, and non-root security boundaries.
 # =============================================================================
-version: '3.8'
 
 services:
   worker:
@@ -12,6 +11,7 @@ services:
       context: ./apps/worker
       dockerfile: Dockerfile.production
     restart: unless-stopped
+    stop_grace_period: 90s
     env_file:
       - ./apps/worker/.env
     environment:
@@ -23,6 +23,8 @@ services:
     volumes:
       # Persistent named volume for InsightFace buffalo_l ONNX weights (~300MB)
       - facefind-models:/home/facefind/.insightface
+      # Host-mounted activity & in-flight markers for Phase 4 auto-stop watchdog
+      - /var/lib/momento:/data
     deploy:
       resources:
         limits:

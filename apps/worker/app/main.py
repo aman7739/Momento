@@ -1,11 +1,14 @@
+import argparse
 import asyncio
 import hmac
+import sys
 from contextlib import asynccontextmanager
 from typing import Optional
 from app.config import settings
+from app.activity import activity_tracker, ActivityTracker
 from app.jobs import job_engine
 from app.processor import detection_processor
-from app.daemon import worker_daemon
+from app.daemon import worker_daemon, WorkerDaemon
 from app.models import (
     initialize_model,
     is_model_initialized,
@@ -73,8 +76,19 @@ async def lifespan(app: FastAPI):
         "worker_starting",
         environment=settings.ENVIRONMENT,
         model_version=settings.MODEL_VERSION,
-        supabase_url=settings.SUPABASE_URL
+        supabase_url=settings.SUPABASE_URL,
+        supabase_configured=bool(settings.SUPABASE_SERVICE_KEY)
     )
+
+    if settings.ENVIRONMENT == "production" and not settings.SUPABASE_SERVICE_KEY:
+        logger.error(
+            "missing_supabase_service_key_in_production",
+            hint="Set SUPABASE_SERVICE_KEY in environment / Space Secrets so WorkerDaemon can claim jobs"
+        )
+
+    # Clear any stale crash-leftover /data/in_flight marker and record startup activity
+    activity_tracker.clear_in_flight()
+    activity_tracker.touch_last_activity(reason="startup")
 
     # Initialize InsightFace Buffalo_L model (CPU execution per C-PERF-05)
     initialized = initialize_model()
@@ -108,6 +122,9 @@ async def lifespan(app: FastAPI):
     worker_daemon.stop()
     if daemon_task is not None:
         try:
+            await asyncio.wait_for(daemon_task, timeout=80.0)
+        except asyncio.TimeoutError:
+            logger.warning("daemon_graceful_shutdown_timeout_cancelling")
             daemon_task.cancel()
             await asyncio.gather(daemon_task, return_exceptions=True)
         except Exception as e:
@@ -116,7 +133,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="FaceFind Worker",
-    version="0.1.0",
+    version=settings.APP_VERSION,
     description="Background face detection and embedding worker service powered by InsightFace Buffalo_L",
     lifespan=lifespan
 )
@@ -135,8 +152,9 @@ def health(response: Response):
         return {
             "status": "unhealthy",
             "service": "facefind-worker",
-            "version": "0.1.0",
+            "version": settings.APP_VERSION,
             "environment": settings.ENVIRONMENT,
+            "supabase_configured": bool(settings.SUPABASE_SERVICE_KEY),
             "model": {
                 "name": settings.MODEL_NAME,
                 "version": settings.MODEL_VERSION,
@@ -149,8 +167,9 @@ def health(response: Response):
     return {
         "status": "healthy",
         "service": "facefind-worker",
-        "version": "0.1.0",
+        "version": settings.APP_VERSION,
         "environment": settings.ENVIRONMENT,
+        "supabase_configured": bool(settings.SUPABASE_SERVICE_KEY),
         "model": {
             "name": settings.MODEL_NAME,
             "version": settings.MODEL_VERSION,
@@ -203,3 +222,74 @@ def process_batch(
         "processed_count": processed,
         "worker_status": worker_daemon.get_status()
     }
+
+
+def run_cli_once(
+    batch_size: Optional[int] = None,
+    daemon: Optional[WorkerDaemon] = None,
+    tracker: Optional[ActivityTracker] = None,
+) -> int:
+    """
+    Runs one-shot queue draining for Trigger.dev / serverless portability (--once).
+    Clears stale in_flight markers, touches last_activity, initializes the model,
+    reclaims stale jobs, and drains ready jobs until the queue returns 0.
+    """
+    active_daemon = daemon or worker_daemon
+    active_tracker = tracker or activity_tracker
+
+    active_tracker.clear_in_flight()
+    active_tracker.touch_last_activity(reason="once_startup")
+
+    initialized = initialize_model()
+    if not initialized:
+        logger.error("model_initialization_warning", error=get_model_error())
+        if settings.ENVIRONMENT == "production":
+            raise RuntimeError(f"Model initialization failed in production: {get_model_error()}")
+
+    try:
+        reclaimed = active_daemon.engine.reclaim_stale_jobs(stale_minutes=10)
+        logger.info("once_stale_jobs_check_complete", reclaimed=reclaimed)
+    except Exception as exc:
+        logger.warning("once_stale_job_reclaim_failed", error=str(exc))
+
+    total_processed = 0
+    while True:
+        processed = active_daemon.run_once(batch_size=batch_size)
+        if processed <= 0:
+            break
+        total_processed += processed
+
+    logger.info("once_mode_complete", total_processed=total_processed)
+    return total_processed
+
+
+def main(argv: Optional[list[str]] = None) -> int:
+    parser = argparse.ArgumentParser(description="Momento / FaceFind ML Worker")
+    parser.add_argument(
+        "--once",
+        action="store_true",
+        help="Drain all ready jobs until queue is empty and exit cleanly (Trigger.dev portability).",
+    )
+    parser.add_argument(
+        "--batch-size",
+        type=int,
+        default=None,
+        help="Optional override for jobs claimed per batch.",
+    )
+    args = parser.parse_args(argv)
+
+    if args.once:
+        try:
+            run_cli_once(batch_size=args.batch_size)
+            return 0
+        except Exception as exc:
+            logger.error("once_mode_failed", error=str(exc))
+            return 1
+
+    import uvicorn
+    uvicorn.run("app.main:app", host="0.0.0.0", port=settings.PORT, workers=1)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

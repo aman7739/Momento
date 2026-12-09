@@ -14,6 +14,7 @@ from app.enrollment import enrollment_processor, GuestEnrollmentProcessor
 from app.matching import matching_engine, MatchingEngine
 from app.cleanup import cleanup_processor, EventCleanupProcessor
 from app.metrics import worker_metrics
+from app.activity import activity_tracker, ActivityTracker
 from app.logger import get_logger
 
 logger = get_logger(__name__)
@@ -26,13 +27,15 @@ class WorkerDaemon:
         detect_proc: Optional[PhotoDetectionProcessor] = None,
         enroll_proc: Optional[GuestEnrollmentProcessor] = None,
         match_proc: Optional[MatchingEngine] = None,
-        cleanup_proc: Optional[EventCleanupProcessor] = None
+        cleanup_proc: Optional[EventCleanupProcessor] = None,
+        tracker: Optional[ActivityTracker] = None
     ):
         self.engine = engine or job_engine
         self.detect_processor = detect_proc or detection_processor
         self.enroll_processor = enroll_proc or enrollment_processor
         self.matching_engine = match_proc or matching_engine
         self.cleanup_processor = cleanup_proc or cleanup_processor
+        self.tracker = tracker or activity_tracker
 
         self.is_running: bool = False
         self._stop_event = asyncio.Event()
@@ -61,30 +64,35 @@ class WorkerDaemon:
         logger.info("worker_claimed_jobs_batch", count=len(claimed_jobs))
         processed_count = 0
 
-        for job in claimed_jobs:
-            job_id = job.get("id")
-            job_type = job.get("type", "unknown")
+        self.tracker.touch_last_activity(reason="batch_claimed")
+        try:
+            with self.tracker.track_in_flight(len(claimed_jobs)):
+                for job in claimed_jobs:
+                    job_id = job.get("id")
+                    job_type = job.get("type", "unknown")
 
-            try:
-                if job_type == "detect":
-                    self.detect_processor.process_detect_job(job)
-                elif job_type == "enroll":
-                    self.enroll_processor.process_enroll_job(job)
-                elif job_type == "match":
-                    self.matching_engine.process_match_job(job)
-                elif job_type == "cleanup":
-                    self.cleanup_processor.process_cleanup_job(job)
-                else:
-                    logger.warning("unknown_job_type_received", job_id=job_id, job_type=job_type)
-                    self.engine.fail_job(job_id, f"Unsupported job type: {job_type}")
+                    try:
+                        if job_type == "detect":
+                            self.detect_processor.process_detect_job(job)
+                        elif job_type == "enroll":
+                            self.enroll_processor.process_enroll_job(job)
+                        elif job_type == "match":
+                            self.matching_engine.process_match_job(job)
+                        elif job_type == "cleanup":
+                            self.cleanup_processor.process_cleanup_job(job)
+                        else:
+                            logger.warning("unknown_job_type_received", job_id=job_id, job_type=job_type)
+                            self.engine.fail_job(job_id, f"Unsupported job type: {job_type}")
 
-                processed_count += 1
-                self.total_jobs_processed += 1
-                self.last_job_at = datetime.now(timezone.utc).isoformat()
+                        processed_count += 1
+                        self.total_jobs_processed += 1
+                        self.last_job_at = datetime.now(timezone.utc).isoformat()
 
-            except Exception as e:
-                logger.error("job_processing_unhandled_exception", job_id=job_id, error=str(e))
-                self.engine.fail_job(job_id, f"Daemon unhandled error: {str(e)}")
+                    except Exception as e:
+                        logger.error("job_processing_unhandled_exception", job_id=job_id, error=str(e))
+                        self.engine.fail_job(job_id, f"Daemon unhandled error: {str(e)}")
+        finally:
+            self.tracker.touch_last_activity(reason="batch_finished")
 
         self.total_batches_processed += 1
         return processed_count
