@@ -37,7 +37,9 @@ import { fetchReviewQueueCount } from '../lib/moderation'
 import { AuditLogViewer } from '../components/AuditLogViewer'
 import { ExpiryNoticeBanner } from '../components/ExpiryNoticeBanner'
 import { EventInviteShareCard } from '../components/EventInviteShareCard'
+import { WorkerWakeNotice } from '../components/WorkerWakeNotice'
 import { getSessionInviteCode } from '../lib/inviteShare'
+import { useQueuedWakeNotice } from '../hooks/useQueuedWakeNotice'
 
 export const EventDetail: React.FC = () => {
   const { id } = useParams<{ id: string }>()
@@ -93,6 +95,10 @@ export const EventDetail: React.FC = () => {
       return () => clearInterval(timer)
     }
   }, [id, photoStats, fetchPhotoStats])
+
+  const isWaitingForWorker =
+    (photoStats?.queued ?? 0) > 0 && (photoStats?.processing ?? 0) === 0
+  const showWorkerWakeNotice = useQueuedWakeNotice(isWaitingForWorker)
 
   const handleApprove = async (memberId: string) => {
     setActionLoading(memberId)
@@ -709,6 +715,13 @@ export const EventDetail: React.FC = () => {
                 </Link>
               </Button>
             </div>
+
+            {showWorkerWakeNotice && (
+              <WorkerWakeNotice
+                className="mb-4"
+                message="Waking up (~1–2 min) — your ML worker is booting on demand and queued photos will begin processing automatically."
+              />
+            )}
 
             {/* Status Breakdown Grid (Day 12) */}
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">

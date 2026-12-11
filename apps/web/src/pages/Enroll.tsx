@@ -20,8 +20,10 @@ import { Badge } from '../components/ui/badge'
 import { ProgressBar } from '../components/ProgressBar'
 import { ConsentNotice } from '../components/ConsentNotice'
 import { SelfieGuide } from '../components/SelfieGuide'
+import { WorkerWakeNotice } from '../components/WorkerWakeNotice'
 import { useMembership } from '../hooks/useMembership'
 import { useEnrollment } from '../hooks/useEnrollment'
+import { useQueuedWakeNotice } from '../hooks/useQueuedWakeNotice'
 import {
   validateSelfieFile,
   MIN_SELFIES,
@@ -39,6 +41,7 @@ export const Enroll: React.FC = () => {
     checkStatus,
     submitting,
     uploadProgress,
+    enrollmentStatus,
     error: enrollmentError
   } = useEnrollment()
 
@@ -83,6 +86,25 @@ export const Enroll: React.FC = () => {
       })
     }
   }, [selectedEventId, checkStatus])
+
+  // Poll enrollment status while queued/processing after submission
+  useEffect(() => {
+    if (!submittedResult) return
+    if (enrollmentStatus === 'complete' || enrollmentStatus === 'failed') return
+
+    const timer = window.setInterval(() => {
+      checkStatus(submittedResult.eventId)
+    }, 3000)
+
+    return () => {
+      window.clearInterval(timer)
+    }
+  }, [submittedResult, enrollmentStatus, checkStatus])
+
+  const isEnrollmentWaitingForWorker =
+    Boolean(submittedResult) &&
+    (enrollmentStatus === 'none' || enrollmentStatus === 'pending')
+  const showWorkerWakeNotice = useQueuedWakeNotice(isEnrollmentWaitingForWorker)
 
   const handleEventChange = (eventId: string) => {
     setSelectedEventId(eventId)
@@ -176,8 +198,21 @@ export const Enroll: React.FC = () => {
             <CheckCircle2 className="w-6 h-6" strokeWidth={1.5} />
           </div>
 
-          <Badge variant="success" className="mb-3">
-            Enrollment queued
+          <Badge
+            variant={
+              enrollmentStatus === 'failed'
+                ? 'destructive'
+                : enrollmentStatus === 'complete'
+                ? 'success'
+                : 'amber'
+            }
+            className="mb-3"
+          >
+            {enrollmentStatus === 'complete'
+              ? 'Enrollment complete'
+              : enrollmentStatus === 'failed'
+              ? 'Enrollment failed'
+              : 'Enrollment queued'}
           </Badge>
 
           <h2 className="text-2xl font-medium text-text-primary mb-2">
@@ -186,6 +221,13 @@ export const Enroll: React.FC = () => {
           <p className="text-sm text-text-secondary mb-6 leading-relaxed max-w-md mx-auto">
             Your {submittedResult.selfieCount} reference selfies have been received. The background worker is generating 512-dimensional ArcFace embeddings and matching your face against event photos.
           </p>
+
+          {showWorkerWakeNotice && (
+            <WorkerWakeNotice
+              className="mb-6"
+              message="Waking up (~1–2 min) — your selfies are queued and face matching will start automatically once the worker is ready."
+            />
+          )}
 
           <div className="p-4 rounded-xl bg-surface-2 border border-border text-xs text-text-secondary mb-8 text-left space-y-2.5 tabular-figures">
             <div className="flex items-center justify-between">

@@ -1,6 +1,6 @@
 # SESSION_HANDOFF.md — FaceFind Handoff Ritual
 
-> **Version:** 1.0.0 | **Date:** 2026-12-05
+> **Version:** 1.0.0 | **Date:** 2026-12-08
 > Read this at the start of every dev session. Update it at the end. This is the single source of current state.
 
 ---
@@ -10,11 +10,11 @@
 | Field | Value |
 |---|---|
 | **Current Week** | Week 8 Complete + Post-v1.0.0 Production Polish |
-| **Current Day** | Day 56+ (`1238be5` on `main` — Momento UI Redesign, Night/Day Theme, Gallery Fixes & 375px Mobile Hardening) |
-| **Git Tag** | `v1.0.0` / `week-8` (latest HEAD: `1238be5`) |
-| **Last Completed Task** | Post-v1.0.0 hosted deployment polish (`494dc28`..`1238be5`): hosted Supabase migration/grant fixes, adaptive Not-Me calibration (`20261106000000_adaptive_feedback_calibration.sql`), `EventInviteShareCard` QR + dynamic origin links, ESLint 9 flat config, `Login.tsx` open-redirect guard, non-blocking `WorkerDaemon` thread offloading & bearer-protected `/jobs/process-batch`, full Momento darkroom UI redesign (`unslop`), Night/Day palette switcher (`ThemeToggle.tsx`), interactive Documentary Contact Sheet hero (`BiometricMatrixCanvas.tsx`), scrolled `MyPhotos` modal portal & Blob download fixes, and `375px` mobile responsiveness fixes. |
-| **Next Action** | Host the Python ML worker (`apps/worker`) 24/7 on a free cloud tier (Hugging Face Spaces 16GB Docker Space or Oracle Cloud Always Free VM), verify cloud `/health` & E2E job processing from `https://momento-e.vercel.app/`, and run remaining live UI walkthrough checks (Withdraw Consent, Review Queue, Event Lifecycle, Audit Log export, and signed-in 375px views). |
-| **Blockers** | None (local Docker worker `facefind-worker-prod` healthy; cloud worker hosting pending) |
+| **Current Day** | Day 56+ (`98a23dd` on `main` + temporary HF drafts untouched until Phase 5) |
+| **Git Tag** | `v1.0.0` / `week-8` (latest HEAD: `98a23dd`) |
+| **Last Completed Task** | **Completed Phase 5 code, docs & cleanup** (on-demand `"Waking up (~1–2 min)..."` notice in `EventDetail.tsx` & `Enroll.tsx` via `useQueuedWakeNotice.ts` + `WorkerWakeNotice.tsx`, removed temporary HF draft files, updated `README.md` with EC2 scale-to-zero note; `298/298` web tests across `38` files, `0` lint/TS errors, `159/159` worker tests, `16/16` security audit, `8/8` release readiness). |
+| **Next Action** | Run the remaining **Phase 5 live browser checks** on `https://momento-e.vercel.app/` (keep a pre-processed sample demo event; verify **Review Queue**, **Withdraw Consent**, **Close/Reopen/Archive Event**, **Audit Log JSON export**, and signed-in `375px` mobile layout). **Phase 6** (Trigger.dev `--once` migration) starts only when remaining credits `< $30` or at Month 4 (~April 2027). |
+| **Blockers** | None (Phases 1–4 + Phase 5 code/docs complete; `.vscode/` kept untracked). |
 
 ---
 
@@ -22,12 +22,12 @@
 
 | Gate | Command | Status |
 |---|---|---|
-| TypeScript typecheck | `npm --prefix apps/web run typecheck` | ✅ PASS (0 errors at `1238be5`) |
-| Lint | `npm --prefix apps/web run lint` | ✅ PASS (0 errors, 0 warnings across `src/**/*.{ts,tsx}` at `1238be5`) |
-| Web test suite | `npm --prefix apps/web run test` | ✅ PASS (297/297 passed across 37 test files at `1238be5`) |
-| Vite production build | `npm --prefix apps/web run build` | ✅ PASS (`tsc -b && vite build`, exit 0 at `1238be5`) |
+| TypeScript typecheck | `npm --prefix apps/web run typecheck` | ✅ PASS (0 errors) |
+| Lint | `npm --prefix apps/web run lint` | ✅ PASS (0 errors, 0 warnings across `src/**/*.{ts,tsx}`) |
+| Web test suite | `npm --prefix apps/web run test` | ✅ PASS (298/298 passed across 38 test files) |
+| Vite production build | `npm --prefix apps/web run build` | ✅ PASS (`tsc -b && vite build`, exit 0) |
 | RLS tests | `supabase test db` | ✅ Written (23 pgTAP SQL test suites in `supabase/tests/`) |
-| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (155/155 tests passed at `4d3f316`) |
+| Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (159/159 tests passed) |
 | Release readiness audit | `python scripts/verify_release_readiness.py` | ✅ PASS (8/8 pillars certified, 100.0% score at `4d3f316`) |
 | Demo storyboard verification | `python scripts/generate_demo_assets.py` | ✅ PASS (6/6 scenes certified, 100.0% score at Day 55) |
 | Architecture & API docs audit | `python scripts/verify_system_docs.py` | ✅ PASS (7/7 checks passed, 100.0% score at `4d3f316`) |
@@ -1885,9 +1885,31 @@
 - `npm audit --omit=dev`: `6 vulnerabilities (2 low, 4 high)` on intentionally pinned packages per `MD/VERSION_PIN.md`
 - Earlier backend/audit gates (unchanged worker/schema): `run_tests.py` (`155/155`), `verify_release_readiness.py` (`8/8`), `verify_system_docs.py` (`7/7`), `run_security_audit.py` (`16/16`), local Docker `facefind-worker-prod` `/health` healthy.
 
-**Remaining / Next Session Targets:**
-- **Primary:** Host `apps/worker` (`Dockerfile.production`) 24/7 on a free cloud tier (Hugging Face Spaces 16GB Docker Space or Oracle Cloud Always Free VM) and verify live Vercel -> Supabase -> cloud worker job processing.
-- **Optional live UI checks:** Walk through live browser tests for **Withdraw Consent**, **Review Queue moderation**, **Close/Reopen/Archive Event**, **Audit Log JSON export**, and signed-in `375px` views on `/events/:id`, `/upload`, `/join`, `/enroll`, and `/my-photos`.
+**Remaining / Next Session Targets (Agreed 6-Phase AWS + Scale-to-Zero Plan — 2026-12-08):**
+- **Cloud Host Pivot:** Hugging Face Docker/Gradio Spaces now require PRO; pivoted to **AWS Free Plan** (`$100` credits, `184` days to `2027-06-08`) with auto-stop on idle + AWS Lambda auto-start, plus `--once` portability for **Trigger.dev** later.
+- **Uncommitted workspace files:** `.vscode/` (kept untracked).
+- **Phase 1 — Billing Safety, Region Check & EC2 Provisioning (✅ Complete — 2026-12-08):**
+  1. Enabled **TOTP MFA** + recovery email on AWS Builder ID and created **`My Monthly Cost Budget` (`$13.00/mo`)** (`amankr773961@gmail.com`); earned `+$20` Explore AWS credit (`$120.00` remaining; EC2 `+$20` activity also on page 2).
+  2. Verified **EC2 (`c7i-flex.large`) + AWS Lambda** both available in **`ap-southeast-2` (Asia Pacific (Sydney))** inside `Idea Incubator` (`608321229005`).
+  3. Launched `momento-worker` (`i-037bc3dbec74ca9e0`, ARN `arn:aws:ec2:ap-southeast-2:608321229005:instance/i-037bc3dbec74ca9e0`) with `Ubuntu Server 24.04 LTS (HVM)` (`ami-02929a2256f3ab695`, non-Pro), `c7i-flex.large`, `momento-worker-key.pem` (kept off Git), `30 GiB gp3`, **Shutdown behavior = `Stop`**, `IMDSv2 Required`, no Elastic IP, port `8000` closed, and SSH `22` in `sg-0c2bfa27a17b488d5` (`launch-wizard-1`) updated to IPv4 `106.222.215.241/32` (replaced `My IP` IPv6 rule). Check Cost & Usage after Day 1.
+- **Phase 2 — Docker Setup, Worker Deployment & Benchmark (✅ Complete — 2026-12-09):**
+  - Updated `sg-0c2bfa27a17b488d5` SSH `22` to current IPv4 `106.222.214.36/32`, installed Docker `29.10.1` + Compose `v5.8.1` (`systemctl enable --now docker`), created unprivileged `momento` (`uid=1001`, since `ubuntu` occupies UID `1000`) + `/opt/momento`, transferred `apps/worker/.env` (`chmod 600`), built & started `facefind-worker-prod` (`restart: unless-stopped`, `127.0.0.1:8000`).
+  - Live E2E benchmark on `https://momento-e.vercel.app/`: `45` photos / `322` faces (`308` matchable) @ `5.53s` avg/photo, `4`-selfie enrollment `7.68s` + `C-PRIV-02` purge, `199ms` matching (`20` auto + `1` review), exact kernel `memory.peak` = `1,379.3 MiB` (~`1.35 GiB`), idle/post-batch RAM `796.7 MiB` — decision: stay on `c7i-flex.large`. Billing check: `$0.50` MTD (`EC2-Instances $0.44`, `EC2-Other $0.04`, `VPC $0.02`), `$119.50` credits remaining.
+- **Phase 3 — Worker Idle Tracking, Recovery & `--once` Portability (✅ Complete — 2026-12-09, `9a3a4ae`):**
+  - Added `apps/worker/app/activity.py`, updated `apps/worker/app/config.py`, `apps/worker/app/daemon.py`, `apps/worker/app/main.py`, `docker-compose.prod.yml`, and `apps/worker/tests/run_tests.py` (`159/159` tests passing).
+  - `/data/last_activity` touched only on startup + when `run_once()` claims/finishes `>= 1` job (verified unchanged mtime across empty polls and `/health`); `/data/in_flight` maintained with 60s heartbeat and cleared on startup/completion; `stop_grace_period: 90s` + `/var/lib/momento:/data` mounted (`chown 1000:1000`); `python -m app.main --once` verified on EC2 (`exit 0`).
+- **Phase 4 — Auto-Stop + AWS Lambda Auto-Start (✅ Complete — 2026-12-11):**
+  - ✅ **4.1:** Installed `deploy/aws/idle-shutdown.sh` (`/usr/local/bin/idle-shutdown.sh`) + `deploy/aws/momento-idle-shutdown.cron` (`/etc/cron.d/momento-idle-shutdown`, 5m cron) on EC2 (`8f6a745`); verified `cron` active, `--dry-run` skipping on active SSH, and live 30m idle auto-stop between `13:19` and `14:38` IST.
+  - ✅ **4.2:** Created Lambda `momento-wake-worker` (`deploy/aws/lambda_wake_worker.py`, `98a23dd`, `Python 3.13`, `10s` timeout, `INSTANCE_ID=i-037bc3dbec74ca9e0`, `WAKE_SECRET` set) and switched Execution role from `PowerUserRole` to dedicated `momento-wake-worker-role` (`AWSLambdaBasicExecutionRole` + inline `momento-wake-ec2-least-privilege`).
+  - ✅ **4.3:** Enabled Lambda Function URL (`https://qyro6c5f24rr2scmfxoqymon7u0faupo.lambda-url.ap-southeast-2.on.aws/`, `Auth type: NONE`); verified `401 unauthorized` without secret and `200 {"action": "started", "previous_state": "stopped"}` with `x-wake-secret`.
+  - ✅ **4.4:** Configured Supabase `wake_momento_worker` Database Webhook (`public.jobs` `INSERT`, `POST`, `x-wake-secret` header), stored `momento_wake_secret` in Supabase Vault, enabled `Cron` (`pg_cron`), and scheduled `momento-wake-safety-net` (`*/10 * * * *`, `deploy/aws/supabase_wake_safety_net.sql`) calling `public.wake_worker_if_jobs_queued()`.
+  - ✅ **4.5:** Verified full end-to-end `Stopped -> upload photo -> webhook -> Lambda -> EC2 boot -> worker detect -> done` cycle live on `https://momento-e.vercel.app/`: **`27.3s`** cold-start wake (`created_at` to `started_at`), **`31.8s`** total to `done`.
+- **Phase 5 — UI Polish, Pre-Processed Demo, HF Cleanup & Docs (Code/Docs Complete — 2026-12-11; Live Browser Checks Remaining):**
+  - ✅ Added shared `useQueuedWakeNotice` hook (`10s` threshold) + `WorkerWakeNotice` banner in `EventDetail.tsx` and `Enroll.tsx` (with live `Enroll.tsx` status polling), plus `worker_wake_notice.test.tsx` (`298/298` web tests, `0` lint/TS errors, clean `vite build`).
+  - ✅ Removed temporary HF draft files (`apps/worker/Dockerfile.hf`, `deploy/hf-space/`, `scripts/prepare_hf_space.py`, `.github/workflows/hf-space.yml`) and documented EC2 scale-to-zero wake-up in `README.md`.
+  - ⏭️ Live browser checks remaining on `https://momento-e.vercel.app/`: keep a pre-processed sample demo event; verify **Review Queue**, **Withdraw Consent**, **Close/Reopen/Archive Event**, **Audit Log JSON export**, and signed-in `375px` mobile layout.
+- **Phase 6 — Trigger.dev Migration (Credit & Calendar Triggered):**
+  - Start testing `InsightFace` + `buffalo_l` on **Trigger.dev** (`medium-1x` vs `medium-2x`) using `--once` mode when **remaining credits `< $30` OR at Month 4 (~April 2027)**, whichever comes first.
 
 ---
 
@@ -1993,4 +2015,4 @@ If an AI assistant is resuming this session, read these files in this order:
 
 ---
 
-*Last updated: 2026-12-05 | Update this file at the end of every development session.*
+*Last updated: 2026-12-08 | Update this file at the end of every development session.*

@@ -220,9 +220,11 @@ python scripts/e2e_production_smoke.py
 | Service Component | Target Infrastructure | Configuration & Runbooks |
 |---|---|---|
 | **Web Frontend** | Vercel (`https://momento-e.vercel.app/`) / Netlify CDN | [`vercel.json`](./vercel.json), [`netlify.toml`](./netlify.toml), [`docs/web_deployment_runbook.md`](./docs/web_deployment_runbook.md) |
-| **Inference Worker** | Docker Container / Cloud VM (`apps/worker`) | [`apps/worker/Dockerfile.production`](./apps/worker/Dockerfile.production), [`docker-compose.prod.yml`](./docker-compose.prod.yml), [`docs/vps_worker_runbook.md`](./docs/vps_worker_runbook.md) |
+| **Inference Worker** | AWS EC2 `c7i-flex.large` (`ap-southeast-2`, Scale-to-Zero Docker) | [`apps/worker/Dockerfile.production`](./apps/worker/Dockerfile.production), [`docker-compose.prod.yml`](./docker-compose.prod.yml), [`docs/vps_worker_runbook.md`](./docs/vps_worker_runbook.md), [`deploy/aws/`](./deploy/aws/) |
 | **Database & Auth** | Supabase Hosted (`opnkxmvreinffpdhwtpz`) | [`docs/production_schema.sql`](./docs/production_schema.sql), [`scripts/db_preflight.py`](./scripts/db_preflight.py), [`deploy_database.sh`](./deploy_database.sh) |
 | **Disaster Recovery** | Dual-Worker Redundancy & Dead Letter Queue | [`docs/disaster_recovery_runbook.md`](./docs/disaster_recovery_runbook.md), [`scripts/test_failover_recovery.py`](./scripts/test_failover_recovery.py) |
+
+> **On-Demand VM Wake-Up:** To run cost-efficiently on AWS credits, the EC2 worker automatically stops after 30 minutes of idle time ([`idle-shutdown.sh`](./deploy/aws/idle-shutdown.sh)). When a photographer uploads photos or a guest submits selfies while the VM is stopped, a Supabase `public.jobs` webhook (backed by a 10-minute `pg_cron` safety net in [`supabase_wake_safety_net.sql`](./deploy/aws/supabase_wake_safety_net.sql)) invokes AWS Lambda ([`lambda_wake_worker.py`](./deploy/aws/lambda_wake_worker.py)) to boot the worker automatically (~30s–2 min cold-start; `--once` CLI mode is also built in for Trigger.dev portability).
 
 ---
 
