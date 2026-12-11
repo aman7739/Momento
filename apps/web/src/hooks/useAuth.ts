@@ -9,6 +9,8 @@ export function useAuth() {
   const signIn = useAuthStore((s) => s.signIn)
   const signUp = useAuthStore((s) => s.signUp)
   const signOut = useAuthStore((s) => s.signOut)
+  const requestPasswordReset = useAuthStore((s) => s.requestPasswordReset)
+  const updatePassword = useAuthStore((s) => s.updatePassword)
   const clearError = useAuthStore((s) => s.clearError)
 
   return {
@@ -23,6 +25,8 @@ export function useAuth() {
     signIn,
     signUp,
     signOut,
+    requestPasswordReset,
+    updatePassword,
     clearError
   }
 }

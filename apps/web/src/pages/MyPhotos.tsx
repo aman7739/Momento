@@ -609,7 +609,7 @@ export const MyPhotos: React.FC = () => {
               Withdraw Biometric Consent?
             </DialogTitle>
             <DialogDescription>
-              This is a permanent DPDP privacy action. Your facial vector embeddings will be immediately purged, and you will lose access to all matched photos from this event.
+              This is a permanent DPDP privacy action. Only your facial vector embeddings and personal match links will be purged, and you will lose access to your matched gallery here — the photographer&rsquo;s original photos and other guests&rsquo; access remain untouched.
             </DialogDescription>
           </DialogHeader>
 

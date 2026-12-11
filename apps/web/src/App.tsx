@@ -6,6 +6,7 @@ import { AuthGuard } from './components/AuthGuard'
 import { Landing } from './pages/Landing'
 import { Login } from './pages/Login'
 import { Signup } from './pages/Signup'
+import { ResetPassword } from './pages/ResetPassword'
 import { EventList } from './pages/EventList'
 import { CreateEvent } from './pages/CreateEvent'
 import { EventDetail } from './pages/EventDetail'
@@ -38,6 +39,7 @@ export default function App() {
             <Route path="/" element={<Landing />} />
             <Route path="/login" element={<Login />} />
             <Route path="/signup" element={<Signup />} />
+            <Route path="/reset-password" element={<ResetPassword />} />
 
             {/* Photographer Protected Routes */}
             <Route

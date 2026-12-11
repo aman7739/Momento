@@ -24,6 +24,8 @@ interface AuthState {
     role: UserRole
   ) => Promise<AuthResult>
   signOut: () => Promise<void>
+  requestPasswordReset: (email: string) => Promise<{ error: Error | null }>
+  updatePassword: (newPassword: string) => Promise<{ error: Error | null }>
   clearError: () => void
 }
 
@@ -232,6 +234,41 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         // Ignore storage access errors in restricted environments
       }
       set({ user: null, session: null, profile: null, error: null, loading: false })
+    }
+  },
+
+  requestPasswordReset: async (email: string) => {
+    set({ error: null })
+    try {
+      const redirectTo = `${window.location.origin}/reset-password`
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo
+      })
+      if (error) {
+        set({ error: error.message })
+        return { error }
+      }
+      return { error: null }
+    } catch (err: any) {
+      const message = err?.message || 'Failed to send password reset email.'
+      set({ error: message })
+      return { error: err instanceof Error ? err : new Error(message) }
+    }
+  },
+
+  updatePassword: async (newPassword: string) => {
+    set({ error: null })
+    try {
+      const { error } = await supabase.auth.updateUser({ password: newPassword })
+      if (error) {
+        set({ error: error.message })
+        return { error }
+      }
+      return { error: null }
+    } catch (err: any) {
+      const message = err?.message || 'Failed to update password.'
+      set({ error: message })
+      return { error: err instanceof Error ? err : new Error(message) }
     }
   }
 }))

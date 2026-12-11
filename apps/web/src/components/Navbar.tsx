@@ -25,7 +25,7 @@ export const Navbar: React.FC = () => {
   const isActive = (path: string) => location.pathname === path
 
   const navLinkClass = (active: boolean) =>
-    `inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-[13px] font-medium transition-[background-color,color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
+    `inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-[13px] font-medium whitespace-nowrap transition-[background-color,color] duration-150 ease-out focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent ${
       active
         ? 'bg-surface-2 text-text-primary shadow-[inset_0_1px_0_rgba(239,233,222,0.08)]'
         : 'text-text-secondary hover:text-text-primary hover:bg-surface'
@@ -47,7 +47,7 @@ export const Navbar: React.FC = () => {
           </Link>
 
           {user && (
-            <nav className="hidden md:flex items-center gap-1" aria-label="Primary">
+            <nav className="hidden lg:flex items-center gap-1" aria-label="Primary">
               {isPhotographer ? (
                 <>
                   <Link to="/events" className={navLinkClass(isActive('/events'))}>
@@ -112,7 +112,7 @@ export const Navbar: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                className="md:hidden p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
+                className="lg:hidden p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-surface-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent"
                 aria-label={mobileMenuOpen ? 'Close mobile menu' : 'Open mobile menu'}
                 aria-expanded={mobileMenuOpen}
               >
@@ -141,7 +141,7 @@ export const Navbar: React.FC = () => {
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && user && (
-        <div className="md:hidden border-t border-border bg-surface p-4 space-y-2 fade-enter">
+        <div className="lg:hidden border-t border-border bg-surface p-4 space-y-2 fade-enter">
           <div className="flex items-center justify-between pb-3 mb-2 border-b border-border">
             <div className="flex items-center gap-2 text-xs">
               <UserIcon className="w-4 h-4 text-text-muted" strokeWidth={1.5} />

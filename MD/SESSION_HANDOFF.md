@@ -12,8 +12,8 @@
 | **Current Week** | Week 8 Complete + Post-v1.0.0 Production Polish |
 | **Current Day** | Day 56+ (`98a23dd` on `main` + temporary HF drafts untouched until Phase 5) |
 | **Git Tag** | `v1.0.0` / `week-8` (latest HEAD: `98a23dd`) |
-| **Last Completed Task** | **Completed Phase 5 code, docs & cleanup** (on-demand `"Waking up (~1–2 min)..."` notice in `EventDetail.tsx` & `Enroll.tsx` via `useQueuedWakeNotice.ts` + `WorkerWakeNotice.tsx`, removed temporary HF draft files, updated `README.md` with EC2 scale-to-zero note; `298/298` web tests across `38` files, `0` lint/TS errors, `159/159` worker tests, `16/16` security audit, `8/8` release readiness). |
-| **Next Action** | Run the remaining **Phase 5 live browser checks** on `https://momento-e.vercel.app/` (keep a pre-processed sample demo event; verify **Review Queue**, **Withdraw Consent**, **Close/Reopen/Archive Event**, **Audit Log JSON export**, and signed-in `375px` mobile layout). **Phase 6** (Trigger.dev `--once` migration) starts only when remaining credits `< $30` or at Month 4 (~April 2027). |
+| **Last Completed Task** | **Completed Phase 5 UI polish, Forgot Password & live QA** (on-demand `"Waking up (~1–2 min)..."` notice in `EventDetail.tsx` & `Enroll.tsx`, Forgot Password + `/reset-password` flow, `Navbar.tsx` `lg:` responsive fix, clearer Withdraw Consent modal copy, removed HF drafts, updated `README.md`; `300/300` web tests across `39` files, `0` lint/TS errors, `159/159` worker tests, live Photographer & Guest browser QA passed). |
+| **Next Action** | Verify final live **Withdraw Consent** on throwaway `Test_1` + deployed Forgot Password & Navbar on `https://momento-e.vercel.app/` (keeping `Test_5` intact as pre-processed demo event), and check **Supabase Auth → URL Configuration** includes `https://momento-e.vercel.app/reset-password`. **Phase 6** (Trigger.dev `--once`) starts only when remaining credits `< $30` or at Month 4 (~April 2027). |
 | **Blockers** | None (Phases 1–4 + Phase 5 code/docs complete; `.vscode/` kept untracked). |
 
 ---
@@ -24,7 +24,7 @@
 |---|---|---|
 | TypeScript typecheck | `npm --prefix apps/web run typecheck` | ✅ PASS (0 errors) |
 | Lint | `npm --prefix apps/web run lint` | ✅ PASS (0 errors, 0 warnings across `src/**/*.{ts,tsx}`) |
-| Web test suite | `npm --prefix apps/web run test` | ✅ PASS (298/298 passed across 38 test files) |
+| Web test suite | `npm --prefix apps/web run test` | ✅ PASS (300/300 passed across 39 test files) |
 | Vite production build | `npm --prefix apps/web run build` | ✅ PASS (`tsc -b && vite build`, exit 0) |
 | RLS tests | `supabase test db` | ✅ Written (23 pgTAP SQL test suites in `supabase/tests/`) |
 | Worker tests | `python apps/worker/tests/run_tests.py` | ✅ PASS (159/159 tests passed) |
@@ -1904,10 +1904,10 @@
   - ✅ **4.3:** Enabled Lambda Function URL (`https://qyro6c5f24rr2scmfxoqymon7u0faupo.lambda-url.ap-southeast-2.on.aws/`, `Auth type: NONE`); verified `401 unauthorized` without secret and `200 {"action": "started", "previous_state": "stopped"}` with `x-wake-secret`.
   - ✅ **4.4:** Configured Supabase `wake_momento_worker` Database Webhook (`public.jobs` `INSERT`, `POST`, `x-wake-secret` header), stored `momento_wake_secret` in Supabase Vault, enabled `Cron` (`pg_cron`), and scheduled `momento-wake-safety-net` (`*/10 * * * *`, `deploy/aws/supabase_wake_safety_net.sql`) calling `public.wake_worker_if_jobs_queued()`.
   - ✅ **4.5:** Verified full end-to-end `Stopped -> upload photo -> webhook -> Lambda -> EC2 boot -> worker detect -> done` cycle live on `https://momento-e.vercel.app/`: **`27.3s`** cold-start wake (`created_at` to `started_at`), **`31.8s`** total to `done`.
-- **Phase 5 — UI Polish, Pre-Processed Demo, HF Cleanup & Docs (Code/Docs Complete — 2026-12-11; Live Browser Checks Remaining):**
-  - ✅ Added shared `useQueuedWakeNotice` hook (`10s` threshold) + `WorkerWakeNotice` banner in `EventDetail.tsx` and `Enroll.tsx` (with live `Enroll.tsx` status polling), plus `worker_wake_notice.test.tsx` (`298/298` web tests, `0` lint/TS errors, clean `vite build`).
+- **Phase 5 — UI Polish, Pre-Processed Demo, HF Cleanup & Docs (Code/Docs Complete — 2026-12-11):**
+  - ✅ Added shared `useQueuedWakeNotice` hook (`10s` threshold) + `WorkerWakeNotice` banner in `EventDetail.tsx` and `Enroll.tsx` (with live `Enroll.tsx` status polling), Forgot Password + `/reset-password` (`Login.tsx`, `ResetPassword.tsx`, `authStore.ts`), `Navbar.tsx` `lg:` breakpoint fix, clearer Withdraw Consent modal copy (`MyPhotos.tsx`), and unit tests (`300/300` web tests across `39` files, `0` lint/TS errors, clean `vite build`).
   - ✅ Removed temporary HF draft files (`apps/worker/Dockerfile.hf`, `deploy/hf-space/`, `scripts/prepare_hf_space.py`, `.github/workflows/hf-space.yml`) and documented EC2 scale-to-zero wake-up in `README.md`.
-  - ⏭️ Live browser checks remaining on `https://momento-e.vercel.app/`: keep a pre-processed sample demo event; verify **Review Queue**, **Withdraw Consent**, **Close/Reopen/Archive Event**, **Audit Log JSON export**, and signed-in `375px` mobile layout.
+  - ✅ Live browser QA passed on `https://momento-e.vercel.app/` (`0` console errors, `0` failed requests): Photographer **Review Queue** (`Test_5`), **Audit Log JSON export**, **Close/Reopen/Archive** (`Phase5 QA Throwaway`), Guest `/join` / `/enroll` / `/my-photos` + `375x812` mobile; final live **Withdraw Consent** check on `Test_1` (keeping `Test_5` intact) + Supabase Redirect URL check next.
 - **Phase 6 — Trigger.dev Migration (Credit & Calendar Triggered):**
   - Start testing `InsightFace` + `buffalo_l` on **Trigger.dev** (`medium-1x` vs `medium-2x`) using `--once` mode when **remaining credits `< $30` OR at Month 4 (~April 2027)**, whichever comes first.
 
