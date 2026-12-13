@@ -238,7 +238,7 @@ export const MyPhotos: React.FC = () => {
         <div className="flex items-center gap-2.5">
           <ShieldCheck className="w-4 h-4 text-success shrink-0" strokeWidth={1.5} />
           <span>
-            Downloads use short-lived 15-minute signed URLs. Original raw files remain in private encrypted storage.
+            Uploaded originals use 15-minute signed URLs; Drive-linked photos download in full original quality via authenticated proxy.
           </span>
         </div>
         <div className="flex items-center gap-3">

@@ -10,11 +10,19 @@ import {
   Clock,
   Trash2,
   Calendar,
-  Copy
+  Copy,
+  Link2,
+  FolderOpen,
+  RefreshCw,
+  ShieldCheck
 } from 'lucide-react'
 import { useEvent } from '../hooks/useEvent'
 import { UploadDropzone } from '../components/UploadDropzone'
 import { ProgressBar } from '../components/ProgressBar'
+import { Tabs, TabsList, TabsTrigger, TabsContent } from '../components/ui/tabs'
+import { Input } from '../components/ui/input'
+import { WorkerWakeNotice } from '../components/WorkerWakeNotice'
+import { useQueuedWakeNotice } from '../hooks/useQueuedWakeNotice'
 import {
   getBatchSignedUploadUrls,
   uploadToSignedUrl,
@@ -25,6 +33,12 @@ import {
   computeFileSHA256,
   checkExistingEventHashes
 } from '../lib/hash'
+import {
+  extractDriveFolderId,
+  enqueueDriveImport,
+  fetchEventDriveImports
+} from '../lib/drive'
+import type { DriveImportRecord } from '../types/database'
 
 export interface UploadQueueItem {
   id: string
@@ -62,12 +76,104 @@ export const Upload: React.FC = () => {
   const [queue, setQueue] = useState<UploadQueueItem[]>([])
   const [isUploading, setIsUploading] = useState(false)
   const [globalError, setGlobalError] = useState<string | null>(null)
+  const [uploadMode, setUploadMode] = useState<'files' | 'gdrive'>('files')
+  const [driveUrl, setDriveUrl] = useState('')
+  const [includeSubfolders, setIncludeSubfolders] = useState(false)
+  const [isSubmittingDrive, setIsSubmittingDrive] = useState(false)
+  const [driveError, setDriveError] = useState<string | null>(null)
+  const [driveSuccess, setDriveSuccess] = useState<string | null>(null)
+  const [driveImports, setDriveImports] = useState<DriveImportRecord[]>([])
+
+  const loadDriveImports = useCallback(async () => {
+    if (!eventId) return
+    const { imports } = await fetchEventDriveImports(eventId)
+    setDriveImports(imports)
+  }, [eventId])
 
   useEffect(() => {
     if (eventId) {
       fetchEvent(eventId)
+      void loadDriveImports()
     }
-  }, [eventId, fetchEvent])
+  }, [eventId, fetchEvent, loadDriveImports])
+
+  const hasActiveDriveImport = useMemo(
+    () => driveImports.some((imp) => imp.status === 'queued' || imp.status === 'running'),
+    [driveImports]
+  )
+
+  const hasQueuedDriveImport = useMemo(
+    () =>
+      driveImports.some((imp) => imp.status === 'queued') &&
+      !driveImports.some((imp) => imp.status === 'running'),
+    [driveImports]
+  )
+  const showDriveWakeNotice = useQueuedWakeNotice(hasQueuedDriveImport)
+
+  useEffect(() => {
+    if (!eventId || !hasActiveDriveImport) return
+    const timer = window.setInterval(() => {
+      void loadDriveImports()
+    }, 3000)
+    return () => window.clearInterval(timer)
+  }, [eventId, hasActiveDriveImport, loadDriveImports])
+
+  const parsedDriveFolderId = useMemo(
+    () => extractDriveFolderId(driveUrl),
+    [driveUrl]
+  )
+
+  const handleDriveImportSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!eventId) return
+    setDriveError(null)
+    setDriveSuccess(null)
+
+    if (!parsedDriveFolderId) {
+      setDriveError(
+        'Please paste a valid https://drive.google.com/drive/folders/... link.'
+      )
+      return
+    }
+
+    setIsSubmittingDrive(true)
+    const { result, error } = await enqueueDriveImport(
+      eventId,
+      driveUrl,
+      includeSubfolders
+    )
+    setIsSubmittingDrive(false)
+
+    if (error || !result) {
+      setDriveError(error?.message || 'Failed to queue Google Drive import.')
+      return
+    }
+
+    setDriveSuccess(
+      `Drive folder queued (${result.folder_id.slice(0, 10)}…). Momento will map faces and thumbnails automatically.`
+    )
+    setDriveUrl('')
+    await loadDriveImports()
+  }
+
+  const handleResyncDriveImport = async (imp: DriveImportRecord) => {
+    if (!eventId) return
+    setDriveError(null)
+    setDriveSuccess(null)
+    setIsSubmittingDrive(true)
+    const { error } = await enqueueDriveImport(
+      eventId,
+      imp.folder_url,
+      imp.include_subfolders
+    )
+    setIsSubmittingDrive(false)
+    if (error) {
+      setDriveError(error.message)
+      return
+    }
+    setDriveSuccess('Folder re-sync queued. Only new or previously unmapped photos will be processed.')
+    await loadDriveImports()
+  }
 
   const counts = useMemo(() => {
     const total = queue.length
@@ -533,42 +639,332 @@ export const Upload: React.FC = () => {
         </div>
       )}
 
-      {/* Duplicates Summary Banner (Day 11) */}
-      {counts.duplicates > 0 && (
-        <div
-          data-testid="duplicates-summary-banner"
-          className="mb-6 flex items-center justify-between gap-3 p-4 rounded-xl bg-warning/10 border border-warning/30 text-warning text-xs md:text-sm"
-        >
-          <div className="flex items-center gap-2.5">
-            <Copy className="w-4 h-4 shrink-0" />
-            <span>
-              <strong>{counts.duplicates} duplicate photo{counts.duplicates > 1 ? 's' : ''}</strong> skipped — already uploaded to this event.
-            </span>
-          </div>
-          <button
-            type="button"
-            onClick={clearDuplicates}
-            className="px-3 py-1.5 rounded-lg bg-warning/20 hover:bg-warning/30 text-warning font-semibold text-xs transition-colors shrink-0"
-          >
-            Remove Duplicates
-          </button>
-        </div>
-      )}
+      {/* Upload Source Mode Switcher */}
+      <Tabs
+        value={uploadMode}
+        onValueChange={(val) => setUploadMode(val === 'gdrive' ? 'gdrive' : 'files')}
+        className="mb-6"
+      >
+        <TabsList className="mb-6">
+          <TabsTrigger value="files">
+            <UploadIcon className="w-3.5 h-3.5 mr-1.5" />
+            Upload Files
+          </TabsTrigger>
+          <TabsTrigger value="gdrive">
+            <Link2 className="w-3.5 h-3.5 mr-1.5" />
+            Google Drive Link
+          </TabsTrigger>
+        </TabsList>
 
-      {/* Dropzone */}
-      <div className="mb-8">
-        <UploadDropzone
-          onFilesSelected={handleFilesSelected}
-          onFilesRejected={(rejected) => {
-            const msgs = rejected.map((r) => r.reason).join(' ')
-            setGlobalError(msgs)
-          }}
-          disabled={isUploading}
-        />
-      </div>
+        <TabsContent value="files" className="mt-0">
+          {/* Duplicates Summary Banner (Day 11) */}
+          {counts.duplicates > 0 && (
+            <div
+              data-testid="duplicates-summary-banner"
+              className="mb-6 flex items-center justify-between gap-3 p-4 rounded-xl bg-warning/10 border border-warning/30 text-warning text-xs md:text-sm"
+            >
+              <div className="flex items-center gap-2.5">
+                <Copy className="w-4 h-4 shrink-0" />
+                <span>
+                  <strong>{counts.duplicates} duplicate photo{counts.duplicates > 1 ? 's' : ''}</strong> skipped — already uploaded to this event.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={clearDuplicates}
+                className="px-3 py-1.5 rounded-lg bg-warning/20 hover:bg-warning/30 text-warning font-semibold text-xs transition-colors shrink-0"
+              >
+                Remove Duplicates
+              </button>
+            </div>
+          )}
+
+          {/* Dropzone */}
+          <div className="mb-8">
+            <UploadDropzone
+              onFilesSelected={handleFilesSelected}
+              onFilesRejected={(rejected) => {
+                const msgs = rejected.map((r) => r.reason).join(' ')
+                setGlobalError(msgs)
+              }}
+              disabled={isUploading}
+            />
+          </div>
+        </TabsContent>
+
+        <TabsContent value="gdrive" className="mt-0">
+          <div className="bg-surface border border-border rounded-2xl p-6 mb-8 space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-border/80">
+              <div>
+                <h2 className="text-base font-semibold text-text-primary flex items-center gap-2">
+                  <FolderOpen className="w-4 h-4 text-accent" />
+                  Link a Shareable Google Drive Folder
+                </h2>
+                <p className="text-xs text-text-secondary mt-1">
+                  Originals stay in your Google Drive with zero Supabase original storage. Guests download untouched full-resolution photos via Momento&rsquo;s authenticated proxy.
+                </p>
+              </div>
+              <span className="text-[11px] font-mono text-success bg-success/10 border border-success/30 px-2.5 py-1 rounded-lg shrink-0 self-start">
+                0 MB originals storage
+              </span>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-surface-2 border border-border text-xs text-text-secondary flex items-start gap-2.5">
+              <ShieldCheck className="w-4 h-4 text-accent shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="text-text-primary font-medium">
+                  Required Drive Folder Sharing: &ldquo;Anyone with the link &rarr; Viewer&rdquo;
+                </p>
+                <p>
+                  Supports JPEG, PNG, and WebP up to 50 MB per photo (max 500 images per import). Raw Drive file IDs are kept server-side and never exposed to browsers.
+                </p>
+              </div>
+            </div>
+
+            {driveError && (
+              <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-danger/10 border border-danger/30 text-danger text-xs">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{driveError}</span>
+              </div>
+            )}
+
+            {driveSuccess && (
+              <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-success/10 border border-success/30 text-success text-xs">
+                <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{driveSuccess}</span>
+              </div>
+            )}
+
+            <form onSubmit={handleDriveImportSubmit} className="space-y-4">
+              <div>
+                <label
+                  htmlFor="drive-folder-url"
+                  className="block text-xs font-medium text-text-primary mb-1.5"
+                >
+                  Google Drive Folder URL
+                </label>
+                <Input
+                  id="drive-folder-url"
+                  type="url"
+                  value={driveUrl}
+                  onChange={(e) => setDriveUrl(e.target.value)}
+                  placeholder="https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz?usp=sharing"
+                  disabled={isSubmittingDrive}
+                  required
+                />
+                {driveUrl.trim().length > 0 && !parsedDriveFolderId && (
+                  <p className="text-[11px] text-danger mt-1">
+                    Enter a valid https://drive.google.com/drive/folders/... URL.
+                  </p>
+                )}
+              </div>
+
+              <label
+                htmlFor="drive-include-subfolders"
+                className="flex items-center gap-2.5 text-xs text-text-secondary cursor-pointer select-none"
+              >
+                <input
+                  id="drive-include-subfolders"
+                  type="checkbox"
+                  checked={includeSubfolders}
+                  onChange={(e) => setIncludeSubfolders(e.target.checked)}
+                  disabled={isSubmittingDrive}
+                  className="w-4 h-4 rounded border-border accent-accent"
+                />
+                <span>Include nested subfolders inside this Drive folder (default: off)</span>
+              </label>
+
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={isSubmittingDrive || !parsedDriveFolderId}
+                  className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-[10px] text-xs font-medium transition-[background-color,color] duration-150 ease-out cursor-pointer ${
+                    isSubmittingDrive || !parsedDriveFolderId
+                      ? 'opacity-50 cursor-not-allowed bg-surface-2 text-text-muted border border-border'
+                      : 'bg-accent hover:bg-accent-hover text-accent-ink'
+                  }`}
+                >
+                  {isSubmittingDrive ? (
+                    <>
+                      <div className="w-3.5 h-3.5 border-2 border-accent-ink border-t-transparent rounded-full animate-spin" />
+                      Queuing Drive Import...
+                    </>
+                  ) : (
+                    <>
+                      <Link2 className="w-3.5 h-3.5" />
+                      Import &amp; Map Photos
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
+
+            {showDriveWakeNotice && (
+              <WorkerWakeNotice message="Waking up (~1–2 min) — the EC2 ML worker is booting on demand and will begin mapping your Google Drive folder automatically." />
+            )}
+
+            {driveImports.length > 0 && (
+              <div className="pt-4 border-t border-border/80 space-y-4">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted font-mono">
+                    Drive Import Jobs ({driveImports.length})
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => void loadDriveImports()}
+                    className="inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary cursor-pointer"
+                  >
+                    <RefreshCw className="w-3.5 h-3.5" />
+                    Refresh
+                  </button>
+                </div>
+
+                <div className="space-y-3">
+                  {driveImports.map((imp) => {
+                    const handled =
+                      imp.processed_count +
+                      imp.already_imported_count +
+                      imp.unsupported_format_count +
+                      imp.oversized_count +
+                      imp.failed_count
+                    const pct =
+                      imp.total_found > 0
+                        ? Math.min(100, Math.round((handled / imp.total_found) * 100))
+                        : imp.status === 'done'
+                        ? 100
+                        : 0
+
+                    return (
+                      <div
+                        key={imp.id}
+                        data-testid={`drive-import-card-${imp.id}`}
+                        className="p-4 rounded-xl bg-surface-2 border border-border space-y-3"
+                      >
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="text-xs font-mono text-text-primary truncate">
+                              Folder: {imp.folder_id}
+                              {imp.include_subfolders ? ' (+ subfolders)' : ''}
+                            </p>
+                            <p className="text-[11px] text-text-muted">
+                              Started {new Date(imp.created_at).toLocaleString()}
+                            </p>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <span
+                              className={`text-[11px] font-mono px-2.5 py-0.5 rounded-full border ${
+                                imp.status === 'done'
+                                  ? 'text-success bg-success/10 border-success/30'
+                                  : imp.status === 'failed'
+                                  ? 'text-danger bg-danger/10 border-danger/30'
+                                  : 'text-accent bg-accent/10 border-accent/30'
+                              }`}
+                            >
+                              {imp.status.toUpperCase()}
+                            </span>
+
+                            {(imp.status === 'done' || imp.status === 'failed') && (
+                              <button
+                                type="button"
+                                onClick={() => void handleResyncDriveImport(imp)}
+                                disabled={isSubmittingDrive}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-surface border border-border text-[11px] text-text-primary hover:border-accent transition-colors cursor-pointer"
+                              >
+                                <RefreshCw className="w-3 h-3" />
+                                Re-sync
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {imp.total_found > 0 && (
+                          <ProgressBar
+                            progress={pct}
+                            label={`${handled} / ${imp.total_found} files evaluated`}
+                            status={
+                              imp.status === 'done'
+                                ? 'success'
+                                : imp.status === 'failed'
+                                ? 'error'
+                                : 'uploading'
+                            }
+                            size="sm"
+                          />
+                        )}
+
+                        {/* 5-bucket outcome summary (never silently skips) */}
+                        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[11px] font-mono">
+                          <div className="p-2 rounded-lg bg-surface border border-border">
+                            <span className="text-text-muted block">Processed</span>
+                            <strong className="text-success text-sm tabular-nums">
+                              {imp.processed_count}
+                            </strong>
+                          </div>
+                          <div className="p-2 rounded-lg bg-surface border border-border">
+                            <span className="text-text-muted block">Already imported</span>
+                            <strong className="text-text-primary text-sm tabular-nums">
+                              {imp.already_imported_count}
+                            </strong>
+                          </div>
+                          <div className="p-2 rounded-lg bg-surface border border-border">
+                            <span className="text-text-muted block">Unsupported</span>
+                            <strong className="text-warning text-sm tabular-nums">
+                              {imp.unsupported_format_count}
+                            </strong>
+                          </div>
+                          <div className="p-2 rounded-lg bg-surface border border-border">
+                            <span className="text-text-muted block">Over 50 MB</span>
+                            <strong className="text-warning text-sm tabular-nums">
+                              {imp.oversized_count}
+                            </strong>
+                          </div>
+                          <div className="p-2 rounded-lg bg-surface border border-border">
+                            <span className="text-text-muted block">Failed</span>
+                            <strong className="text-danger text-sm tabular-nums">
+                              {imp.failed_count}
+                            </strong>
+                          </div>
+                        </div>
+
+                        {imp.error && (
+                          <p className="text-xs text-danger bg-danger/10 border border-danger/25 rounded-lg px-3 py-2">
+                            {imp.error}
+                          </p>
+                        )}
+
+                        {Array.isArray(imp.skipped_files) && imp.skipped_files.length > 0 && (
+                          <details className="text-xs">
+                            <summary className="cursor-pointer text-text-secondary hover:text-text-primary font-medium">
+                              View skipped / failed details ({imp.skipped_files.length})
+                            </summary>
+                            <ul className="mt-2 max-h-40 overflow-y-auto space-y-1 bg-surface border border-border rounded-lg p-2.5">
+                              {imp.skipped_files.map((item, idx) => (
+                                <li
+                                  key={`${item.name}-${idx}`}
+                                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 text-[11px] border-b border-border/50 last:border-0 pb-1 last:pb-0"
+                                >
+                                  <span className="font-mono text-text-primary truncate">
+                                    {item.name}
+                                  </span>
+                                  <span className="text-text-muted">{item.reason}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </details>
+                        )}
+                      </div>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
+        </TabsContent>
+      </Tabs>
 
       {/* Queue Section */}
-      {queue.length > 0 && (
+      {uploadMode === 'files' && queue.length > 0 && (
         <div className="bg-surface border border-border rounded-2xl p-6 shadow-sm">
           {/* Queue Action Bar */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-border/80">

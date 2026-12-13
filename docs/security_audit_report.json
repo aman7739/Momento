@@ -144,7 +144,7 @@
           "id": "STRIDE-02",
           "title": "Automated pgTAP Security & Isolation Test Suites (>=23 suites)",
           "passed": true,
-          "details": "Found 23 pgTAP test suites in supabase/tests/"
+          "details": "Found 24 pgTAP test suites in supabase/tests/"
         }
       ]
     }

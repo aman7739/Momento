@@ -143,7 +143,7 @@ export function useMatches(initialEventId?: string) {
   )
 
   /**
-   * Requests a 15-minute signed original URL and triggers browser download.
+   * Requests a 15-minute signed original URL (or authenticated Drive proxy URL) and triggers browser download.
    */
   const downloadPhoto = useCallback(async (photoId: string): Promise<string | null> => {
     setDownloadingPhotoId(photoId)
@@ -154,12 +154,20 @@ export function useMatches(initialEventId?: string) {
       if (dlErr) throw dlErr
       if (!data?.original_url) throw new Error('No download URL returned')
 
-      await triggerBrowserDownload(data.original_url, `momento_${photoId.slice(0, 8)}.jpg`)
+      await triggerBrowserDownload(
+        data.original_url,
+        data.filename || `momento_${photoId.slice(0, 8)}.jpg`,
+        {
+          requiresAuthHeader: Boolean(data.requires_auth_header),
+          requireImageResponse: data.source_type === 'gdrive'
+        }
+      )
 
       return data.original_url
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to download photo:', err)
-      setError(err.message || 'Failed to prepare download URL')
+      const message = err instanceof Error ? err.message : 'Failed to prepare download URL'
+      setError(message)
       return null
     } finally {
       setDownloadingPhotoId(null)

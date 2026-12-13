@@ -13,6 +13,7 @@ from app.processor import detection_processor, PhotoDetectionProcessor
 from app.enrollment import enrollment_processor, GuestEnrollmentProcessor
 from app.matching import matching_engine, MatchingEngine
 from app.cleanup import cleanup_processor, EventCleanupProcessor
+from app.drive_processor import drive_import_processor, DriveImportProcessor
 from app.metrics import worker_metrics
 from app.activity import activity_tracker, ActivityTracker
 from app.logger import get_logger
@@ -28,6 +29,7 @@ class WorkerDaemon:
         enroll_proc: Optional[GuestEnrollmentProcessor] = None,
         match_proc: Optional[MatchingEngine] = None,
         cleanup_proc: Optional[EventCleanupProcessor] = None,
+        drive_proc: Optional[DriveImportProcessor] = None,
         tracker: Optional[ActivityTracker] = None
     ):
         self.engine = engine or job_engine
@@ -35,6 +37,7 @@ class WorkerDaemon:
         self.enroll_processor = enroll_proc or enrollment_processor
         self.matching_engine = match_proc or matching_engine
         self.cleanup_processor = cleanup_proc or cleanup_processor
+        self.drive_processor = drive_proc or drive_import_processor
         self.tracker = tracker or activity_tracker
 
         self.is_running: bool = False
@@ -80,6 +83,8 @@ class WorkerDaemon:
                             self.matching_engine.process_match_job(job)
                         elif job_type == "cleanup":
                             self.cleanup_processor.process_cleanup_job(job)
+                        elif job_type == "import_drive":
+                            self.drive_processor.process_drive_import_job(job)
                         else:
                             logger.warning("unknown_job_type_received", job_id=job_id, job_type=job_type)
                             self.engine.fail_job(job_id, f"Unsupported job type: {job_type}")

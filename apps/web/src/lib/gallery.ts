@@ -1,10 +1,12 @@
 import { supabase } from './supabase'
 import { getSignedDownloadUrl, STORAGE_BUCKETS } from './storage'
+import { getDriveProxyDownloadUrl } from './drive'
 import type {
   GetMyPhotosResult,
   MyPhotoItem,
   PhotoDownloadAccessResult,
   PhotoDownloadUrlResult,
+  PhotoSourceType,
   ReportNotMeResult,
   SubmitInquiryResult
 } from '../types/database'
@@ -36,6 +38,8 @@ export async function fetchMyPhotos(
         photo_id: string
         storage_path: string
         thumbnail_path: string
+        source_type?: PhotoSourceType
+        external_filename?: string | null
         status: 'auto' | 'accepted'
         created_at: string
         photo_created_at?: string
@@ -77,6 +81,8 @@ export async function fetchMyPhotos(
           thumbnail_path: p.thumbnail_path,
           thumbnail_url: url || p.thumbnail_path,
           thumbnail_expires_at: expiryTimestamp,
+          source_type: p.source_type,
+          external_filename: p.external_filename,
           status: p.status,
           created_at: p.created_at,
           photo_created_at: p.photo_created_at,
@@ -118,7 +124,27 @@ export async function getPhotoDownloadUrl(
     if (accessError) throw accessError
 
     const access = accessData as PhotoDownloadAccessResult
-    if (!access.allowed || !access.storage_path) {
+    if (!access.allowed) {
+      throw new Error(access.error || 'Access to photo download denied')
+    }
+
+    const expiryTimestamp = new Date(Date.now() + SIGNED_URL_EXPIRY_SECONDS * 1000).toISOString()
+
+    if (access.source_type === 'gdrive') {
+      return {
+        data: {
+          photo_id: photoId,
+          original_url: getDriveProxyDownloadUrl(photoId),
+          expires_at: expiryTimestamp,
+          source_type: 'gdrive',
+          filename: access.external_filename || `momento_${photoId.slice(0, 8)}.jpg`,
+          requires_auth_header: true
+        },
+        error: null
+      }
+    }
+
+    if (!access.storage_path) {
       throw new Error(access.error || 'Access to photo download denied')
     }
 
@@ -132,13 +158,14 @@ export async function getPhotoDownloadUrl(
       throw signError || new Error('Failed to generate signed download URL')
     }
 
-    const expiryTimestamp = new Date(Date.now() + SIGNED_URL_EXPIRY_SECONDS * 1000).toISOString()
-
     return {
       data: {
         photo_id: photoId,
         original_url: url,
-        expires_at: expiryTimestamp
+        expires_at: expiryTimestamp,
+        source_type: 'upload',
+        filename: `momento_${photoId.slice(0, 8)}.jpg`,
+        requires_auth_header: false
       },
       error: null
     }
@@ -172,36 +199,107 @@ export async function reportMatchNotMe(
   }
 }
 
+export interface DownloadOptions {
+  requiresAuthHeader?: boolean
+  authToken?: string | null
+  requireImageResponse?: boolean
+}
+
+export async function getActiveSessionAccessToken(): Promise<string | null> {
+  try {
+    if (typeof supabase.auth?.getSession !== 'function') return null
+    const { data } = await supabase.auth.getSession()
+    return data?.session?.access_token ?? null
+  } catch {
+    return null
+  }
+}
+
 /**
  * Downloads a remote image URL locally via a same-origin Blob when possible,
  * preventing cross-origin popup blocking or inline tab navigation after async awaits.
+ * Supports authenticated Edge Function proxy downloads for Drive-backed originals.
  */
-export async function triggerBrowserDownload(url: string, filename: string): Promise<void> {
+export async function triggerBrowserDownload(
+  url: string,
+  filename: string,
+  options?: DownloadOptions
+): Promise<void> {
   if (typeof document === 'undefined') return
+
+  const needsAuth = Boolean(options?.requiresAuthHeader)
+  let authToken = options?.authToken ?? null
+  if (needsAuth && !authToken) {
+    authToken = await getActiveSessionAccessToken()
+  }
 
   if (
     typeof fetch === 'function' &&
-    typeof URL !== 'undefined' &&
-    typeof URL.createObjectURL === 'function'
+    (needsAuth || (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'))
   ) {
     try {
-      const response = await fetch(url)
-      if (response.ok) {
-        const blob = await response.blob()
-        const blobUrl = URL.createObjectURL(blob)
-        const a = document.createElement('a')
-        a.href = blobUrl
-        a.download = filename
-        a.style.display = 'none'
-        document.body.appendChild(a)
-        a.click()
-        document.body.removeChild(a)
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 10000)
-        return
+      const headers: Record<string, string> = {}
+      if (needsAuth && authToken) {
+        headers['Authorization'] = `Bearer ${authToken}`
       }
-    } catch {
-      // Fall through to signed attachment URL fallback
+      const response = await fetch(url, needsAuth ? { headers } : undefined)
+
+      if (!response.ok) {
+        let parsedError: { error_code?: string; message?: string } | null = null
+        try {
+          parsedError = (await response.json()) as { error_code?: string; message?: string }
+        } catch {
+          parsedError = null
+        }
+
+        if (
+          response.status === 410 ||
+          parsedError?.error_code === 'DRIVE_ORIGINAL_UNAVAILABLE'
+        ) {
+          throw new Error(
+            parsedError?.message ||
+              'Original file is no longer accessible on Google Drive (the photographer may have deleted or unshared it).'
+          )
+        }
+        throw new Error(
+          parsedError?.message || `Download failed with HTTP ${response.status}`
+        )
+      }
+
+      const contentType = (response.headers?.get?.('content-type') || '').toLowerCase()
+      if (
+        (needsAuth || options?.requireImageResponse) &&
+        contentType &&
+        !contentType.startsWith('image/')
+      ) {
+        throw new Error('Download returned unexpected non-image content instead of the original photo.')
+      }
+
+      const blob = await response.blob()
+      if (blob.size === 0) {
+        throw new Error('Downloaded photo was empty (0 bytes).')
+      }
+
+      const blobUrl = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = blobUrl
+      a.download = filename
+      a.style.display = 'none'
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 10000)
+      return
+    } catch (err: unknown) {
+      if (needsAuth || options?.requireImageResponse) {
+        throw err instanceof Error ? err : new Error(String(err))
+      }
+      // Fall through to signed attachment URL fallback for standard Supabase Storage URLs
     }
+  }
+
+  if (needsAuth) {
+    throw new Error('Authenticated browser download failed.')
   }
 
   const separator = url.includes('?') ? '&' : '?'
@@ -218,7 +316,7 @@ export async function triggerBrowserDownload(url: string, filename: string): Pro
 }
 
 /**
- * Downloads a batch of matched photos using 15-minute signed URLs.
+ * Downloads a batch of matched photos using 15-minute signed URLs or authenticated Drive proxy.
  * Sequential execution with brief inter-download pause avoids browser throttling.
  */
 export async function downloadBatchPhotos(
@@ -228,6 +326,7 @@ export async function downloadBatchPhotos(
   let successful = 0
   let failed = 0
   const total = photoIds.length
+  let cachedToken: string | null | undefined
 
   for (let i = 0; i < total; i++) {
     const photoId = photoIds[i]
@@ -238,7 +337,18 @@ export async function downloadBatchPhotos(
       if (error || !data?.original_url) {
         failed++
       } else {
-        await triggerBrowserDownload(data.original_url, `momento_${photoId.slice(0, 8)}.jpg`)
+        if (data.requires_auth_header && cachedToken === undefined) {
+          cachedToken = await getActiveSessionAccessToken()
+        }
+        await triggerBrowserDownload(
+          data.original_url,
+          data.filename || `momento_${photoId.slice(0, 8)}.jpg`,
+          {
+            requiresAuthHeader: Boolean(data.requires_auth_header),
+            authToken: cachedToken ?? null,
+            requireImageResponse: data.source_type === 'gdrive'
+          }
+        )
         successful++
       }
     } catch {

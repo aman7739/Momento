@@ -2,7 +2,8 @@
 Job Claim Engine and Lifecycle Manager for FaceFind Worker (Day 16 / C-ENG-04 / FM-002)
 Uses FOR UPDATE SKIP LOCKED via Postgres RPCs for concurrency-safe background processing.
 """
-from typing import List, Dict, Any, Optional
+from typing import List, Dict, Any, Optional, Set
+import uuid
 from app.config import settings
 from app.logger import get_logger
 
@@ -18,9 +19,11 @@ class JobEngine:
     def __init__(self, supabase_client: Optional[Any] = None):
         self.supabase = supabase_client
         self._mock_jobs_queue: List[Dict[str, Any]] = []
+        self._mock_photos: List[Dict[str, Any]] = []
         self._mock_faces: List[Dict[str, Any]] = []
         self._mock_enrollment_embeddings: List[Dict[str, Any]] = []
         self._mock_matches: List[Dict[str, Any]] = []
+        self._mock_drive_imports: Dict[str, Dict[str, Any]] = {}
 
     def get_client(self) -> Any:
         if self.supabase is not None:
@@ -103,7 +106,7 @@ class JobEngine:
 
     def save_photo_faces(
         self,
-        job_id: str,
+        job_id: Optional[str],
         photo_id: str,
         event_id: str,
         faces: List[Dict[str, Any]],
@@ -143,11 +146,17 @@ class JobEngine:
             })
 
         # Complete job in mock queue and store mock photo metadata
-        for job in self._mock_jobs_queue:
-            if job.get("id") == job_id:
-                job["status"] = "done"
+        if job_id:
+            for job in self._mock_jobs_queue:
+                if job.get("id") == job_id:
+                    job["status"] = "done"
+                    if thumbnail_path:
+                        job["thumbnail_path"] = thumbnail_path
+        for ph in self._mock_photos:
+            if ph.get("id") == photo_id:
+                ph["processing_status"] = "done"
                 if thumbnail_path:
-                    job["thumbnail_path"] = thumbnail_path
+                    ph["thumbnail_path"] = thumbnail_path
 
         return {
             "success": True,
@@ -446,6 +455,221 @@ class JobEngine:
                 job["status"] = "queued"
                 reclaimed += 1
         return reclaimed
+
+    def touch_job_heartbeat(self, job_id: str) -> bool:
+        """Updates heartbeat_at on a running job so long-running Drive imports are not reclaimed."""
+        client = self.get_client()
+        if client is not None:
+            try:
+                res = client.rpc("touch_job_heartbeat", {"p_job_id": job_id}).execute()
+                return bool(res.data)
+            except Exception as e:
+                logger.warning("touch_job_heartbeat_failed", job_id=job_id, error=str(e))
+                return False
+        for job in self._mock_jobs_queue:
+            if job.get("id") == job_id and job.get("status") == "running":
+                job["heartbeat_touched"] = True
+                return True
+        return True
+
+    def get_existing_drive_file_ids(self, event_id: str) -> Set[str]:
+        """Returns already-imported Google Drive external_file_id values for an event."""
+        client = self.get_client()
+        if client is not None:
+            try:
+                res = client.rpc("get_existing_drive_file_ids", {"p_event_id": event_id}).execute()
+                return set(res.data or [])
+            except Exception as e:
+                logger.warning("get_existing_drive_file_ids_failed", event_id=event_id, error=str(e))
+                return set()
+        return {
+            str(p["external_file_id"])
+            for p in self._mock_photos
+            if p.get("event_id") == event_id and p.get("external_file_id")
+        }
+
+    def register_drive_photo(
+        self,
+        event_id: str,
+        external_file_id: str,
+        external_filename: str,
+        external_mime_type: str,
+        sha256_hash: str,
+        width: Optional[int] = None,
+        height: Optional[int] = None,
+    ) -> Dict[str, Any]:
+        """Registers a Drive-backed photo row with dual deduplication (external_file_id + sha256_hash)."""
+        client = self.get_client()
+        if client is not None:
+            res = client.rpc(
+                "register_drive_photo",
+                {
+                    "p_event_id": event_id,
+                    "p_external_file_id": external_file_id,
+                    "p_external_filename": external_filename,
+                    "p_external_mime_type": external_mime_type,
+                    "p_sha256_hash": sha256_hash,
+                    "p_width": width,
+                    "p_height": height,
+                },
+            ).execute()
+            return res.data or {"success": True, "duplicate": False}
+
+        norm_hash = sha256_hash.lower().strip()
+        for existing in self._mock_photos:
+            if existing.get("event_id") == event_id and (
+                existing.get("external_file_id") == external_file_id
+                or existing.get("sha256_hash") == norm_hash
+            ):
+                return {
+                    "success": True,
+                    "duplicate": True,
+                    "reason": "already_imported",
+                    "photo_id": existing.get("id"),
+                }
+
+        photo_id = str(uuid.uuid4())
+        self._mock_photos.append(
+            {
+                "id": photo_id,
+                "event_id": event_id,
+                "storage_path": f"gdrive/{event_id}/{photo_id}",
+                "source_type": "gdrive",
+                "external_file_id": external_file_id,
+                "external_filename": external_filename,
+                "external_mime_type": external_mime_type,
+                "sha256_hash": norm_hash,
+                "width": width,
+                "height": height,
+                "processing_status": "processing",
+            }
+        )
+        return {"success": True, "duplicate": False, "photo_id": photo_id}
+
+    def update_drive_import_progress(
+        self,
+        import_id: str,
+        status: str,
+        total_found: Optional[int] = None,
+        processed_count: Optional[int] = None,
+        already_imported_count: Optional[int] = None,
+        unsupported_format_count: Optional[int] = None,
+        oversized_count: Optional[int] = None,
+        failed_count: Optional[int] = None,
+        skipped_files: Optional[List[Dict[str, Any]]] = None,
+        error: Optional[str] = None,
+    ) -> bool:
+        """Updates drive_imports progress counters and classified skip reasons."""
+        client = self.get_client()
+        if client is not None:
+            try:
+                res = client.rpc(
+                    "update_drive_import_progress",
+                    {
+                        "p_import_id": import_id,
+                        "p_status": status,
+                        "p_total_found": total_found,
+                        "p_processed_count": processed_count,
+                        "p_already_imported_count": already_imported_count,
+                        "p_unsupported_format_count": unsupported_format_count,
+                        "p_oversized_count": oversized_count,
+                        "p_failed_count": failed_count,
+                        "p_skipped_files": skipped_files[:50] if skipped_files is not None else None,
+                        "p_error": error,
+                    },
+                ).execute()
+                return bool(res.data)
+            except Exception as e:
+                logger.warning("update_drive_import_progress_failed", import_id=import_id, error=str(e))
+                return False
+
+        record = self._mock_drive_imports.setdefault(import_id, {"id": import_id})
+        record["status"] = status
+        if total_found is not None:
+            record["total_found"] = total_found
+        if processed_count is not None:
+            record["processed_count"] = processed_count
+        if already_imported_count is not None:
+            record["already_imported_count"] = already_imported_count
+        if unsupported_format_count is not None:
+            record["unsupported_format_count"] = unsupported_format_count
+        if oversized_count is not None:
+            record["oversized_count"] = oversized_count
+        if failed_count is not None:
+            record["failed_count"] = failed_count
+        if skipped_files is not None:
+            record["skipped_files"] = skipped_files[:50]
+        record["error"] = error
+        return True
+
+    def match_photo_against_enrollments(
+        self,
+        photo_id: str,
+        event_id: str,
+        auto_threshold: float = 0.44,
+        review_threshold: float = 0.35,
+    ) -> Dict[str, Any]:
+        """Matches a newly processed photo's faces against all active enrolled guests in the event."""
+        client = self.get_client()
+        if client is not None:
+            try:
+                res = client.rpc(
+                    "match_photo_against_enrollments",
+                    {
+                        "p_photo_id": photo_id,
+                        "p_event_id": event_id,
+                        "p_auto_threshold": auto_threshold,
+                        "p_review_threshold": review_threshold,
+                    },
+                ).execute()
+                return res.data or {"success": True, "photo_id": photo_id, "matches_count": 0}
+            except Exception as e:
+                logger.warning("match_photo_against_enrollments_failed", photo_id=photo_id, error=str(e))
+                return {"success": False, "photo_id": photo_id, "error": str(e)}
+
+        photo_faces = [
+            f for f in self._mock_faces
+            if f.get("photo_id") == photo_id and f.get("event_id") == event_id and f.get("matchable", True)
+        ]
+        by_enrollment: Dict[str, List[List[float]]] = {}
+        for emb in self._mock_enrollment_embeddings:
+            if emb.get("event_id") == event_id:
+                enr_id = str(emb.get("enrollment_id") or "")
+                vec = emb.get("embedding") or []
+                if enr_id and vec:
+                    by_enrollment.setdefault(enr_id, []).append(vec)
+
+        matched = 0
+        for enr_id, refs in by_enrollment.items():
+            best_sim = -1.0
+            best_face = None
+            for face in photo_faces:
+                f_vec = face.get("embedding") or []
+                for g_vec in refs:
+                    dot = sum(a * b for a, b in zip(f_vec, g_vec))
+                    sim = max(0.0, min(1.0, dot))
+                    if sim > best_sim:
+                        best_sim = sim
+                        best_face = face
+            if best_face is not None and best_sim >= review_threshold:
+                status = "auto" if best_sim >= auto_threshold else "review"
+                self._mock_matches = [
+                    m for m in self._mock_matches
+                    if not (m.get("enrollment_id") == enr_id and m.get("photo_id") == photo_id)
+                ]
+                self._mock_matches.append(
+                    {
+                        "enrollment_id": enr_id,
+                        "photo_id": photo_id,
+                        "face_id": best_face.get("id", "face-mock"),
+                        "event_id": event_id,
+                        "similarity": round(best_sim, 4),
+                        "status": status,
+                        "source": "automatic",
+                    }
+                )
+                matched += 1
+        return {"success": True, "photo_id": photo_id, "event_id": event_id, "matches_count": matched}
 
     def enqueue_mock_job(self, job_dict: Dict[str, Any]):
         """Helper for testing and local development simulation"""

@@ -5,7 +5,8 @@ export type MemberStatus = 'pending' | 'active' | 'revoked' | 'left';
 export type PhotoProcStatus = 'uploaded' | 'queued' | 'processing' | 'done' | 'failed';
 export type MatchStatus = 'auto' | 'review' | 'accepted' | 'rejected';
 export type MatchSource = 'automatic' | 'photographer' | 'guest_report';
-export type JobType = 'detect' | 'enroll' | 'match' | 'cleanup';
+export type JobType = 'detect' | 'enroll' | 'match' | 'cleanup' | 'import_drive';
+export type PhotoSourceType = 'upload' | 'gdrive';
 export type JobStatus = 'queued' | 'running' | 'done' | 'failed';
 export type EnrollmentStatus = 'pending' | 'complete' | 'failed' | 'withdrawn';
 
@@ -78,13 +79,59 @@ export interface JoinAttempt {
 export interface Photo {
   id: string;
   event_id: string;
-  storage_path: string;       // originals/{event_id}/{photo_id}.{ext}
+  storage_path: string;       // originals/{event_id}/{photo_id}.{ext} or gdrive/{event_id}/{photo_id}
   thumbnail_path: string | null; // thumbs/{event_id}/{photo_id}.webp
+  source_type?: PhotoSourceType;
+  external_filename?: string | null;
+  external_mime_type?: string | null;
   sha256_hash: string;        // hex — used for deduplication
   width: number | null;
   height: number | null;
   processing_status: PhotoProcStatus;
   created_at: string;
+}
+
+export type DriveSkippedCategory =
+  | 'already_imported'
+  | 'unsupported_format'
+  | 'oversized'
+  | 'failed';
+
+export interface DriveImportSkippedItem {
+  name: string;
+  reason: string;
+  category: DriveSkippedCategory;
+  size_bytes?: number;
+}
+
+export interface DriveImportRecord {
+  id: string;
+  event_id: string;
+  folder_id: string;
+  folder_url: string;
+  include_subfolders: boolean;
+  status: JobStatus;
+  total_found: number;
+  processed_count: number;
+  already_imported_count: number;
+  unsupported_format_count: number;
+  oversized_count: number;
+  failed_count: number;
+  skipped_files: DriveImportSkippedItem[];
+  error: string | null;
+  job_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface EnqueueDriveImportResult {
+  success: boolean;
+  import_id: string;
+  job_id: string;
+  event_id: string;
+  folder_id: string;
+  include_subfolders: boolean;
+  status: JobStatus;
 }
 
 export interface JobPayload {
@@ -258,6 +305,8 @@ export interface MyPhotoItem {
   thumbnail_path: string;
   thumbnail_url?: string;
   thumbnail_expires_at?: string;
+  source_type?: PhotoSourceType;
+  external_filename?: string | null;
   status: 'auto' | 'accepted';
   created_at: string;
   photo_created_at?: string;
@@ -277,6 +326,9 @@ export interface PhotoDownloadAccessResult {
   photo_id: string;
   event_id?: string;
   storage_path: string | null;
+  source_type?: PhotoSourceType | null;
+  external_filename?: string | null;
+  external_mime_type?: string | null;
   allowed: boolean;
   error?: string;
 }
@@ -285,6 +337,9 @@ export interface PhotoDownloadUrlResult {
   photo_id: string;
   original_url: string;
   expires_at: string;
+  source_type?: PhotoSourceType;
+  filename?: string;
+  requires_auth_header?: boolean;
 }
 
 export interface ReportNotMeResult {

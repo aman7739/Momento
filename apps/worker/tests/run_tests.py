@@ -3846,10 +3846,250 @@ def run_tests():
     assert "/var/lib/momento:/data" in p3_compose_txt
     print("  [PASS] Phase 3 Compose: stop_grace_period=90s and /var/lib/momento:/data mount verified")
 
+    # =========================================================================
+    # GOOGLE DRIVE FOLDER LINKING & ZERO-DOWNGRADE DOWNLOADS (ADR-009)
+    # =========================================================================
+    import hashlib as drive_hashlib
+    import io as drive_io
+    from app.drive import (
+        HAS_PIL as DRIVE_HAS_PIL,
+        DriveAccessError,
+        DriveDownloadError,
+        DriveFileMetadata,
+        DriveListResult,
+        DriveOversizedError,
+        DriveSkippedItem,
+        VerifiedDriveImage,
+        parse_drive_folder_id,
+        verify_downloaded_image,
+    )
+    from app.drive_processor import DriveImportProcessor
+
+    # Test 160: parse_drive_folder_id strict allowlist & SSRF rejection
+    print("Test 160: Verifying Google Drive folder URL parsing & SSRF rejection...")
+    assert parse_drive_folder_id("https://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz?usp=sharing") == "1AbCdEfGhIjKlMnOpQrStUvWxYz"
+    assert parse_drive_folder_id("https://drive.google.com/drive/u/0/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz") == "1AbCdEfGhIjKlMnOpQrStUvWxYz"
+    assert parse_drive_folder_id("https://drive.google.com/open?id=1AbCdEfGhIjKlMnOpQrStUvWxYz") == "1AbCdEfGhIjKlMnOpQrStUvWxYz"
+    for bad_url in [
+        "",
+        "http://drive.google.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz",
+        "https://169.254.169.254/latest/meta-data/",
+        "https://evil.example.com/drive/folders/1AbCdEfGhIjKlMnOpQrStUvWxYz",
+        "https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/view",
+    ]:
+        try:
+            parse_drive_folder_id(bad_url)
+            assert False, f"Expected ValueError for URL: {bad_url}"
+        except ValueError:
+            pass
+    print("  [PASS] Drive URL parser: Valid folder URLs accepted; SSRF & non-folder URLs rejected")
+
+    # Test 161: verify_downloaded_image integrity, format, 50MB cap & authoritative SHA-256
+    print("Test 161: Verifying Drive downloaded image validation & authoritative SHA-256...")
+    if DRIVE_HAS_PIL:
+        from PIL import Image as DrivePILImage
+        img_buf = drive_io.BytesIO()
+        DrivePILImage.new("RGB", (320, 240), color=(180, 120, 90)).save(img_buf, format="JPEG", quality=92)
+        valid_jpeg_bytes = img_buf.getvalue()
+        img_buf2 = drive_io.BytesIO()
+        DrivePILImage.new("RGB", (400, 400), color=(40, 160, 200)).save(img_buf2, format="PNG")
+        valid_png_bytes = img_buf2.getvalue()
+    else:
+        valid_jpeg_bytes = (
+            b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x01\x00`\x00`\x00\x00"
+            b"\xff\xdb\x00C\x00\x08\x06\x06\x07\x06\x05\x08\x07\x07\x07\t\t\x08\n\x0c\x14\r\x0c\x0b\x0b\x0c\x19\x12\x13\x0f"
+            b"\xff\xc0\x00\x0b\x08\x00\x01\x00\x01\x01\x01\x11\x00\xff\xd9"
+        )
+        valid_png_bytes = b"\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x01\x90\x00\x00\x01\x90\x08\x02\x00\x00\x00"
+
+    v_mime, v_w, v_h, v_sha = verify_downloaded_image(
+        raw_bytes=valid_jpeg_bytes,
+        declared_mime="image/jpeg",
+        filename="IMG_1042.JPG",
+        file_id="drive-f1",
+        max_bytes=52428800,
+    )
+    assert v_mime == "image/jpeg"
+    if DRIVE_HAS_PIL:
+        assert (v_w, v_h) == (320, 240)
+    assert v_sha == drive_hashlib.sha256(valid_jpeg_bytes).hexdigest()
+
+    bad_cases = [
+        (b"", DriveDownloadError),
+        (b"<html><body>Virus scan warning</body></html>", DriveDownloadError),
+        (b"\xff\xd8\xff" + b"0" * 100, DriveOversizedError),
+    ]
+    if DRIVE_HAS_PIL:
+        bad_cases.append((b"\xff\xd8\xff\xe0corrupt-truncated", DriveDownloadError))
+    for bad_payload, exc_type in bad_cases:
+        cap = 50 if exc_type is DriveOversizedError else 52428800
+        try:
+            verify_downloaded_image(bad_payload, "image/jpeg", "bad.jpg", "f-bad", cap)
+            assert False, f"Expected {exc_type.__name__}"
+        except exc_type:
+            pass
+    print("  [PASS] Image verification: Valid JPEG decoded, HTML/corrupt/oversized payloads rejected")
+
+    # Test 162: DriveImportProcessor 5-bucket outcomes, zero originals storage & guest matching
+    print("Test 162: Verifying DriveImportProcessor 5-bucket reporting, thumbs-only storage & matching...")
+
+    class MockDriveClient:
+        def __init__(self):
+            self.downloaded_ids = []
+
+        def list_folder_images(self, folder_id, include_subfolders=False, max_files=500):
+            return DriveListResult(
+                accepted=[
+                    DriveFileMetadata(file_id="df-existing-1", name="Already.jpg", mime_type="image/jpeg", size_bytes=1024),
+                    DriveFileMetadata(file_id="df-new-1", name="Gala_01.jpg", mime_type="image/jpeg", size_bytes=len(valid_jpeg_bytes)),
+                    DriveFileMetadata(file_id="df-new-2", name="Gala_02.png", mime_type="image/png", size_bytes=len(valid_png_bytes)),
+                    DriveFileMetadata(file_id="df-fail-1", name="Unshared.jpg", mime_type="image/jpeg", size_bytes=2048),
+                ],
+                unsupported=[
+                    DriveSkippedItem(name="DSC_001.CR2", reason="Unsupported format", category="unsupported_format", file_id="df-raw-1", size_bytes=25000000),
+                ],
+                oversized=[
+                    DriveSkippedItem(name="Panorama_Huge.png", reason="Exceeded 50 MB limit", category="oversized", file_id="df-big-1", size_bytes=60000000),
+                ],
+                total_scanned=6,
+            )
+
+        def download_and_verify_image(self, file_meta):
+            self.downloaded_ids.append(file_meta.file_id)
+            if file_meta.file_id == "df-fail-1":
+                raise DriveDownloadError("HTTP 403 unavailable")
+            data = valid_jpeg_bytes if file_meta.file_id == "df-new-1" else valid_png_bytes
+            mime = "image/jpeg" if file_meta.file_id == "df-new-1" else "image/png"
+            w, h = (320, 240) if file_meta.file_id == "df-new-1" else (400, 400)
+            return VerifiedDriveImage(
+                file_id=file_meta.file_id,
+                filename=file_meta.name,
+                mime_type=mime,
+                image_bytes=data,
+                sha256_hash=drive_hashlib.sha256(data).hexdigest(),
+                width=w,
+                height=h,
+            )
+
+    drive_engine = JobEngine(supabase_client=None)
+    drive_storage = StorageService(supabase_client=None)
+    mock_drive_client = MockDriveClient()
+    drive_proc = DriveImportProcessor(engine=drive_engine, storage=drive_storage, drive_client=mock_drive_client)
+
+    # Seed an already-imported photo and an enrolled guest vector
+    drive_engine.register_drive_photo(
+        event_id="evt-drive-1",
+        external_file_id="df-existing-1",
+        external_filename="Already.jpg",
+        external_mime_type="image/jpeg",
+        sha256_hash="0" * 64,
+    )
+    guest_vec = [1.0 / (512 ** 0.5)] * 512
+    drive_engine._mock_enrollment_embeddings.append({
+        "enrollment_id": "enr-drive-1",
+        "event_id": "evt-drive-1",
+        "embedding": guest_vec,
+    })
+    mock_app.set_mock_faces([MockFace(bbox=[10, 10, 110, 110], det_score=0.96, embedding=guest_vec)])
+
+    drive_job = {
+        "id": "job-drive-1",
+        "event_id": "evt-drive-1",
+        "type": "import_drive",
+        "status": "running",
+        "payload": {
+            "type": "import_drive",
+            "event_id": "evt-drive-1",
+            "import_id": "imp-drive-1",
+            "folder_id": "1AbCdEfGhIjKlMnOpQrStUvWxYz",
+            "include_subfolders": False,
+        },
+    }
+    drive_engine._mock_jobs_queue.append(drive_job)
+    res_162 = drive_proc.process_drive_import_job(drive_job)
+    assert res_162["success"] is True
+    assert res_162["processed_count"] == 2
+    assert res_162["already_imported_count"] == 1
+    assert res_162["unsupported_format_count"] == 1
+    assert res_162["oversized_count"] == 1
+    assert res_162["failed_count"] == 1
+    assert "df-existing-1" not in mock_drive_client.downloaded_ids, "Already-imported Drive file must be skipped before download"
+    assert drive_job["status"] == "done"
+    assert drive_job.get("heartbeat_touched") is True
+    # Confirm thumbs uploaded and zero originals stored in mock storage
+    thumb_keys = [k for k in drive_storage._mock_storage.keys() if k.startswith("thumbs/evt-drive-1/")]
+    orig_keys = [k for k in drive_storage._mock_storage.keys() if k.startswith("originals/evt-drive-1/")]
+    assert len(thumb_keys) == 2
+    assert len(orig_keys) == 0, "Zero originals must be written to Supabase Storage for Drive photos"
+    assert len(drive_engine._mock_matches) == 2, "Newly mapped Drive photos must match already-enrolled guests"
+    print("  [PASS] DriveImportProcessor: 5 outcome buckets, zero originals storage, heartbeat, and guest matching verified")
+
+    # Test 163: Dual deduplication catches same byte SHA-256 under a different Drive file ID
+    print("Test 163: Verifying dual deduplication (external_file_id + authoritative SHA-256)...")
+    dup_by_sha = drive_engine.register_drive_photo(
+        event_id="evt-drive-1",
+        external_file_id="df-brand-new-id",
+        external_filename="Copy_of_Gala_01.jpg",
+        external_mime_type="image/jpeg",
+        sha256_hash=drive_hashlib.sha256(valid_jpeg_bytes).hexdigest(),
+    )
+    assert dup_by_sha["duplicate"] is True
+    print("  [PASS] Dual deduplication: Identical image bytes under new Drive file ID skipped")
+
+    # Test 164: WorkerDaemon.run_once routes 'import_drive' jobs cleanly
+    print("Test 164: Verifying WorkerDaemon routing for import_drive jobs...")
+    daemon_drive = WorkerDaemon(engine=drive_engine, drive_proc=drive_proc)
+    drive_engine.enqueue_mock_job({
+        "id": "job-drive-route",
+        "event_id": "evt-drive-1",
+        "type": "import_drive",
+        "status": "queued",
+        "attempts": 0,
+        "payload": {
+            "type": "import_drive",
+            "event_id": "evt-drive-1",
+            "import_id": "imp-drive-route",
+            "folder_id": "1AbCdEfGhIjKlMnOpQrStUvWxYz",
+            "include_subfolders": False,
+        },
+    })
+    assert daemon_drive.run_once(batch_size=1) == 1
+    assert drive_engine._mock_drive_imports["imp-drive-route"]["status"] == "done"
+    print("  [PASS] WorkerDaemon: import_drive job claimed, routed, and completed")
+
+    # Test 165: Private/inaccessible Drive folder triggers fail_job & updates drive_imports status
+    print("Test 165: Verifying private Drive folder error handling & retry backoff...")
+    class FailingDriveClient:
+        def list_folder_images(self, folder_id, include_subfolders=False, max_files=500):
+            raise DriveAccessError("Folder is private; set sharing to Anyone with the link (Viewer)")
+
+    fail_drive_proc = DriveImportProcessor(engine=drive_engine, storage=drive_storage, drive_client=FailingDriveClient())
+    fail_job_obj = {
+        "id": "job-drive-fail",
+        "event_id": "evt-drive-1",
+        "type": "import_drive",
+        "status": "running",
+        "attempts": 1,
+        "payload": {
+            "type": "import_drive",
+            "event_id": "evt-drive-1",
+            "import_id": "imp-drive-fail",
+            "folder_id": "1PrivateFolderId123456",
+            "include_subfolders": False,
+        },
+    }
+    drive_engine._mock_jobs_queue.append(fail_job_obj)
+    res_165 = fail_drive_proc.process_drive_import_job(fail_job_obj)
+    assert res_165["success"] is False
+    assert "private" in res_165["error"].lower()
+    assert drive_engine._mock_drive_imports["imp-drive-fail"]["status"] == "queued"
+    assert "private" in drive_engine._mock_drive_imports["imp-drive-fail"]["error"].lower()
+    print("  [PASS] Private Drive folder: Recorded error & scheduled retry backoff cleanly")
+
     mock_app.reset_mock_faces()
 
     print("\n" + "=" * 60)
-    print("ALL 159 WORKER TESTS PASSED (0 failures) — PHASE 3 READY")
+    print("ALL 165 WORKER TESTS PASSED (0 failures) — DRIVE LINKING READY")
     print("=" * 60)
 
 

@@ -33,6 +33,11 @@ try:
         WORKER_DATA_DIR: str = "/data"
         WORKER_IN_FLIGHT_HEARTBEAT_SECONDS: float = 60.0
 
+        # Google Drive Shareable Folder Import (ADR-009, server-side only)
+        GOOGLE_DRIVE_API_KEY: str = ""
+        DRIVE_IMPORT_MAX_FILES: int = 500
+        DRIVE_IMPORT_MAX_FILE_BYTES: int = 52428800
+
         model_config = SettingsConfigDict(
             env_file=".env",
             env_file_encoding="utf-8",
@@ -70,6 +75,10 @@ except ImportError:
         WORKER_AUTO_START_POLLING: bool = os.getenv("WORKER_AUTO_START_POLLING", "true").lower() in ("true", "1", "yes")
         WORKER_DATA_DIR: str = os.getenv("WORKER_DATA_DIR", "/data")
         WORKER_IN_FLIGHT_HEARTBEAT_SECONDS: float = float(os.getenv("WORKER_IN_FLIGHT_HEARTBEAT_SECONDS", "60.0"))
+
+        GOOGLE_DRIVE_API_KEY: str = os.getenv("GOOGLE_DRIVE_API_KEY", "")
+        DRIVE_IMPORT_MAX_FILES: int = int(os.getenv("DRIVE_IMPORT_MAX_FILES", "500"))
+        DRIVE_IMPORT_MAX_FILE_BYTES: int = int(os.getenv("DRIVE_IMPORT_MAX_FILE_BYTES", "52428800"))
 
     settings = FallbackSettings()  # type: ignore
 

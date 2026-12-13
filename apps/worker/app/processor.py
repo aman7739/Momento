@@ -10,6 +10,7 @@ from app.detection import detect_and_embed
 from app.imaging import apply_exif_orientation, generate_thumbnail
 from app.storage import storage_service, StorageService
 from app.jobs import job_engine, JobEngine
+from app.matching import get_active_thresholds
 from app.metrics import worker_metrics
 from app.logger import get_logger
 
@@ -92,6 +93,15 @@ class PhotoDetectionProcessor:
                 event_id=event_id,
                 faces=faces_payload,
                 thumbnail_path=thumbnail_full_path
+            )
+
+            # 7. Match newly detected faces against any already-enrolled guests in the event
+            auto_thresh, review_thresh, _ = get_active_thresholds()
+            self.engine.match_photo_against_enrollments(
+                photo_id=photo_id,
+                event_id=event_id,
+                auto_threshold=auto_thresh,
+                review_threshold=review_thresh,
             )
 
             matchable_count = sum(1 for f in detected_faces if f.matchable)

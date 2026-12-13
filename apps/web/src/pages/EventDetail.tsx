@@ -34,6 +34,8 @@ import {
   DialogFooter
 } from '../components/ui/dialog'
 import { fetchReviewQueueCount } from '../lib/moderation'
+import { fetchEventDriveImports } from '../lib/drive'
+import type { DriveImportRecord } from '../types/database'
 import { AuditLogViewer } from '../components/AuditLogViewer'
 import { ExpiryNoticeBanner } from '../components/ExpiryNoticeBanner'
 import { EventInviteShareCard } from '../components/EventInviteShareCard'
@@ -64,6 +66,7 @@ export const EventDetail: React.FC = () => {
   const [actionLoading, setActionLoading] = useState<string | null>(null)
   const [activeTab, setActiveTab] = useState('members')
   const [reviewCount, setReviewCount] = useState<number>(0)
+  const [driveImports, setDriveImports] = useState<DriveImportRecord[]>([])
 
   // Event Lifecycle Dialog States (Day 31)
   const [closeDialogOpen, setCloseDialogOpen] = useState(false)
@@ -81,23 +84,33 @@ export const EventDetail: React.FC = () => {
       fetchEventMembers(id)
       fetchPhotoStats(id)
       fetchReviewQueueCount(id).then(({ count }) => setReviewCount(count))
+      fetchEventDriveImports(id).then(({ imports }) => setDriveImports(imports))
     }
   }, [id, fetchEvent, fetchEventMembers, fetchPhotoStats])
 
+  const hasActiveDriveImport = useMemo(
+    () => driveImports.some((imp) => imp.status === 'queued' || imp.status === 'running'),
+    [driveImports]
+  )
+
   // Real-time photo processing polling when jobs are in pipeline (Day 20)
   useEffect(() => {
-    if (!id || !photoStats) return
-    const inPipeline = (photoStats.queued || 0) + (photoStats.processing || 0) + (photoStats.uploaded || 0)
-    if (inPipeline > 0) {
+    if (!id) return
+    const inPipeline =
+      (photoStats?.queued || 0) + (photoStats?.processing || 0) + (photoStats?.uploaded || 0)
+    if (inPipeline > 0 || hasActiveDriveImport) {
       const timer = setInterval(() => {
         fetchPhotoStats(id)
+        fetchEventDriveImports(id).then(({ imports }) => setDriveImports(imports))
       }, 3000)
       return () => clearInterval(timer)
     }
-  }, [id, photoStats, fetchPhotoStats])
+  }, [id, photoStats, hasActiveDriveImport, fetchPhotoStats])
 
   const isWaitingForWorker =
-    (photoStats?.queued ?? 0) > 0 && (photoStats?.processing ?? 0) === 0
+    ((photoStats?.queued ?? 0) > 0 && (photoStats?.processing ?? 0) === 0) ||
+    (driveImports.some((imp) => imp.status === 'queued') &&
+      !driveImports.some((imp) => imp.status === 'running'))
   const showWorkerWakeNotice = useQueuedWakeNotice(isWaitingForWorker)
 
   const handleApprove = async (memberId: string) => {
@@ -704,7 +717,7 @@ export const EventDetail: React.FC = () => {
                   Bulk Photo Pipeline
                 </h3>
                 <p className="text-xs text-text-muted mt-0.5">
-                  High-speed upload queue with browser SHA-256 deduplication and 4-concurrency cap.
+                  High-speed file upload queue or zero-storage Google Drive folder linking with SHA-256 deduplication.
                 </p>
               </div>
 
@@ -805,6 +818,25 @@ export const EventDetail: React.FC = () => {
                 <p className="text-[11px] text-text-muted mt-1">Enforced per C-PERF-01</p>
               </div>
             </div>
+
+            {driveImports.length > 0 && (
+              <div className="mt-4 p-4 rounded-xl bg-surface-2 border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                <div>
+                  <span className="font-mono text-[11px] text-text-muted uppercase block">
+                    Google Drive Folder Sync
+                  </span>
+                  <span className="text-text-primary font-medium">
+                    Latest import ({driveImports[0]?.status.toUpperCase()}):{' '}
+                    {driveImports[0]?.processed_count ?? 0} processed &middot;{' '}
+                    {driveImports[0]?.already_imported_count ?? 0} already imported &middot;{' '}
+                    {(driveImports[0]?.unsupported_format_count ?? 0) + (driveImports[0]?.oversized_count ?? 0)} skipped
+                  </span>
+                </div>
+                <Button variant="outline" size="sm" asChild>
+                  <Link to={`/events/${currentEvent.id}/upload`}>Manage Drive Sync</Link>
+                </Button>
+              </div>
+            )}
           </Card>
         </TabsContent>
 
