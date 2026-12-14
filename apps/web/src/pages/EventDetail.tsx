@@ -657,10 +657,10 @@ export const EventDetail: React.FC = () => {
                             <div className="flex items-center justify-end gap-2">
                               <Button
                                 size="sm"
-                                variant="default"
+                                variant="success"
                                 disabled={actionLoading === member.id}
                                 onClick={() => handleApprove(member.id)}
-                                className="h-8 text-xs bg-success hover:bg-emerald-600 text-white"
+                                className="h-8 text-xs"
                               >
                                 <Check className="w-3.5 h-3.5 mr-1" />
                                 Approve
