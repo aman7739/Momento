@@ -3861,8 +3861,10 @@ def run_tests():
         DriveSkippedItem,
         VerifiedDriveImage,
         parse_drive_folder_id,
+        resolve_drive_mime,
         verify_downloaded_image,
     )
+    from app.imaging import is_camera_raw_bytes
     from app.drive_processor import DriveImportProcessor
 
     # Test 160: parse_drive_folder_id strict allowlist & SSRF rejection
@@ -3946,7 +3948,7 @@ def run_tests():
                     DriveFileMetadata(file_id="df-fail-1", name="Unshared.jpg", mime_type="image/jpeg", size_bytes=2048),
                 ],
                 unsupported=[
-                    DriveSkippedItem(name="DSC_001.CR2", reason="Unsupported format", category="unsupported_format", file_id="df-raw-1", size_bytes=25000000),
+                    DriveSkippedItem(name="Event_Highlights.mp4", reason="Unsupported format", category="unsupported_format", file_id="df-vid-1", size_bytes=25000000),
                 ],
                 oversized=[
                     DriveSkippedItem(name="Panorama_Huge.png", reason="Exceeded 50 MB limit", category="oversized", file_id="df-big-1", size_bytes=60000000),
@@ -4088,8 +4090,100 @@ def run_tests():
 
     mock_app.reset_mock_faces()
 
+    # =========================================================================
+    # IPHONE HEIC/HEIF & CAMERA RAW SUPPORT (ADR-010)
+    # =========================================================================
+
+    # Test 166: Drive MIME resolution for HEIC/HEIF & Camera RAW + non-image rejection
+    print("Test 166: Verifying Drive MIME resolution for HEIC/HEIF & Camera RAW formats...")
+    assert resolve_drive_mime("image/heic", "IMG_1001.HEIC") == "image/heic"
+    assert resolve_drive_mime("image/heif", "IMG_1002.heif") == "image/heif"
+    assert resolve_drive_mime("application/octet-stream", "IMG_1003.HEIC") == "image/heic"
+    assert resolve_drive_mime("image/x-canon-cr2", "DSC_001.CR2") == "image/x-canon-cr2"
+    assert resolve_drive_mime("image/tiff", "DSC_002.NEF") == "image/x-nikon-nef"
+    assert resolve_drive_mime("application/octet-stream", "DSC_003.ARW") == "image/x-sony-arw"
+    assert resolve_drive_mime("image/tiff", "IMG_004.DNG") == "image/x-adobe-dng"
+    assert resolve_drive_mime("application/octet-stream", "DSC_005.CR3") == "image/x-canon-cr3"
+    # Videos, GIFs, PDFs, Google Docs remain cleanly skipped
+    for unsupported_mime, unsupported_name in [
+        ("video/mp4", "ceremony.mp4"),
+        ("video/quicktime", "dance.mov"),
+        ("image/gif", "reaction.gif"),
+        ("application/pdf", "schedule.pdf"),
+        ("application/vnd.google-apps.document", "Notes"),
+    ]:
+        assert resolve_drive_mime(unsupported_mime, unsupported_name) is None, (
+            f"{unsupported_name} ({unsupported_mime}) must stay unsupported"
+        )
+    print("  [PASS] Drive MIME resolver: HEIC/HEIF & Camera RAW accepted; videos, GIFs, PDFs, Docs skipped")
+
+    # Test 167: Magic-byte & RAW container validation + untouched authoritative SHA-256
+    print("Test 167: Verifying HEIC/HEIF & Camera RAW container magic bytes and SHA-256 verification...")
+    heic_header = b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00heicmif1"
+    cr3_header = b"\x00\x00\x00\x18ftypcrx \x00\x00\x00\x00crx isom"
+    cr2_header = b"II*\x00\x10\x00\x00\x00CR\x02\x00\x10\x00\x00\x00"
+    nef_header = b"MM\x00*\x00\x00\x00\x08\x00\x01\x00\xfe\x00\x04\x00\x01"
+    raf_header = b"FUJIFILMCCD-RAW 0201\x00\x00\x00\x00"
+    orf_header = b"IIRO\x08\x00\x00\x00\x00\x00\x00\x00"
+    rw2_header = b"IIU\x00\x18\x00\x00\x00\x00\x00\x00\x00"
+
+    assert is_camera_raw_bytes(cr3_header, filename="shot.CR3") is True
+    assert is_camera_raw_bytes(cr2_header, filename="shot.CR2") is True
+    assert is_camera_raw_bytes(nef_header, filename="shot.NEF", mime_type="image/tiff") is True
+    assert is_camera_raw_bytes(raf_header, filename="shot.RAF") is True
+    assert is_camera_raw_bytes(orf_header, filename="shot.ORF") is True
+    assert is_camera_raw_bytes(rw2_header, filename="shot.RW2") is True
+    assert is_camera_raw_bytes(heic_header, filename="shot.HEIC") is False
+    assert is_camera_raw_bytes(b"%PDF-1.7\n", filename="doc.pdf") is False
+
+    from app.imaging import HAS_HEIF, HAS_RAWPY
+    from app.drive import _detect_magic_mime
+
+    assert _detect_magic_mime(heic_header, declared_mime="image/heic", filename="IMG_1001.HEIC") == "image/heic"
+    assert _detect_magic_mime(cr3_header, declared_mime="application/octet-stream", filename="IMG.CR3") == "image/x-canon-cr3"
+    assert _detect_magic_mime(cr2_header, declared_mime="image/x-canon-cr2", filename="DSC_001.CR2") == "image/x-canon-cr2"
+    assert _detect_magic_mime(nef_header, declared_mime="image/tiff", filename="DSC_002.NEF") == "image/x-nikon-nef"
+
+    if HAS_HEIF and DRIVE_HAS_PIL:
+        from PIL import Image as HeifPILImage
+        heic_buf = drive_io.BytesIO()
+        HeifPILImage.new("RGB", (96, 64), color=(120, 140, 160)).save(heic_buf, format="HEIF")
+        real_heic_bytes = heic_buf.getvalue()
+        heic_mime, h_w, h_h, heic_sha = verify_downloaded_image(
+            raw_bytes=real_heic_bytes,
+            declared_mime="image/heic",
+            filename="IMG_REAL.HEIC",
+            file_id="drive-heic-real",
+            max_bytes=52428800,
+        )
+        assert heic_mime == "image/heic"
+        assert (h_w, h_h) == (96, 64)
+        assert heic_sha == drive_hashlib.sha256(real_heic_bytes).hexdigest()
+    else:
+        heic_mime, _, _, heic_sha = verify_downloaded_image(
+            raw_bytes=heic_header,
+            declared_mime="image/heic",
+            filename="IMG_1001.HEIC",
+            file_id="drive-heic-1",
+            max_bytes=52428800,
+        )
+        assert heic_mime == "image/heic"
+        assert heic_sha == drive_hashlib.sha256(heic_header).hexdigest()
+
+    if not HAS_RAWPY:
+        cr2_mime, _, _, cr2_sha = verify_downloaded_image(
+            raw_bytes=cr2_header,
+            declared_mime="image/x-canon-cr2",
+            filename="DSC_001.CR2",
+            file_id="drive-cr2-1",
+            max_bytes=52428800,
+        )
+        assert cr2_mime == "image/x-canon-cr2"
+        assert cr2_sha == drive_hashlib.sha256(cr2_header).hexdigest()
+    print("  [PASS] HEIC/HEIF & Camera RAW signatures, container guards, and authoritative SHA-256 verified")
+
     print("\n" + "=" * 60)
-    print("ALL 165 WORKER TESTS PASSED (0 failures) — DRIVE LINKING READY")
+    print("ALL 167 WORKER TESTS PASSED (0 failures) — DRIVE + HEIC/RAW READY")
     print("=" * 60)
 
 

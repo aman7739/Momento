@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import {
   isSupportedImageExtension,
+  inferImageContentType,
   uploadToSignedUrl,
   getBatchSignedUploadUrls,
   SUPPORTED_IMAGE_EXTENSIONS
@@ -13,12 +14,46 @@ describe('Upload Edge Cases & Failure Recovery (Day 13 / FAILURE.md / C-SEC-04 /
   })
 
   describe('Non-Images & Invalid Format Handling', () => {
-    it('supports all canonical image formats: JPEG, JPG, PNG, WEBP', () => {
-      expect(SUPPORTED_IMAGE_EXTENSIONS).toEqual(['jpg', 'jpeg', 'png', 'webp'])
+    it('supports canonical web images, iPhone HEIC/HEIF, and Camera RAW formats', () => {
+      expect(SUPPORTED_IMAGE_EXTENSIONS).toEqual([
+        'jpg',
+        'jpeg',
+        'png',
+        'webp',
+        'heic',
+        'heif',
+        'cr2',
+        'cr3',
+        'nef',
+        'arw',
+        'dng',
+        'raf',
+        'orf',
+        'rw2',
+        'pef',
+        'srw'
+      ])
       expect(isSupportedImageExtension('ceremony.jpg')).toBe(true)
       expect(isSupportedImageExtension('portrait.jpeg')).toBe(true)
       expect(isSupportedImageExtension('stage.png')).toBe(true)
       expect(isSupportedImageExtension('banner.webp')).toBe(true)
+      expect(isSupportedImageExtension('iphone.heic')).toBe(true)
+      expect(isSupportedImageExtension('iphone.heif')).toBe(true)
+      expect(isSupportedImageExtension('canon.CR2')).toBe(true)
+      expect(isSupportedImageExtension('canon.CR3')).toBe(true)
+      expect(isSupportedImageExtension('nikon.NEF')).toBe(true)
+      expect(isSupportedImageExtension('sony.ARW')).toBe(true)
+      expect(isSupportedImageExtension('raw.DNG')).toBe(true)
+    })
+
+    it('infers canonical MIME types for HEIC and Camera RAW when browser File.type is empty', () => {
+      const cr2 = new File(['raw'], 'IMG_001.CR2', { type: '' })
+      const heic = new File(['heic'], 'IMG_002.heic', { type: 'application/octet-stream' })
+      const nef = new File(['nef'], 'DSC_003.NEF', { type: 'image/tiff' })
+
+      expect(inferImageContentType(cr2)).toBe('image/x-canon-cr2')
+      expect(inferImageContentType(heic)).toBe('image/heic')
+      expect(inferImageContentType(nef)).toBe('image/x-nikon-nef')
     })
 
     it('handles uppercase and mixed-case valid extensions', () => {

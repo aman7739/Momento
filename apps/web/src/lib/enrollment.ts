@@ -9,7 +9,15 @@ import type {
 export const MIN_SELFIES = 3
 export const MAX_SELFIES = 7
 export const MAX_SELFIE_FILE_SIZE = 15 * 1024 * 1024 // 15 MB cap per C-PERF-03 / bucket config
-export const ALLOWED_SELFIE_TYPES = ['image/jpeg', 'image/png', 'image/webp'] as const
+export const ALLOWED_SELFIE_TYPES = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'image/heif',
+  'image/heic-sequence',
+  'image/heif-sequence'
+] as const
 export const DEFAULT_NOTICE_VERSION = '1.0'
 
 export interface SelfieValidationError {
@@ -34,12 +42,12 @@ export function validateSelfieFile(file: File): { valid: boolean; error: string 
   }
 
   const isMimeValid = ALLOWED_SELFIE_TYPES.includes(file.type as (typeof ALLOWED_SELFIE_TYPES)[number])
-  const extensionMatch = file.name.toLowerCase().match(/\.(jpe?g|png|webp)$/)
+  const extensionMatch = file.name.toLowerCase().match(/\.(jpe?g|png|webp|heic|heif)$/)
 
   if (!isMimeValid && !extensionMatch) {
     return {
       valid: false,
-      error: `File "${file.name}" is not a supported format. Please upload JPEG, PNG, or WebP.`
+      error: `File "${file.name}" is not a supported format. Please upload JPEG, PNG, WebP, or HEIC.`
     }
   }
 
@@ -103,14 +111,24 @@ export async function uploadSelfieFiles(
       if (!file) continue
 
       const ext = file.name.split('.').pop()?.toLowerCase() || 'jpg'
-      const cleanExt = ['jpeg', 'png', 'webp'].includes(ext) ? (ext === 'jpeg' ? 'jpg' : ext) : 'jpg'
+      const cleanExt = ['jpeg', 'png', 'webp', 'heic', 'heif'].includes(ext)
+        ? ext === 'jpeg'
+          ? 'jpg'
+          : ext
+        : 'jpg'
       const storagePath = `${eventId}/${userId}/${i + 1}.${cleanExt}`
+      const contentType =
+        file.type && file.type !== 'application/octet-stream'
+          ? file.type
+          : cleanExt === 'jpg'
+          ? 'image/jpeg'
+          : `image/${cleanExt}`
 
       const { path, error } = await uploadImageFile(
         STORAGE_BUCKETS.SELFIES,
         storagePath,
         file,
-        file.type || `image/${cleanExt}`
+        contentType
       )
 
       if (error) {

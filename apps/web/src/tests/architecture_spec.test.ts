@@ -50,11 +50,31 @@ describe('Day 54: System Architecture, Database Contracts & API Spec Audit', () 
 
   describe('Contract 2: Upload Constraints & File Extension Whitelist (C-SEC-04)', () => {
     it('validates supported image extensions whitelist', () => {
-      expect(SUPPORTED_IMAGE_EXTENSIONS).toEqual(['jpg', 'jpeg', 'png', 'webp'])
+      expect(SUPPORTED_IMAGE_EXTENSIONS).toEqual([
+        'jpg',
+        'jpeg',
+        'png',
+        'webp',
+        'heic',
+        'heif',
+        'cr2',
+        'cr3',
+        'nef',
+        'arw',
+        'dng',
+        'raf',
+        'orf',
+        'rw2',
+        'pef',
+        'srw'
+      ])
       expect(isSupportedImageExtension('photo.jpg')).toBe(true)
       expect(isSupportedImageExtension('photo.JPEG')).toBe(true)
       expect(isSupportedImageExtension('portrait.png')).toBe(true)
       expect(isSupportedImageExtension('avatar.webp')).toBe(true)
+      expect(isSupportedImageExtension('iphone.HEIC')).toBe(true)
+      expect(isSupportedImageExtension('raw.CR2')).toBe(true)
+      expect(isSupportedImageExtension('sony.ARW')).toBe(true)
 
       // Malicious or unsupported extensions strictly rejected
       expect(isSupportedImageExtension('script.js')).toBe(false)

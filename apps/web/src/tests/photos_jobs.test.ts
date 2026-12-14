@@ -55,12 +55,31 @@ describe('Photos & Jobs Data Models & Upload Pipeline (Day 9 / C-SEC-04 / C-PERF
   })
 
   describe('File Extension Validation', () => {
-    it('supports only jpg, jpeg, png, webp', () => {
-      expect(SUPPORTED_IMAGE_EXTENSIONS).toEqual(['jpg', 'jpeg', 'png', 'webp'])
+    it('supports jpg, jpeg, png, webp, HEIC/HEIF, and Camera RAW extensions', () => {
+      expect(SUPPORTED_IMAGE_EXTENSIONS).toEqual([
+        'jpg',
+        'jpeg',
+        'png',
+        'webp',
+        'heic',
+        'heif',
+        'cr2',
+        'cr3',
+        'nef',
+        'arw',
+        'dng',
+        'raf',
+        'orf',
+        'rw2',
+        'pef',
+        'srw'
+      ])
       expect(isSupportedImageExtension('photo.jpg')).toBe(true)
       expect(isSupportedImageExtension('photo.JPEG')).toBe(true)
       expect(isSupportedImageExtension('image.png')).toBe(true)
       expect(isSupportedImageExtension('graphic.webp')).toBe(true)
+      expect(isSupportedImageExtension('IMG_1234.HEIC')).toBe(true)
+      expect(isSupportedImageExtension('DSC_0001.NEF')).toBe(true)
     })
 
     it('rejects unsupported extensions', () => {

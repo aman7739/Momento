@@ -82,8 +82,8 @@ class GuestEnrollmentProcessor:
                     # Download selfie bytes from private 'selfies' bucket
                     selfie_bytes = self.storage.download_selfie(path)
 
-                    # Correct EXIF rotation
-                    oriented_bytes = apply_exif_orientation(selfie_bytes)
+                    # Correct EXIF rotation / normalize HEIC if uploaded from iPhone
+                    oriented_bytes = apply_exif_orientation(selfie_bytes, filename=path)
 
                     # Run Buffalo_L face detection and ArcFace embedding
                     detected = detect_and_embed(oriented_bytes)

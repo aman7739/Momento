@@ -31,6 +31,69 @@ import {
   DEFAULT_NOTICE_VERSION
 } from '../lib/enrollment'
 
+interface SelfiePreviewTileProps {
+  file: File
+  index: number
+  submitting: boolean
+  onRemove: (idx: number) => void
+}
+
+const SelfiePreviewTile: React.FC<SelfiePreviewTileProps> = ({
+  file,
+  index,
+  submitting,
+  onRemove
+}) => {
+  const [previewFailed, setPreviewFailed] = useState(false)
+  const previewUrl = useMemo(() => {
+    if (typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function') {
+      return URL.createObjectURL(file)
+    }
+    return ''
+  }, [file])
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl && typeof URL !== 'undefined' && typeof URL.revokeObjectURL === 'function') {
+        URL.revokeObjectURL(previewUrl)
+      }
+    }
+  }, [previewUrl])
+
+  return (
+    <div className="relative aspect-square rounded-xl overflow-hidden border border-border group bg-surface-2 shadow-sm">
+      {previewFailed || !previewUrl ? (
+        <div className="w-full h-full flex flex-col items-center justify-center p-2 text-center bg-surface-2">
+          <Camera className="w-5 h-5 text-accent mb-1" />
+          <span className="font-mono text-[10px] text-text-secondary truncate w-full px-1">
+            {file.name}
+          </span>
+        </div>
+      ) : (
+        <img
+          src={previewUrl}
+          alt={`Selfie preview ${index + 1}`}
+          onError={() => setPreviewFailed(true)}
+          className="w-full h-full object-cover"
+        />
+      )}
+      {!submitting && (
+        <button
+          type="button"
+          onClick={() => onRemove(index)}
+          className="absolute top-1 right-1 p-1 rounded-full bg-black/70 text-white hover:bg-danger transition-colors"
+          aria-label={`Remove selfie ${index + 1}`}
+        >
+          <X className="w-3 h-3" />
+        </button>
+      )}
+      <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/60 font-mono text-[9px] text-white">
+        #{index + 1}
+      </span>
+    </div>
+  )
+}
+
 export const Enroll: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams()
   const urlEventId = searchParams.get('event_id') || searchParams.get('eventId') || ''
@@ -442,29 +505,13 @@ export const Enroll: React.FC = () => {
           {selfies.length > 0 && (
             <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-7 gap-3 mb-6">
               {selfies.map((file, idx) => (
-                <div
-                  key={idx}
-                  className="relative aspect-square rounded-xl overflow-hidden border border-border group bg-surface-2 shadow-sm"
-                >
-                  <img
-                    src={URL.createObjectURL(file)}
-                    alt={`Selfie preview ${idx + 1}`}
-                    className="w-full h-full object-cover"
-                  />
-                  {!submitting && (
-                    <button
-                      type="button"
-                      onClick={() => removeSelfie(idx)}
-                      className="absolute top-1 right-1 p-1 rounded-full bg-black/70 text-white hover:bg-danger transition-colors"
-                      aria-label={`Remove selfie ${idx + 1}`}
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  )}
-                  <span className="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/60 font-mono text-[9px] text-white">
-                    #{idx + 1}
-                  </span>
-                </div>
+                <SelfiePreviewTile
+                  key={`${file.name}-${file.size}-${idx}`}
+                  file={file}
+                  index={idx}
+                  submitting={submitting}
+                  onRemove={removeSelfie}
+                />
               ))}
             </div>
           )}
@@ -475,7 +522,7 @@ export const Enroll: React.FC = () => {
               <input
                 type="file"
                 multiple
-                accept="image/jpeg,image/png,image/webp"
+                accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.jpg,.jpeg,.png,.webp,.heic,.heif"
                 onChange={handleFileChange}
                 disabled={submitting}
                 className="hidden"
@@ -485,7 +532,7 @@ export const Enroll: React.FC = () => {
                 Add Selfie Photos
               </span>
               <span className="text-[11px] text-text-muted mt-0.5">
-                JPEG, PNG, WebP &bull; Max 15 MB each &bull; Click to select files
+                JPEG, PNG, WebP, HEIC &bull; Max 15 MB each &bull; Click to select files
               </span>
             </label>
           )}

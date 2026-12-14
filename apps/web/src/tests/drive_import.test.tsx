@@ -322,5 +322,29 @@ describe('Google Drive Folder Linking & Authenticated Proxy Downloads (ADR-009)'
       })
       expect(mockSelect.mock.calls.length).toBe(callsBeforeRefresh + 1)
     })
+
+    it('preserves original HEIC and Camera RAW file extensions on local upload downloads', async () => {
+      vi.mocked(supabase.rpc).mockResolvedValue({
+        data: {
+          allowed: true,
+          source_type: 'upload',
+          storage_path: 'originals/evt-1/p-raw-1.cr2'
+        },
+        error: null
+      } as never)
+
+      const mockCreateSignedUrl = vi.fn().mockResolvedValue({
+        data: { signedUrl: 'https://storage.example.supabase.co/signed-raw' },
+        error: null
+      })
+      vi.mocked(supabase.storage.from).mockReturnValue({
+        createSignedUrl: mockCreateSignedUrl
+      } as never)
+
+      const { data, error } = await getPhotoDownloadUrl('p-raw-1')
+      expect(error).toBeNull()
+      expect(data?.filename).toBe('momento_p-raw-1.cr2')
+      expect(data?.original_url).toBe('https://storage.example.supabase.co/signed-raw')
+    })
   })
 })

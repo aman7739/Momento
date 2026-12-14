@@ -158,13 +158,16 @@ export async function getPhotoDownloadUrl(
       throw signError || new Error('Failed to generate signed download URL')
     }
 
+    const pathExtMatch = access.storage_path.toLowerCase().match(/\.([a-z0-9]+)$/)
+    const originalExt = pathExtMatch?.[1] || 'jpg'
+
     return {
       data: {
         photo_id: photoId,
         original_url: url,
         expires_at: expiryTimestamp,
         source_type: 'upload',
-        filename: `momento_${photoId.slice(0, 8)}.jpg`,
+        filename: `momento_${photoId.slice(0, 8)}.${originalExt}`,
         requires_auth_header: false
       },
       error: null

@@ -72,8 +72,8 @@ class PhotoDetectionProcessor:
             # 1. Download image bytes from Storage
             image_bytes = self.storage.download_photo(storage_path)
 
-            # 2. Fix EXIF orientation (FLOW.md Step 4)
-            oriented_bytes = apply_exif_orientation(image_bytes)
+            # 2. Fix EXIF orientation / normalize HEIC or Camera RAW for detection (FLOW.md Step 4)
+            oriented_bytes = apply_exif_orientation(image_bytes, filename=storage_path)
 
             # 3. Generate WebP thumbnail and upload to thumbs/ bucket (FLOW.md Step 5 & 6)
             thumbnail_rel_path = f"{event_id}/{photo_id}.webp"

@@ -1,6 +1,6 @@
 import React, { useRef, useState, useCallback } from 'react'
 import { UploadCloud, Image, AlertTriangle } from 'lucide-react'
-import { isSupportedImageExtension } from '../lib/upload'
+import { isSupportedImageExtension, UPLOAD_DROPZONE_ACCEPT } from '../lib/upload'
 
 export interface RejectedFile {
   file: File
@@ -38,7 +38,7 @@ export const UploadDropzone: React.FC<UploadDropzoneProps> = ({
         if (!isSupportedImageExtension(file.name)) {
           rejected.push({
             file,
-            reason: `Unsupported format: "${file.name}". Only JPEG, PNG, and WebP are allowed.`
+            reason: `Unsupported format: "${file.name}". Allowed: JPEG, PNG, WebP, HEIC/HEIF, and Camera RAW (.CR2, .CR3, .NEF, .ARW, .DNG).`
           })
           continue
         }
@@ -151,7 +151,7 @@ export const UploadDropzone: React.FC<UploadDropzoneProps> = ({
           ref={fileInputRef}
           type="file"
           multiple
-          accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
+          accept={UPLOAD_DROPZONE_ACCEPT}
           onChange={handleFileInputChange}
           disabled={disabled}
           className="hidden"
@@ -179,7 +179,7 @@ export const UploadDropzone: React.FC<UploadDropzoneProps> = ({
         <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-text-muted">
           <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-surface-2 border border-border">
             <Image className="w-3.5 h-3.5 text-text-secondary" strokeWidth={1.5} />
-            JPEG, PNG, WebP
+            JPEG, PNG, WebP, HEIC, RAW
           </span>
           <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md bg-surface-2 border border-border font-mono tabular-figures">
             Max 50MB / photo

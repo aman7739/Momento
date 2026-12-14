@@ -8,16 +8,100 @@ import type {
   PhotoStats
 } from '../types/database'
 
-export const SUPPORTED_IMAGE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'webp'] as const
+export const SUPPORTED_IMAGE_EXTENSIONS = [
+  'jpg',
+  'jpeg',
+  'png',
+  'webp',
+  'heic',
+  'heif',
+  'cr2',
+  'cr3',
+  'nef',
+  'arw',
+  'dng',
+  'raf',
+  'orf',
+  'rw2',
+  'pef',
+  'srw'
+] as const
 export type SupportedImageExtension = (typeof SUPPORTED_IMAGE_EXTENSIONS)[number]
+
+export const EXTENSION_TO_MIME: Record<SupportedImageExtension, string> = {
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  heic: 'image/heic',
+  heif: 'image/heif',
+  cr2: 'image/x-canon-cr2',
+  cr3: 'image/x-canon-cr3',
+  nef: 'image/x-nikon-nef',
+  arw: 'image/x-sony-arw',
+  dng: 'image/x-adobe-dng',
+  raf: 'image/x-fuji-raf',
+  orf: 'image/x-olympus-orf',
+  rw2: 'image/x-panasonic-rw2',
+  pef: 'image/x-pentax-pef',
+  srw: 'image/x-samsung-srw'
+}
+
+export const UPLOAD_DROPZONE_ACCEPT = [
+  'image/jpeg',
+  'image/png',
+  'image/webp',
+  'image/heic',
+  'image/heif',
+  'image/x-canon-cr2',
+  'image/x-canon-cr3',
+  'image/x-nikon-nef',
+  'image/x-sony-arw',
+  'image/x-adobe-dng',
+  'image/dng',
+  'image/x-fuji-raf',
+  'image/x-olympus-orf',
+  'image/x-panasonic-rw2',
+  'image/x-pentax-pef',
+  'image/x-samsung-srw',
+  ...SUPPORTED_IMAGE_EXTENSIONS.map((ext) => `.${ext}`)
+].join(',')
+
+export function extractFileExtension(filename: string): string | null {
+  const match = filename.toLowerCase().match(/\.([a-z0-9]+)$/)
+  return match?.[1] ?? null
+}
+
+/**
+ * Infers canonical MIME type for Storage PUTs (critical for HEIC & Camera RAW files
+ * where browsers leave File.type blank or report application/octet-stream).
+ */
+export function inferImageContentType(file: File | Blob, filename?: string): string {
+  const rawType = (file.type || '').toLowerCase().trim()
+  const name = filename || (file instanceof File ? file.name : '')
+  const ext = extractFileExtension(name)
+  const mappedMime =
+    ext && ext in EXTENSION_TO_MIME
+      ? EXTENSION_TO_MIME[ext as SupportedImageExtension]
+      : undefined
+
+  if (mappedMime) {
+    if (!rawType || rawType === 'application/octet-stream' || rawType === 'image/tiff') {
+      return mappedMime
+    }
+    return rawType
+  }
+
+  return rawType || 'image/jpeg'
+}
 
 /**
  * Validates whether a file extension is supported for upload.
  */
 export function isSupportedImageExtension(filename: string): boolean {
-  const match = filename.toLowerCase().match(/\.([a-z0-9]+)$/)
-  if (!match) return false
-  return SUPPORTED_IMAGE_EXTENSIONS.includes(match[1] as SupportedImageExtension)
+  const ext = extractFileExtension(filename)
+  if (!ext) return false
+  return SUPPORTED_IMAGE_EXTENSIONS.includes(ext as SupportedImageExtension)
 }
 
 /**
@@ -134,7 +218,11 @@ export async function uploadToSignedUrl(
       const xhr = new XMLHttpRequest()
       xhr.open('PUT', signedUrl, true)
       xhr.timeout = timeoutMs
-      xhr.setRequestHeader('Content-Type', contentType || file.type || 'image/jpeg')
+      const resolvedType =
+        contentType && contentType !== 'application/octet-stream'
+          ? contentType
+          : inferImageContentType(file)
+      xhr.setRequestHeader('Content-Type', resolvedType)
 
       if (onProgress && xhr.upload) {
         xhr.upload.onprogress = (event) => {

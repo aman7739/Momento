@@ -134,11 +134,10 @@ def decode_image_bytes(image_bytes: bytes) -> Any:
         except ImportError:
             pass
 
-        # Try Pillow
+        # Try Camera RAW / Pillow (includes pillow-heif registration via app.imaging)
         try:
-            from PIL import Image
-            import io
-            image = Image.open(io.BytesIO(image_bytes)).convert("RGB")
+            from app.imaging import open_pil_image
+            image = open_pil_image(image_bytes).convert("RGB")
             return np.array(image)
         except ImportError:
             pass

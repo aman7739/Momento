@@ -4,10 +4,31 @@
 // - Keeps GOOGLE_DRIVE_API_KEY and external_file_id strictly server-side (C-SEC-01).
 // - Verifies caller JWT via public.get_photo_download_access(p_photo_id).
 // - Validates upstream HTTP status, Content-Type, Content-Length (<= 50 MB), and image magic bytes.
+// - Supports JPEG, PNG, WebP, iPhone HEIC/HEIF, and Camera RAW (.CR2, .CR3, .NEF, .ARW, .DNG, .RAF, .ORF, .RW2, .PEF, .SRW).
 
 const MAX_FILE_BYTES = 52_428_800; // 50 MB
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ALLOWED_IMAGE_MIMES = new Set(["image/jpeg", "image/png", "image/webp"]);
+const ALLOWED_IMAGE_MIMES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+  "image/heic-sequence",
+  "image/heif-sequence",
+  "image/x-canon-cr2",
+  "image/x-canon-cr3",
+  "image/x-nikon-nef",
+  "image/x-sony-arw",
+  "image/x-adobe-dng",
+  "image/dng",
+  "image/x-fuji-raf",
+  "image/x-olympus-orf",
+  "image/x-panasonic-rw2",
+  "image/x-pentax-pef",
+  "image/x-samsung-srw",
+  "image/tiff",
+]);
 const DEFAULT_ALLOWED_ORIGINS = [
   "https://momento-e.vercel.app",
   "http://localhost:5173",
@@ -53,6 +74,22 @@ function sanitizeFilename(rawName: string | null | undefined, fallbackId: string
     "image/jpeg": "jpg",
     "image/png": "png",
     "image/webp": "webp",
+    "image/heic": "heic",
+    "image/heif": "heif",
+    "image/heic-sequence": "heic",
+    "image/heif-sequence": "heif",
+    "image/x-canon-cr2": "cr2",
+    "image/x-canon-cr3": "cr3",
+    "image/x-nikon-nef": "nef",
+    "image/x-sony-arw": "arw",
+    "image/x-adobe-dng": "dng",
+    "image/dng": "dng",
+    "image/x-fuji-raf": "raf",
+    "image/x-olympus-orf": "orf",
+    "image/x-panasonic-rw2": "rw2",
+    "image/x-pentax-pef": "pef",
+    "image/x-samsung-srw": "srw",
+    "image/tiff": "dng",
   };
   const fallbackExt = extMap[mime] || "jpg";
   const base = (rawName || `momento_${fallbackId.slice(0, 8)}.${fallbackExt}`)
@@ -60,6 +97,14 @@ function sanitizeFilename(rawName: string | null | undefined, fallbackId: string
     .replace(/[^\x20-\x7E]/g, "_")
     .trim();
   return base.length > 0 ? base.slice(0, 180) : `momento_${fallbackId.slice(0, 8)}.${fallbackExt}`;
+}
+
+function readAscii(bytes: Uint8Array, start: number, end: number): string {
+  let out = "";
+  for (let i = start; i < end && i < bytes.length; i++) {
+    out += String.fromCharCode(bytes[i]!);
+  }
+  return out;
 }
 
 export function detectImageMagicMime(bytes: Uint8Array): string | null {
@@ -91,6 +136,42 @@ export function detectImageMagicMime(bytes: Uint8Array): string | null {
     bytes[11] === 0x50 // P
   ) {
     return "image/webp";
+  }
+  // ISO-BMFF (HEIC / HEIF / Canon CR3)
+  if (bytes.length >= 12 && readAscii(bytes, 4, 8) === "ftyp") {
+    const brand = readAscii(bytes, 8, 12).toLowerCase();
+    if (["heic", "heix", "hevc", "hevx", "heim", "heis", "hevm", "hevs"].includes(brand)) {
+      return "image/heic";
+    }
+    if (brand === "mif1" || brand === "msf1") {
+      return "image/heif";
+    }
+    if (brand === "crx ") {
+      return "image/x-canon-cr3";
+    }
+  }
+  // Fujifilm RAF
+  if (bytes.length >= 15 && readAscii(bytes, 0, 15) === "FUJIFILMCCD-RAW") {
+    return "image/x-fuji-raf";
+  }
+  // Olympus ORF
+  if (bytes.length >= 4 && bytes[0] === 0x49 && bytes[1] === 0x49 && bytes[2] === 0x52 && (bytes[3] === 0x4f || bytes[3] === 0x53)) {
+    return "image/x-olympus-orf";
+  }
+  // Panasonic RW2
+  if (bytes.length >= 4 && bytes[0] === 0x49 && bytes[1] === 0x49 && bytes[2] === 0x55 && bytes[3] === 0x00) {
+    return "image/x-panasonic-rw2";
+  }
+  // TIFF / IFD-based Camera RAW (.CR2, .NEF, .ARW, .DNG, .PEF, .SRW)
+  if (bytes.length >= 4) {
+    const isLeTiff = bytes[0] === 0x49 && bytes[1] === 0x49 && bytes[2] === 0x2a && bytes[3] === 0x00;
+    const isBeTiff = bytes[0] === 0x4d && bytes[1] === 0x4d && bytes[2] === 0x00 && bytes[3] === 0x2a;
+    if (isLeTiff && bytes.length >= 10 && bytes[8] === 0x43 && bytes[9] === 0x52) {
+      return "image/x-canon-cr2";
+    }
+    if (isLeTiff || isBeTiff) {
+      return "image/tiff";
+    }
   }
   return null;
 }
@@ -317,7 +398,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
 
   // 5. Inspect leading magic bytes from first chunk(s) to guarantee image integrity
   const reader = driveRes.body.getReader();
-  const { head, done: initialDone } = await readLeadingBytes(reader, 12);
+  const { head, done: initialDone } = await readLeadingBytes(reader, 16);
   const magicMime = detectImageMagicMime(head);
 
   if (!magicMime || !ALLOWED_IMAGE_MIMES.has(magicMime) || head.length > MAX_FILE_BYTES) {
@@ -326,13 +407,18 @@ Deno.serve(async (req: Request): Promise<Response> => {
       502,
       {
         error_code: "INVALID_IMAGE_DATA",
-        message: "Upstream Drive file did not pass JPEG/PNG/WebP integrity verification.",
+        message: "Upstream Drive file did not pass image signature verification.",
       },
       corsHeaders,
     );
   }
 
-  const verifiedMime = ALLOWED_IMAGE_MIMES.has(rawMime) ? rawMime : magicMime;
+  const targetMime = (target.external_mime_type || "").toLowerCase().trim();
+  const verifiedMime = ALLOWED_IMAGE_MIMES.has(targetMime)
+    ? targetMime
+    : ALLOWED_IMAGE_MIMES.has(rawMime)
+    ? rawMime
+    : magicMime;
   const safeFilename = sanitizeFilename(target.external_filename, photoId, verifiedMime);
 
   let streamedBytes = head.length;

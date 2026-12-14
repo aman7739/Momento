@@ -1,20 +1,30 @@
 """
-Google Drive API v3 Client & Image Verification for Momento Worker (ADR-009).
+Google Drive API v3 Client & Image Verification for Momento Worker (ADR-009 / ADR-010).
 - Strict drive.google.com folder URL parsing (SSRF defense).
 - Paginated folder listing with 5-category file classification (never silently skips).
-- Streaming download with 50 MB size cap, Content-Type verification, Pillow decode integrity check,
-  and authoritative byte-level SHA-256 hashing.
+- Streaming download with 50 MB size cap, Content-Type & magic-byte verification,
+  Pillow / pillow-heif / rawpy decode integrity check, and authoritative SHA-256 hashing.
 """
 from collections import deque
 from dataclasses import dataclass, field
 import hashlib
 import io
+import os
 import re
 import time
 from typing import Dict, List, Optional, Set, Tuple
 from urllib.parse import parse_qs, urlparse
 
 from app.config import settings
+from app.imaging import (
+    HAS_HEIF,
+    HAS_PIL,
+    HAS_RAWPY,
+    RAW_EXTENSIONS,
+    RAW_MIME_TYPES,
+    decode_camera_raw_to_pil,
+    is_camera_raw_bytes,
+)
 from app.logger import get_logger
 
 logger = get_logger(__name__)
@@ -28,21 +38,75 @@ except ImportError:
 
 try:
     from PIL import Image
-    HAS_PIL = True
 except ImportError:
     Image = None  # type: ignore
-    HAS_PIL = False
 
 DRIVE_FOLDER_MIME = "application/vnd.google-apps.folder"
+EXTENSION_TO_MIME: Dict[str, str] = {
+    "jpg": "image/jpeg",
+    "jpeg": "image/jpeg",
+    "png": "image/png",
+    "webp": "image/webp",
+    "heic": "image/heic",
+    "heif": "image/heif",
+    "cr2": "image/x-canon-cr2",
+    "cr3": "image/x-canon-cr3",
+    "nef": "image/x-nikon-nef",
+    "arw": "image/x-sony-arw",
+    "dng": "image/x-adobe-dng",
+    "raf": "image/x-fuji-raf",
+    "orf": "image/x-olympus-orf",
+    "rw2": "image/x-panasonic-rw2",
+    "pef": "image/x-pentax-pef",
+    "srw": "image/x-samsung-srw",
+}
+MIME_TO_EXT: Dict[str, str] = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "image/heic": "heic",
+    "image/heif": "heif",
+    "image/heic-sequence": "heic",
+    "image/heif-sequence": "heif",
+    "image/x-canon-cr2": "cr2",
+    "image/x-canon-cr3": "cr3",
+    "image/x-nikon-nef": "nef",
+    "image/x-sony-arw": "arw",
+    "image/x-adobe-dng": "dng",
+    "image/dng": "dng",
+    "image/x-fuji-raf": "raf",
+    "image/x-olympus-orf": "orf",
+    "image/x-panasonic-rw2": "rw2",
+    "image/x-pentax-pef": "pef",
+    "image/x-samsung-srw": "srw",
+    "image/tiff": "dng",
+}
 SUPPORTED_DRIVE_MIMES = {
     "image/jpeg": "JPEG",
     "image/png": "PNG",
     "image/webp": "WEBP",
+    "image/heic": "HEIF",
+    "image/heif": "HEIF",
+    "image/heic-sequence": "HEIF",
+    "image/heif-sequence": "HEIF",
+    "image/x-canon-cr2": "RAW",
+    "image/x-canon-cr3": "RAW",
+    "image/x-nikon-nef": "RAW",
+    "image/x-sony-arw": "RAW",
+    "image/x-adobe-dng": "RAW",
+    "image/dng": "RAW",
+    "image/x-fuji-raf": "RAW",
+    "image/x-olympus-orf": "RAW",
+    "image/x-panasonic-rw2": "RAW",
+    "image/x-pentax-pef": "RAW",
+    "image/x-samsung-srw": "RAW",
 }
+GENERIC_FALLBACK_MIMES = {"", "image/tiff", "application/octet-stream", "application/x-raw"}
 PIL_FORMAT_TO_MIME = {
     "JPEG": "image/jpeg",
     "PNG": "image/png",
     "WEBP": "image/webp",
+    "HEIF": "image/heic",
 }
 
 _FOLDER_ID_RE = re.compile(r"^[A-Za-z0-9_-]{10,128}$")
@@ -143,7 +207,7 @@ def parse_drive_folder_id(url_or_id: str) -> str:
 
 
 def sanitize_drive_filename(name: Optional[str], fallback_id: str, mime_type: str) -> str:
-    ext = {"image/jpeg": "jpg", "image/png": "png", "image/webp": "webp"}.get(mime_type, "jpg")
+    ext = MIME_TO_EXT.get(mime_type, "jpg")
     clean = re.sub(r'[\r\n"\\/]+', "_", (name or "").strip())
     clean = re.sub(r"[^\x20-\x7E]", "_", clean).strip()
     if not clean:
@@ -151,13 +215,67 @@ def sanitize_drive_filename(name: Optional[str], fallback_id: str, mime_type: st
     return clean[:180]
 
 
-def _detect_magic_mime(data: bytes) -> Optional[str]:
+def resolve_drive_mime(declared_mime: str, filename: str) -> Optional[str]:
+    """
+    Resolves canonical supported MIME type from Google Drive metadata.
+    Handles Drive reporting generic image/tiff or application/octet-stream for HEIC/Camera RAW files,
+    while keeping videos, GIFs, PDFs, and Google Docs rejected cleanly.
+    """
+    mime = (declared_mime or "").lower().split(";")[0].strip()
+    _, raw_ext = os.path.splitext((filename or "").strip().lower())
+    ext = raw_ext.lstrip(".")
+
+    if mime in SUPPORTED_DRIVE_MIMES:
+        if ext in RAW_EXTENSIONS and mime in RAW_MIME_TYPES:
+            return EXTENSION_TO_MIME.get(ext, mime)
+        return mime
+
+    if mime in GENERIC_FALLBACK_MIMES and ext in EXTENSION_TO_MIME:
+        return EXTENSION_TO_MIME[ext]
+
+    return None
+
+
+def _detect_magic_mime(
+    data: bytes,
+    declared_mime: Optional[str] = None,
+    filename: str = "",
+) -> Optional[str]:
     if len(data) >= 3 and data[:3] == b"\xff\xd8\xff":
         return "image/jpeg"
     if len(data) >= 8 and data[:8] == b"\x89PNG\r\n\x1a\n":
         return "image/png"
     if len(data) >= 12 and data[:4] == b"RIFF" and data[8:12] == b"WEBP":
         return "image/webp"
+
+    # ISO-BMFF containers (HEIC / HEIF / Canon CR3)
+    if len(data) >= 12 and data[4:8] == b"ftyp":
+        brand = data[8:12].lower()
+        if brand in (b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"hevm", b"hevs"):
+            return "image/heic"
+        if brand in (b"mif1", b"msf1"):
+            return "image/heif"
+        if brand == b"crx ":
+            return "image/x-canon-cr3"
+
+    if is_camera_raw_bytes(data, filename=filename, mime_type=declared_mime):
+        _, raw_ext = os.path.splitext((filename or "").strip().lower())
+        ext = raw_ext.lstrip(".")
+        if ext in RAW_EXTENSIONS:
+            return EXTENSION_TO_MIME[ext]
+        norm_declared = (declared_mime or "").lower().split(";")[0].strip()
+        if norm_declared in RAW_MIME_TYPES:
+            return norm_declared
+        if len(data) >= 15 and data[:15] == b"FUJIFILMCCD-RAW":
+            return "image/x-fuji-raf"
+        if len(data) >= 4 and data[:3] == b"IIR":
+            return "image/x-olympus-orf"
+        if len(data) >= 4 and data[:4] == b"IIU\x00":
+            return "image/x-panasonic-rw2"
+        if len(data) >= 10 and data[:4] == b"II*\x00" and data[8:10] == b"CR":
+            return "image/x-canon-cr2"
+        return "image/tiff"
+
     return None
 
 
@@ -171,8 +289,8 @@ def verify_downloaded_image(
     """
     Verifies downloaded image bytes:
     1. Non-empty and <= max_bytes
-    2. Magic-byte / Pillow decoded image format in {JPEG, PNG, WEBP}
-    3. Non-truncated full pixel decode
+    2. Magic-byte signature in supported set (JPEG, PNG, WebP, HEIC/HEIF, Camera RAW)
+    3. Full pixel / container decode integrity via Pillow / pillow-heif / rawpy
     4. Authoritative SHA-256 computed from raw_bytes
     Returns (verified_mime, width, height, sha256_hex).
     """
@@ -182,7 +300,7 @@ def verify_downloaded_image(
         mb = len(raw_bytes) / (1024 * 1024)
         raise DriveOversizedError(f"'{filename}' is {mb:.1f} MB, exceeding the 50 MB limit")
 
-    magic_mime = _detect_magic_mime(raw_bytes)
+    magic_mime = _detect_magic_mime(raw_bytes, declared_mime=declared_mime, filename=filename)
     if not magic_mime:
         raise DriveDownloadError(
             f"'{filename}' failed image signature verification (declared MIME: {declared_mime or 'unknown'})"
@@ -192,7 +310,22 @@ def verify_downloaded_image(
     height = 0
     verified_mime = magic_mime
 
-    if HAS_PIL and Image is not None:
+    if magic_mime in RAW_MIME_TYPES or magic_mime == "image/tiff" or is_camera_raw_bytes(raw_bytes, filename=filename, mime_type=declared_mime):
+        if HAS_RAWPY:
+            try:
+                _, dims = decode_camera_raw_to_pil(raw_bytes)
+                width, height = dims
+            except Exception as exc:
+                raise DriveDownloadError(f"'{filename}' Camera RAW decode failed: {exc}") from exc
+    elif magic_mime in ("image/heic", "image/heif"):
+        if HAS_PIL and HAS_HEIF and Image is not None:
+            try:
+                with Image.open(io.BytesIO(raw_bytes)) as img:
+                    img.load()
+                    width, height = img.size
+            except Exception as exc:
+                raise DriveDownloadError(f"'{filename}' HEIC/HEIF is corrupted or truncated: {exc}") from exc
+    elif HAS_PIL and Image is not None:
         try:
             with Image.open(io.BytesIO(raw_bytes)) as probe:
                 probe.verify()
@@ -343,11 +476,14 @@ class GoogleDriveClient:
                         except (TypeError, ValueError):
                             size_bytes = None
 
-                    if mime not in SUPPORTED_DRIVE_MIMES:
+                    resolved_mime = resolve_drive_mime(mime, name)
+                    if not resolved_mime:
                         result.unsupported.append(
                             DriveSkippedItem(
                                 name=name,
-                                reason=f"Unsupported format ({mime or 'unknown'}) — only JPEG, PNG, and WebP are supported",
+                                reason=(
+                                    f"Unsupported format ({mime or 'unknown'}) — supported: JPEG, PNG, WebP, HEIC/HEIF, and Camera RAW"
+                                ),
                                 category="unsupported_format",
                                 file_id=file_id,
                                 size_bytes=size_bytes,
@@ -379,8 +515,8 @@ class GoogleDriveClient:
                     result.accepted.append(
                         DriveFileMetadata(
                             file_id=file_id,
-                            name=sanitize_drive_filename(name, file_id, mime),
-                            mime_type=mime,
+                            name=sanitize_drive_filename(name, file_id, resolved_mime),
+                            mime_type=resolved_mime,
                             size_bytes=size_bytes,
                             sha256_checksum=entry.get("sha256Checksum"),
                         )

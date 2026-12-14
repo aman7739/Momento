@@ -28,7 +28,8 @@ import {
   getBatchSignedUploadUrls,
   uploadToSignedUrl,
   runUploadBatch,
-  completePhotoUpload
+  completePhotoUpload,
+  inferImageContentType
 } from '../lib/upload'
 import {
   computeFileSHA256,
@@ -449,7 +450,7 @@ export const Upload: React.FC = () => {
             const { success, error } = await uploadToSignedUrl(
               item.signedUrl,
               item.file,
-              item.file.type,
+              inferImageContentType(item.file),
               (pct) => {
                 setQueue((prev) =>
                   prev.map((i) => (i.id === item.id ? { ...i, progress: pct } : i))
@@ -732,7 +733,7 @@ export const Upload: React.FC = () => {
                   Required Drive Folder Sharing: &ldquo;Anyone with the link &rarr; Viewer&rdquo;
                 </p>
                 <p>
-                  Supports JPEG, PNG, and WebP up to 50 MB per photo (max 500 images per import). Raw Drive file IDs are kept server-side and never exposed to browsers.
+                  Supports JPEG, PNG, WebP, iPhone HEIC/HEIF, and Camera RAW (.CR2, .CR3, .NEF, .ARW, .DNG, .RAF, .ORF, .RW2) up to 50 MB per photo (max 500 images per import). Videos, GIFs, PDFs, and Google Docs are skipped. Raw Drive file IDs are kept server-side and never exposed to browsers.
                 </p>
               </div>
             </div>

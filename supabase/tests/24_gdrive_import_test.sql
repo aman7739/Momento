@@ -4,7 +4,7 @@
 -- server-only external_file_id isolation, and event purge cleanup.
 
 BEGIN;
-SELECT plan(15);
+SELECT plan(17);
 
 CREATE EXTENSION IF NOT EXISTS pgtap;
 
@@ -242,7 +242,41 @@ SELECT is(
   'reclaim_stale_jobs does not reclaim running job with fresh heartbeat_at'
 );
 
--- Test 15: purge_event_data cleans up drive_imports along with photos/faces/matches
+-- Test 15: register_drive_photo accepts iPhone HEIC and Camera RAW MIME types
+SELECT is(
+  (
+    (public.register_drive_photo(
+      'e1000000-0000-0000-0000-000000000001',
+      'drive_heic_1234567890',
+      'IMG_5012.HEIC',
+      'image/heic',
+      repeat('d', 64),
+      4032,
+      3024
+    )->>'duplicate')::boolean = false
+    AND
+    (public.register_drive_photo(
+      'e1000000-0000-0000-0000-000000000001',
+      'drive_raw_1234567890',
+      'DSC_0421.CR2',
+      'image/x-canon-cr2',
+      repeat('e', 64),
+      6000,
+      4000
+    )->>'duplicate')::boolean = false
+  ),
+  true,
+  'register_drive_photo accepts iPhone HEIC and Camera RAW MIME types'
+);
+
+-- Test 16: register_drive_photo still rejects non-photo document MIME types
+SELECT throws_ok(
+  $$ SELECT public.register_drive_photo('e1000000-0000-0000-0000-000000000001', 'drive_pdf_1', 'brochure.pdf', 'application/pdf', repeat('f', 64)); $$,
+  'Unsupported Drive image MIME type: application/pdf',
+  'register_drive_photo rejects non-image MIME types like application/pdf'
+);
+
+-- Test 17: purge_event_data cleans up drive_imports along with photos/faces/matches
 SELECT is(
   (public.purge_event_data('e1000000-0000-0000-0000-000000000001')->>'deleted_drive_imports')::int,
   1,

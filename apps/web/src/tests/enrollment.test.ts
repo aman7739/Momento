@@ -28,14 +28,16 @@ describe('Day 22: Guest Selfie Enrollment Pipeline', () => {
   })
 
   describe('Client-Side Validation Constraints (C-PERF-02 & C-PERF-03)', () => {
-    it('accepts valid JPEG, PNG, and WebP selfie files under 15MB', () => {
+    it('accepts valid JPEG, PNG, WebP, and HEIC selfie files under 15MB', () => {
       const validJpg = new File(['fake-jpg-content'], 'selfie1.jpg', { type: 'image/jpeg' })
       const validPng = new File(['fake-png-content'], 'selfie2.png', { type: 'image/png' })
       const validWebp = new File(['fake-webp-content'], 'selfie3.webp', { type: 'image/webp' })
+      const validHeic = new File(['fake-heic-content'], 'selfie4.HEIC', { type: 'image/heic' })
 
       expect(validateSelfieFile(validJpg)).toEqual({ valid: true, error: null })
       expect(validateSelfieFile(validPng)).toEqual({ valid: true, error: null })
       expect(validateSelfieFile(validWebp)).toEqual({ valid: true, error: null })
+      expect(validateSelfieFile(validHeic)).toEqual({ valid: true, error: null })
     })
 
     it('rejects zero-byte selfie files', () => {

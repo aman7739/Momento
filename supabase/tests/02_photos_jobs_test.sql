@@ -161,7 +161,7 @@ SELECT throws_ok(
       ARRAY['malicious.exe']
     )
   $$,
-  'Unsupported file extension for "malicious.exe": allowed extensions are jpg, jpeg, png, webp',
+  'Unsupported file extension for "malicious.exe": allowed extensions are jpg, jpeg, png, webp, heic, heif, cr2, cr3, nef, arw, dng, raf, orf, rw2, pef, srw',
   'Rejects unsupported file extension'
 );
 

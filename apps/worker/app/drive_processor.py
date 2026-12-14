@@ -173,10 +173,20 @@ class DriveImportProcessor:
                     continue
 
                 try:
-                    oriented_bytes = apply_exif_orientation(verified.image_bytes)
-                    width, height = get_image_dimensions(oriented_bytes)
+                    oriented_bytes = apply_exif_orientation(
+                        verified.image_bytes,
+                        filename=verified.filename,
+                        mime_type=verified.mime_type,
+                    )
+                    width, height = get_image_dimensions(
+                        verified.image_bytes,
+                        filename=verified.filename,
+                        mime_type=verified.mime_type,
+                    )
                     if width <= 0 or height <= 0:
                         width, height = verified.width, verified.height
+                    if width <= 0 or height <= 0:
+                        width, height = get_image_dimensions(oriented_bytes)
 
                     reg = self.engine.register_drive_photo(
                         event_id=event_id,
