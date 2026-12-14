@@ -14,7 +14,8 @@ import {
   Link2,
   FolderOpen,
   RefreshCw,
-  ShieldCheck
+  ShieldCheck,
+  ArrowRight
 } from 'lucide-react'
 import { useEvent } from '../hooks/useEvent'
 import { UploadDropzone } from '../components/UploadDropzone'
@@ -83,12 +84,27 @@ export const Upload: React.FC = () => {
   const [driveError, setDriveError] = useState<string | null>(null)
   const [driveSuccess, setDriveSuccess] = useState<string | null>(null)
   const [driveImports, setDriveImports] = useState<DriveImportRecord[]>([])
+  const [isRefreshingDrive, setIsRefreshingDrive] = useState(false)
+  const [lastDriveRefreshAt, setLastDriveRefreshAt] = useState<string | null>(null)
 
   const loadDriveImports = useCallback(async () => {
     if (!eventId) return
-    const { imports } = await fetchEventDriveImports(eventId)
+    const { imports, error } = await fetchEventDriveImports(eventId)
+    if (error) {
+      setDriveError(error.message)
+      return
+    }
     setDriveImports(imports)
   }, [eventId])
+
+  const handleManualRefreshDrive = async () => {
+    if (!eventId || isRefreshingDrive) return
+    setIsRefreshingDrive(true)
+    setDriveError(null)
+    await loadDriveImports()
+    setLastDriveRefreshAt(new Date().toLocaleTimeString())
+    setIsRefreshingDrive(false)
+  }
 
   useEffect(() => {
     if (eventId) {
@@ -809,14 +825,24 @@ export const Upload: React.FC = () => {
                   <h3 className="text-xs font-semibold uppercase tracking-wider text-text-muted font-mono">
                     Drive Import Jobs ({driveImports.length})
                   </h3>
-                  <button
-                    type="button"
-                    onClick={() => void loadDriveImports()}
-                    className="inline-flex items-center gap-1 text-xs text-text-secondary hover:text-text-primary cursor-pointer"
-                  >
-                    <RefreshCw className="w-3.5 h-3.5" />
-                    Refresh
-                  </button>
+                  <div className="flex items-center gap-3">
+                    {lastDriveRefreshAt && (
+                      <span className="text-[11px] font-mono text-text-muted">
+                        Updated {lastDriveRefreshAt}
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void handleManualRefreshDrive()}
+                      disabled={isRefreshingDrive}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-surface-2 border border-border text-xs text-text-secondary hover:text-text-primary hover:border-accent transition-colors disabled:opacity-50 cursor-pointer"
+                    >
+                      <RefreshCw
+                        className={`w-3.5 h-3.5 ${isRefreshingDrive ? 'animate-spin' : ''}`}
+                      />
+                      {isRefreshingDrive ? 'Refreshing…' : 'Refresh'}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="space-y-3">
@@ -852,17 +878,25 @@ export const Upload: React.FC = () => {
                           </div>
 
                           <div className="flex items-center gap-2">
-                            <span
-                              className={`text-[11px] font-mono px-2.5 py-0.5 rounded-full border ${
-                                imp.status === 'done'
-                                  ? 'text-success bg-success/10 border-success/30'
-                                  : imp.status === 'failed'
-                                  ? 'text-danger bg-danger/10 border-danger/30'
-                                  : 'text-accent bg-accent/10 border-accent/30'
-                              }`}
-                            >
-                              {imp.status.toUpperCase()}
-                            </span>
+                            {imp.status === 'done' ? (
+                              <Link
+                                to={`/events/${currentEvent.id}`}
+                                className="inline-flex items-center gap-1 text-[11px] font-mono font-semibold px-2.5 py-1 rounded-full border text-success bg-success/10 hover:bg-success/20 border-success/40 transition-colors"
+                              >
+                                DONE &middot; View Event
+                                <ArrowRight className="w-3 h-3" />
+                              </Link>
+                            ) : (
+                              <span
+                                className={`text-[11px] font-mono px-2.5 py-0.5 rounded-full border ${
+                                  imp.status === 'failed'
+                                    ? 'text-danger bg-danger/10 border-danger/30'
+                                    : 'text-accent bg-accent/10 border-accent/30'
+                                }`}
+                              >
+                                {imp.status.toUpperCase()}
+                              </span>
+                            )}
 
                             {(imp.status === 'done' || imp.status === 'failed') && (
                               <button

@@ -24,6 +24,8 @@ vi.mock('../lib/supabase', () => ({
   }
 }))
 
+const mockFetchEvent = vi.fn()
+
 vi.mock('../hooks/useEvent', () => ({
   useEvent: () => ({
     currentEvent: {
@@ -38,7 +40,7 @@ vi.mock('../hooks/useEvent', () => ({
     },
     loading: false,
     error: null,
-    fetchEvent: vi.fn()
+    fetchEvent: mockFetchEvent
   })
 }))
 
@@ -308,6 +310,17 @@ describe('Google Drive Folder Linking & Authenticated Proxy Downloads (ADR-009)'
       expect(screen.getByText('Unsupported')).toBeTruthy()
       expect(screen.getByText('Over 50 MB')).toBeTruthy()
       expect(screen.getByText('Big_Panorama.png')).toBeTruthy()
+
+      const doneEventLink = screen.getByRole('link', { name: /DONE.*View Event/i })
+      expect(doneEventLink.getAttribute('href')).toBe('/events/evt-1')
+
+      const callsBeforeRefresh = mockSelect.mock.calls.length
+      const refreshBtn = screen.getByRole('button', { name: /Refresh/i })
+      fireEvent.click(refreshBtn)
+      await waitFor(() => {
+        expect(screen.getByText(/Updated /i)).toBeTruthy()
+      })
+      expect(mockSelect.mock.calls.length).toBe(callsBeforeRefresh + 1)
     })
   })
 })
