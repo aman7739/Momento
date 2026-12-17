@@ -1,16 +1,17 @@
 -- pgTAP Test: 25_booking_leads_test.sql
--- Description: Validates RLS isolation, optional email, phone/WhatsApp persistence,
--- and anti-spam guards on public.booking_leads & submit_booking_lead RPC.
+-- Description: Validates C-SEC-03 RLS isolation, marketplace photographer visibility,
+-- photographer profile phone persistence, optional email, and anti-spam guards.
 
 BEGIN;
-SELECT plan(8);
+SELECT plan(10);
 
 CREATE EXTENSION IF NOT EXISTS pgtap;
 
 INSERT INTO auth.users (id, email, encrypted_password, email_confirmed_at, raw_user_meta_data)
 VALUES
   ('a1000000-0000-0000-0000-000000000001', 'studio_admin@facefind.test', 'crypt', now(), '{"role":"photographer"}'),
-  ('a1000000-0000-0000-0000-000000000002', 'other_guest@facefind.test', 'crypt', now(), '{"role":"guest"}')
+  ('a1000000-0000-0000-0000-000000000002', 'other_guest@facefind.test', 'crypt', now(), '{"role":"guest","phone_number":"9999999999"}'),
+  ('a1000000-0000-0000-0000-000000000003', 'second_photographer@facefind.test', 'crypt', now(), '{"role":"photographer","phone_country_code":"+91","phone_number":"99887-76655"}')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO public.studio_lead_admins (user_id)
@@ -61,30 +62,51 @@ SELECT throws_ok(
   'submit_booking_lead rejects short invalid phone numbers'
 );
 
--- Test 5: Non-admin authenticated user sees 0 rows in booking_leads
+-- Test 5: Guest user sees 0 rows in booking_leads
 RESET ROLE;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-0000-0000-000000000002","role":"authenticated"}', true);
 SELECT is(
   (SELECT count(*)::int FROM public.booking_leads),
   0,
-  'Non-admin users cannot read leads'
+  'Guest users cannot read booking leads'
 );
 
--- Test 6: Authorized studio_lead_admin can read the submitted lead & optional null email
+-- Test 6: Legacy photographer without phone_number can still read leads
 SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-0000-0000-000000000001","role":"authenticated"}', true);
 SELECT is(
   (SELECT count(*)::int FROM public.booking_leads WHERE full_name = 'Ramesh Yadav' AND email IS NULL AND whatsapp_number = '9811122233'),
   1,
-  'Designated studio_lead_admin can view submitted lead with null email and separate WhatsApp number'
+  'Photographer can view submitted lead with null email and separate WhatsApp number'
 );
 
--- Test 7: Studio admin can update status from new to contacted
+-- Test 7: Second registered photographer (not in studio_lead_admins) also sees marketplace leads
+SELECT set_config('request.jwt.claims', '{"sub":"a1000000-0000-0000-0000-000000000003","role":"authenticated"}', true);
+SELECT is(
+  (SELECT count(*)::int FROM public.booking_leads WHERE full_name = 'Ramesh Yadav'),
+  1,
+  'All registered photographers can view marketplace booking leads'
+);
+
+-- Test 8: Any registered photographer can update status from new to contacted
 UPDATE public.booking_leads SET status = 'contacted' WHERE full_name = 'Ramesh Yadav';
 SELECT is(
   (SELECT status FROM public.booking_leads WHERE full_name = 'Ramesh Yadav' LIMIT 1),
   'contacted',
-  'Designated studio_lead_admin can update lead status'
+  'Registered photographer can update lead status'
+);
+
+-- Test 9: Photographer signup trigger stores sanitized mobile digits, guest stays NULL
+RESET ROLE;
+SELECT is(
+  (SELECT phone_number FROM public.profiles WHERE id = 'a1000000-0000-0000-0000-000000000003'),
+  '9988776655',
+  'handle_new_user stores sanitized mobile digits for photographers'
+);
+SELECT is(
+  (SELECT phone_number FROM public.profiles WHERE id = 'a1000000-0000-0000-0000-000000000002'),
+  NULL,
+  'handle_new_user ignores phone metadata for guest accounts'
 );
 
 SELECT * FROM finish();

@@ -2,7 +2,8 @@ import React, { useState } from 'react'
 import { Link, useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useAuth } from '../hooks/useAuth'
 import type { UserRole } from '../types/database'
-import { Camera, Lock, Mail, User, AlertCircle, ArrowRight, ShieldCheck, Users, CheckCircle2 } from 'lucide-react'
+import { Camera, Lock, Mail, User, Phone, ChevronDown, AlertCircle, ArrowRight, ShieldCheck, Users, CheckCircle2 } from 'lucide-react'
+import { LEAD_COUNTRY_CODES, validatePhoneDigits } from '../lib/leads'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Input } from '../components/ui/input'
@@ -16,8 +17,11 @@ export const Signup: React.FC = () => {
   const [role, setRole] = useState<UserRole>(initialRole)
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
+  const [phoneCountryCode, setPhoneCountryCode] = useState('+91')
+  const [phoneNumber, setPhoneNumber] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
+  const [localError, setLocalError] = useState<string | null>(null)
   const [successMsg, setSuccessMsg] = useState<string | null>(null)
 
   const { signUp, error, clearError } = useAuth()
@@ -30,15 +34,30 @@ export const Signup: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
-    setLoading(true)
     clearError()
+    setLocalError(null)
     setSuccessMsg(null)
 
+    let phonePayload: { countryCode: string; number: string } | undefined
+    if (role === 'photographer') {
+      const checked = validatePhoneDigits(phoneNumber, 'mobile number')
+      if (!checked.valid) {
+        setLocalError(checked.error || 'Please enter a valid mobile number (7 to 15 digits).')
+        return
+      }
+      phonePayload = {
+        countryCode: phoneCountryCode,
+        number: checked.digits
+      }
+    }
+
+    setLoading(true)
     const { error: signUpError, needsEmailConfirmation } = await signUp(
       email,
       password,
       displayName,
-      role
+      role,
+      phonePayload
     )
     setLoading(false)
 
@@ -71,11 +90,11 @@ export const Signup: React.FC = () => {
           </p>
         </div>
 
-        {error && (
+        {(localError || error) && (
           <Alert variant="destructive" className="mb-6">
             <AlertCircle className="w-4 h-4" strokeWidth={1.5} />
             <AlertTitle>Registration Failed</AlertTitle>
-            <AlertDescription>{error}</AlertDescription>
+            <AlertDescription>{localError || error}</AlertDescription>
           </Alert>
         )}
 
@@ -97,7 +116,10 @@ export const Signup: React.FC = () => {
                 type="button"
                 role="radio"
                 aria-checked={role === 'guest'}
-                onClick={() => setRole('guest')}
+                onClick={() => {
+                  setRole('guest')
+                  setLocalError(null)
+                }}
                 className={`p-3.5 rounded-xl border text-left flex flex-col gap-1.5 transition-[background-color,border-color] duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-accent min-h-[44px] cursor-pointer min-w-0 ${
                   role === 'guest'
                     ? 'bg-accent/10 border-accent/60 text-text-primary'
@@ -122,7 +144,10 @@ export const Signup: React.FC = () => {
                 type="button"
                 role="radio"
                 aria-checked={role === 'photographer'}
-                onClick={() => setRole('photographer')}
+                onClick={() => {
+                  setRole('photographer')
+                  setLocalError(null)
+                }}
                 className={`p-3.5 rounded-xl border text-left flex flex-col gap-1.5 transition-[background-color,border-color] duration-150 ease-out focus:outline-none focus-visible:ring-2 focus-visible:ring-accent min-h-[44px] cursor-pointer min-w-0 ${
                   role === 'photographer'
                     ? 'bg-accent/10 border-accent/60 text-text-primary'
@@ -189,6 +214,50 @@ export const Signup: React.FC = () => {
               <Mail className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.5} />
             </div>
           </div>
+
+          {role === 'photographer' && (
+            <div>
+              <label
+                htmlFor="signup-phone"
+                className="block text-xs font-medium text-text-secondary mb-2"
+              >
+                Mobile number <span className="text-danger">*</span>
+              </label>
+              <div className="flex items-center gap-2">
+                <div className="relative flex items-center shrink-0">
+                  <select
+                    aria-label="Mobile country code"
+                    value={phoneCountryCode}
+                    onChange={(e) => setPhoneCountryCode(e.target.value)}
+                    className="h-10 appearance-none bg-surface-2 border border-border rounded-[10px] pl-3 pr-7 text-xs font-mono text-text-primary focus:outline-none focus:border-accent cursor-pointer tabular-figures"
+                  >
+                    {LEAD_COUNTRY_CODES.map((c) => (
+                      <option key={c.code} value={c.dial}>
+                        {c.code} {c.dial}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    className="w-3.5 h-3.5 text-text-muted pointer-events-none absolute right-2"
+                    strokeWidth={1.5}
+                  />
+                </div>
+                <div className="relative flex-1">
+                  <Input
+                    id="signup-phone"
+                    type="tel"
+                    required
+                    autoComplete="tel-national"
+                    value={phoneNumber}
+                    onChange={(e) => setPhoneNumber(e.target.value)}
+                    placeholder="10-digit mobile number"
+                    className="pl-10 tabular-figures"
+                  />
+                  <Phone className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" strokeWidth={1.5} />
+                </div>
+              </div>
+            </div>
+          )}
 
           <div>
             <label

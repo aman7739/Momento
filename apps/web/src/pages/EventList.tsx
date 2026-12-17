@@ -17,6 +17,7 @@ import {
   RefreshCw
 } from 'lucide-react'
 import { useEvent } from '../hooks/useEvent'
+import { useAuth } from '../hooks/useAuth'
 import {
   buildWhatsAppLeadUrl,
   checkIsLeadAdmin,
@@ -32,11 +33,13 @@ import { EmptyState } from '../components/EmptyState'
 
 export const EventList: React.FC = () => {
   const { events, loading, error, fetchMyEvents } = useEvent()
+  const { isPhotographer } = useAuth()
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'closed'>('all')
   const [isLeadAdmin, setIsLeadAdmin] = useState(false)
   const [leads, setLeads] = useState<BookingLeadRecord[]>([])
   const [loadingLeads, setLoadingLeads] = useState(false)
+  const canViewLeads = isPhotographer || isLeadAdmin
 
   useEffect(() => {
     fetchMyEvents()
@@ -51,16 +54,18 @@ export const EventList: React.FC = () => {
 
   useEffect(() => {
     let active = true
-    void checkIsLeadAdmin().then(async (allowed) => {
-      if (!active || !allowed) return
-      setIsLeadAdmin(true)
+    const initLeads = async () => {
+      const adminAllowed = isPhotographer ? true : await checkIsLeadAdmin()
+      if (!active || !adminAllowed) return
+      if (!isPhotographer) setIsLeadAdmin(true)
       const { leads: rows } = await fetchBookingLeads()
       if (active) setLeads(rows)
-    })
+    }
+    void initLeads()
     return () => {
       active = false
     }
-  }, [])
+  }, [isPhotographer])
 
   const handleLeadStatusChange = async (leadId: string, nextStatus: BookingLeadStatus) => {
     setLeads((prev) =>
@@ -306,13 +311,13 @@ export const EventList: React.FC = () => {
         </div>
       )}
 
-      {/* Studio Client Booking Inquiries Inbox (visible only to studio_lead_admins) */}
-      {isLeadAdmin && (
+      {/* Marketplace Client Booking Inquiries Inbox (visible to all registered photographers) */}
+      {canViewLeads && (
         <section className="mt-12 pt-10 border-t border-border" aria-labelledby="studio-leads-heading">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
             <div>
               <p className="text-xs font-mono text-text-muted mb-1">
-                Landing page form
+                Marketplace inquiries
               </p>
               <h2
                 id="studio-leads-heading"

@@ -38,13 +38,29 @@ export function normalizeDigits(value: string): string {
   return value.replace(/[^0-9]/g, '')
 }
 
+export function validatePhoneDigits(
+  value: string,
+  label = 'mobile number'
+): { valid: boolean; digits: string; error?: string } {
+  const digits = normalizeDigits(value)
+  if (digits.length < 7 || digits.length > 15) {
+    return {
+      valid: false,
+      digits,
+      error: `Please enter a valid ${label} (7 to 15 digits).`
+    }
+  }
+  return { valid: true, digits }
+}
+
 export async function submitBookingLead(
   params: SubmitBookingLeadParams
 ): Promise<{ data: SubmitBookingLeadResult | null; error: Error | null }> {
   try {
     const cleanName = params.fullName.trim()
     const cleanEmail = params.email?.trim() || ''
-    const phoneDigits = normalizeDigits(params.phoneNumber)
+    const phoneCheck = validatePhoneDigits(params.phoneNumber, 'phone number')
+    const phoneDigits = phoneCheck.digits
     const waDigits = params.sameAsPhone
       ? phoneDigits
       : normalizeDigits(params.whatsappNumber || '')
@@ -55,8 +71,8 @@ export async function submitBookingLead(
     if (cleanEmail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(cleanEmail)) {
       throw new Error('Please enter a valid email address or leave email blank.')
     }
-    if (phoneDigits.length < 7 || phoneDigits.length > 15) {
-      throw new Error('Please enter a valid phone number (7 to 15 digits).')
+    if (!phoneCheck.valid) {
+      throw new Error(phoneCheck.error || 'Please enter a valid phone number (7 to 15 digits).')
     }
     if (!params.sameAsPhone && waDigits && (waDigits.length < 7 || waDigits.length > 15)) {
       throw new Error('Please enter a valid WhatsApp number (7 to 15 digits).')

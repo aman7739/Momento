@@ -43,6 +43,9 @@ describe('LeadCaptureSection Active Inquiry Form', () => {
     expect(
       screen.getByRole('heading', { name: /Looking for a photographer\?/i })
     ).toBeTruthy()
+    expect(
+      screen.getByText(/shared with registered photographers on Momento/i)
+    ).toBeTruthy()
 
     // Leave email empty (Tier-3 friendly)
     fireEvent.change(screen.getByLabelText(/Your name/i), {
@@ -100,6 +103,9 @@ describe('LeadCaptureSection Active Inquiry Form', () => {
     fireEvent.click(screen.getByRole('button', { name: /Submit another inquiry/i }))
     expect(
       screen.getByRole('heading', { name: /Looking for a photographer\?/i })
+    ).toBeTruthy()
+    expect(
+      screen.getByText(/shared with registered photographers on Momento/i)
     ).toBeTruthy()
   })
 

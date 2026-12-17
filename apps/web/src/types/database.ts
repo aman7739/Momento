@@ -15,6 +15,8 @@ export interface Profile {
   display_name: string;
   avatar_url: string | null;
   role: UserRole;
+  phone_country_code?: string | null;
+  phone_number?: string | null;
   created_at: string;
 }
 

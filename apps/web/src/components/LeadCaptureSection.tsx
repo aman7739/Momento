@@ -395,6 +395,10 @@ export const LeadCaptureSection: React.FC = () => {
                     </div>
                   </div>
 
+                  <p className="text-[11px] text-text-muted leading-relaxed">
+                    Your inquiry is shared with registered photographers on Momento so they can reach out with packages on WhatsApp.
+                  </p>
+
                   <button
                     type="submit"
                     disabled={submitting}
@@ -430,7 +434,7 @@ export const LeadCaptureSection: React.FC = () => {
             Capture interest with forms
           </h2>
           <p className="text-sm sm:text-base text-text-secondary leading-relaxed max-w-md text-pretty mb-6">
-            Let anyone planning a wedding, convocation, or local celebration share their phone, WhatsApp number, location, date, and budget directly—with email completely optional so everyone can reach you effortlessly.
+            Let anyone planning a wedding, convocation, or local celebration share their phone, WhatsApp number, location, date, and budget directly—with email completely optional—so registered photographers on Momento can send packages fast.
           </p>
           <Link
             to={user ? (isPhotographer ? '/events' : '/join') : '/signup?role=photographer'}

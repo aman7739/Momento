@@ -1,7 +1,13 @@
 import { create } from 'zustand'
 import type { User, Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
+import { validatePhoneDigits } from '../lib/leads'
 import type { Profile, UserRole } from '../types/database'
+
+export interface SignUpPhone {
+  countryCode: string
+  number: string
+}
 
 interface AuthResult {
   error: Error | null
@@ -21,7 +27,8 @@ interface AuthState {
     email: string,
     password: string,
     displayName: string,
-    role: UserRole
+    role: UserRole,
+    phone?: SignUpPhone
   ) => Promise<AuthResult>
   signOut: () => Promise<void>
   requestPasswordReset: (email: string) => Promise<{ error: Error | null }>
@@ -30,7 +37,15 @@ interface AuthState {
 }
 
 function buildFallbackProfile(user: User): Profile | null {
-  const meta = user.user_metadata as { role?: string; display_name?: string; avatar_url?: string } | undefined
+  const meta = user.user_metadata as
+    | {
+        role?: string
+        display_name?: string
+        avatar_url?: string
+        phone_country_code?: string
+        phone_number?: string
+      }
+    | undefined
   if (!meta) return null
   const role: UserRole = meta.role === 'photographer' ? 'photographer' : 'guest'
   return {
@@ -38,6 +53,8 @@ function buildFallbackProfile(user: User): Profile | null {
     display_name: meta.display_name || user.email?.split('@')[0] || 'User',
     avatar_url: meta.avatar_url || null,
     role,
+    phone_country_code: role === 'photographer' ? meta.phone_country_code || null : null,
+    phone_number: role === 'photographer' ? meta.phone_number || null : null,
     created_at: user.created_at || new Date().toISOString()
   }
 }
@@ -183,16 +200,37 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  signUp: async (email, password, displayName, role) => {
+  signUp: async (email, password, displayName, role, phone) => {
     set({ error: null })
     try {
+      let cleanPhoneCc: string | undefined
+      let cleanPhoneDigits: string | undefined
+      if (role === 'photographer') {
+        const checked = validatePhoneDigits(phone?.number || '', 'mobile number')
+        if (!checked.valid) {
+          const message =
+            checked.error || 'Please enter a valid mobile number (7 to 15 digits).'
+          set({ error: message })
+          return { error: new Error(message) }
+        }
+        const rawCc = (phone?.countryCode || '+91').trim()
+        cleanPhoneCc = /^\+[0-9]{1,5}$/.test(rawCc) ? rawCc : '+91'
+        cleanPhoneDigits = checked.digits
+      }
+
       const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
           data: {
             display_name: displayName,
-            role: role
+            role: role,
+            ...(cleanPhoneDigits
+              ? {
+                  phone_country_code: cleanPhoneCc,
+                  phone_number: cleanPhoneDigits
+                }
+              : {})
           }
         }
       })
