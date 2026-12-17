@@ -21,6 +21,7 @@ import { Card, CardContent } from '../components/ui/card'
 import { BrandMark, ViewfinderCorners } from '../components/ViewfinderMark'
 import { BiometricMatrixCanvas } from '../components/BiometricMatrixCanvas'
 import { OccasionsMosaic } from '../components/OccasionsMosaic'
+import { LeadCaptureSection } from '../components/LeadCaptureSection'
 
 type RollMode = 'ananya' | 'kabir' | 'full'
 
@@ -482,6 +483,9 @@ export const Landing: React.FC = () => {
 
       {/* Event Occasions Editorial Mosaic */}
       <OccasionsMosaic />
+
+      {/* Client Lead Capture Showcase */}
+      <LeadCaptureSection />
 
       {/* Audience Perspectives */}
       <section className="px-4 sm:px-6 py-20 max-w-6xl w-full mx-auto">
