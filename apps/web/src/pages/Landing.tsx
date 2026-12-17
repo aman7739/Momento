@@ -20,6 +20,7 @@ import { Button } from '../components/ui/button'
 import { Card, CardContent } from '../components/ui/card'
 import { BrandMark, ViewfinderCorners } from '../components/ViewfinderMark'
 import { BiometricMatrixCanvas } from '../components/BiometricMatrixCanvas'
+import { OccasionsMosaic } from '../components/OccasionsMosaic'
 
 type RollMode = 'ananya' | 'kabir' | 'full'
 
@@ -251,7 +252,7 @@ export const Landing: React.FC = () => {
                   return (
                     <div
                       key={frame.id}
-                      className={`group rounded-xl border p-2.5 flex flex-col justify-between transition-[opacity,border-color,background-color] duration-200 ease-out ${
+                      className={`group rounded-xl border p-3 flex flex-col justify-between transition-[opacity,border-color,background-color] duration-200 ease-out ${
                         isMatchedHighlight
                           ? 'bg-surface-2 border-accent/60'
                           : isVisibleToGuest
@@ -414,14 +415,14 @@ export const Landing: React.FC = () => {
                   01
                 </span>
                 <h3 className="text-base font-medium text-text-primary mb-2">
-                  Create event and upload
+                  Upload or link Drive folder
                 </h3>
                 <p className="text-xs sm:text-sm text-text-secondary leading-relaxed">
-                  Upload the shoot once. Browser SHA-256 checks skip duplicates and store raw files in private buckets.
+                  Upload files with SHA-256 deduplication or paste a Google Drive folder link with zero original storage cost.
                 </p>
               </div>
               <div className="mt-6 pt-3 border-t border-border text-xs font-mono text-text-muted tabular-figures">
-                50 MB cap &middot; JPEG, PNG, WebP
+                50 MB cap &middot; JPEG, PNG, WebP, HEIC, RAW
               </div>
             </div>
 
@@ -478,6 +479,9 @@ export const Landing: React.FC = () => {
           </div>
         </div>
       </section>
+
+      {/* Event Occasions Editorial Mosaic */}
+      <OccasionsMosaic />
 
       {/* Audience Perspectives */}
       <section className="px-4 sm:px-6 py-20 max-w-6xl w-full mx-auto">
@@ -557,9 +561,9 @@ export const Landing: React.FC = () => {
                 <div className="w-9 h-9 rounded-lg bg-surface-2 border border-border flex items-center justify-center text-text-secondary mb-4">
                   <Camera className="w-4 h-4" strokeWidth={1.5} />
                 </div>
-                <h3 className="font-medium text-text-primary text-base mb-2">Upload once, done</h3>
+                <h3 className="font-medium text-text-primary text-base mb-2">Upload or link Drive once</h3>
                 <p className="text-sm text-text-secondary leading-relaxed">
-                  Drop an entire shoot with client-side SHA-256 deduplication and background 512-D face indexing.
+                  Drop JPEG, PNG, WebP, HEIC, or Camera RAW files—or link a Google Drive folder with zero original storage cost.
                 </p>
               </CardContent>
             </Card>
