@@ -9,9 +9,21 @@ import {
   Search,
   Upload,
   Users,
-  Lock
+  Lock,
+  MessageSquare,
+  MapPin,
+  Phone,
+  Mail,
+  RefreshCw
 } from 'lucide-react'
 import { useEvent } from '../hooks/useEvent'
+import {
+  buildWhatsAppLeadUrl,
+  checkIsLeadAdmin,
+  fetchBookingLeads,
+  updateBookingLeadStatus
+} from '../lib/leads'
+import type { BookingLeadRecord, BookingLeadStatus } from '../types/database'
 import { Button } from '../components/ui/button'
 import { Card } from '../components/ui/card'
 import { Badge } from '../components/ui/badge'
@@ -22,10 +34,43 @@ export const EventList: React.FC = () => {
   const { events, loading, error, fetchMyEvents } = useEvent()
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'closed'>('all')
+  const [isLeadAdmin, setIsLeadAdmin] = useState(false)
+  const [leads, setLeads] = useState<BookingLeadRecord[]>([])
+  const [loadingLeads, setLoadingLeads] = useState(false)
 
   useEffect(() => {
     fetchMyEvents()
   }, [fetchMyEvents])
+
+  const loadLeadsIfAuthorized = async () => {
+    setLoadingLeads(true)
+    const { leads: rows } = await fetchBookingLeads()
+    setLeads(rows)
+    setLoadingLeads(false)
+  }
+
+  useEffect(() => {
+    let active = true
+    void checkIsLeadAdmin().then(async (allowed) => {
+      if (!active || !allowed) return
+      setIsLeadAdmin(true)
+      const { leads: rows } = await fetchBookingLeads()
+      if (active) setLeads(rows)
+    })
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const handleLeadStatusChange = async (leadId: string, nextStatus: BookingLeadStatus) => {
+    setLeads((prev) =>
+      prev.map((item) => (item.id === leadId ? { ...item, status: nextStatus } : item))
+    )
+    const { success } = await updateBookingLeadStatus(leadId, nextStatus)
+    if (!success) {
+      void loadLeadsIfAuthorized()
+    }
+  }
 
   const filteredEvents = useMemo(() => {
     return events.filter((ev) => {
@@ -259,6 +304,115 @@ export const EventList: React.FC = () => {
             </Card>
           ))}
         </div>
+      )}
+
+      {/* Studio Client Booking Inquiries Inbox (visible only to studio_lead_admins) */}
+      {isLeadAdmin && (
+        <section className="mt-12 pt-10 border-t border-border" aria-labelledby="studio-leads-heading">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
+            <div>
+              <p className="text-xs font-mono text-text-muted mb-1">
+                Landing page form
+              </p>
+              <h2
+                id="studio-leads-heading"
+                className="text-xl font-medium tracking-tight text-text-primary"
+              >
+                Client Booking Inquiries ({leads.length})
+              </h2>
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void loadLeadsIfAuthorized()}
+              disabled={loadingLeads}
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 mr-1.5 ${loadingLeads ? 'animate-spin' : ''}`}
+                strokeWidth={1.5}
+              />
+              Refresh
+            </Button>
+          </div>
+
+          {leads.length === 0 ? (
+            <Card className="bg-surface border-border p-6 text-sm text-text-secondary">
+              No client booking inquiries received yet.
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {leads.map((lead) => (
+                <Card key={lead.id} className="bg-surface border-border p-5 space-y-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-base font-medium text-text-primary truncate">
+                        {lead.full_name}
+                      </h3>
+                      <p className="text-xs text-text-secondary mt-0.5">
+                        {lead.event_type} &middot;{' '}
+                        <span className="font-mono text-accent">{lead.price_range}</span>
+                      </p>
+                    </div>
+
+                    <select
+                      aria-label={`Lead status for ${lead.full_name}`}
+                      value={lead.status}
+                      onChange={(e) =>
+                        void handleLeadStatusChange(lead.id, e.target.value as BookingLeadStatus)
+                      }
+                      className="rounded-lg bg-surface-2 border border-border px-2.5 py-1 text-xs font-mono text-text-primary focus:outline-none focus:border-accent cursor-pointer"
+                    >
+                      <option value="new">New</option>
+                      <option value="contacted">Contacted</option>
+                      <option value="booked">Booked</option>
+                      <option value="archived">Archived</option>
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs text-text-secondary">
+                    <div className="flex items-center gap-1.5">
+                      <MapPin className="w-3.5 h-3.5 text-text-muted shrink-0" strokeWidth={1.5} />
+                      <span className="truncate">{lead.event_location}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 font-mono tabular-figures">
+                      <Calendar className="w-3.5 h-3.5 text-text-muted shrink-0" strokeWidth={1.5} />
+                      <span className="truncate">{lead.event_date_text}</span>
+                    </div>
+                    <div className="flex items-center gap-1.5 font-mono tabular-figures">
+                      <Phone className="w-3.5 h-3.5 text-text-muted shrink-0" strokeWidth={1.5} />
+                      <span>
+                        {lead.phone_country_code} {lead.phone_number}
+                      </span>
+                    </div>
+                    {lead.email && (
+                      <div className="flex items-center gap-1.5 truncate">
+                        <Mail className="w-3.5 h-3.5 text-text-muted shrink-0" strokeWidth={1.5} />
+                        <span className="truncate">{lead.email}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="pt-3 border-t border-border flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-mono text-text-muted tabular-figures">
+                      {new Date(lead.created_at).toLocaleDateString()}
+                    </span>
+                    <a
+                      href={buildWhatsAppLeadUrl(lead)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-success text-success-ink text-xs font-medium hover:opacity-90 transition-opacity"
+                    >
+                      <MessageSquare className="w-3.5 h-3.5" strokeWidth={1.5} />
+                      WhatsApp details
+                    </a>
+                  </div>
+                </Card>
+              ))}
+            </div>
+          )}
+        </section>
       )}
     </div>
   )

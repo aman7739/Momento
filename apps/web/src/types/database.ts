@@ -588,4 +588,44 @@ export interface ExportAuditTrailResult {
   error?: string;
 }
 
+export type BookingLeadStatus = 'new' | 'contacted' | 'booked' | 'archived';
+
+export interface BookingLeadRecord {
+  id: string;
+  full_name: string;
+  email: string | null;
+  phone_country_code: string;
+  phone_number: string;
+  whatsapp_country_code: string | null;
+  whatsapp_number: string | null;
+  same_as_phone: boolean;
+  event_location: string;
+  event_date_text: string;
+  event_type: string;
+  price_range: string;
+  status: BookingLeadStatus;
+  created_at: string;
+}
+
+export interface SubmitBookingLeadParams {
+  fullName: string;
+  email?: string;
+  phoneCountryCode: string;
+  phoneNumber: string;
+  sameAsPhone: boolean;
+  whatsappCountryCode?: string;
+  whatsappNumber?: string;
+  eventLocation: string;
+  eventDateText: string;
+  eventType: string;
+  priceRange: string;
+}
+
+export interface SubmitBookingLeadResult {
+  success: boolean;
+  lead_id: string;
+  status: BookingLeadStatus;
+}
+
+
 
