@@ -7,9 +7,9 @@
 
 [![CI / Build Passing](https://img.shields.io/badge/Build-Passing-22C55E?style=for-the-badge&logo=githubactions&logoColor=white)](#quality-gates)
 [![Strict TypeScript](https://img.shields.io/badge/TypeScript-5.7.2%20(0%20Errors)-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](#engineering-rigor)
-[![Vitest](https://img.shields.io/badge/Vitest-297%2F297%20Passed-729B1B?style=for-the-badge&logo=vitest&logoColor=white)](#testing--verification)
-[![Python Worker Tests](https://img.shields.io/badge/Worker%20Tests-155%2F155%20Passed-3776AB?style=for-the-badge&logo=python&logoColor=white)](#testing--verification)
-[![PostgreSQL RLS](https://img.shields.io/badge/pgTAP-23%20Suites%20Passing-336791?style=for-the-badge&logo=postgresql&logoColor=white)](#security--privacy)
+[![Vitest](https://img.shields.io/badge/Vitest-313%2F313%20Passed-729B1B?style=for-the-badge&logo=vitest&logoColor=white)](#testing--verification)
+[![Python Worker Tests](https://img.shields.io/badge/Worker%20Tests-167%2F167%20Passed-3776AB?style=for-the-badge&logo=python&logoColor=white)](#testing--verification)
+[![PostgreSQL RLS](https://img.shields.io/badge/pgTAP-24%20Suites%20Passing-336791?style=for-the-badge&logo=postgresql&logoColor=white)](#security--privacy)
 [![DPDP Act 2023 Compliant](https://img.shields.io/badge/Compliance-DPDP%20Act%202023%20%2F%20GDPR-F59E0B?style=for-the-badge)](#biometric-privacy--dpdp-compliance)
 [![Non-Commercial Research](https://img.shields.io/badge/License-Non--Commercial%20Research-EF4444?style=for-the-badge)](#licensing--academic-attribution)
 
@@ -57,7 +57,7 @@ flowchart TD
         FastAPI["FastAPI 0.115 + Uvicorn Service\n(/health & /worker/status Probes)"]
         WorkerDaemon["Asynchronous Polling Daemon\n(Adaptive Exponential Backoff)"]
         InsightFace["InsightFace Buffalo_L\nSCRFD-2.5G + ArcFace-r50 (ONNX CPU)"]
-        ImagePipeline["Pillow EXIF Normalization &\nWebP Thumbnail Generation"]
+        ImagePipeline["Pillow / pillow-heif / rawpy\nEXIF + WebP Thumbs & Drive Sync"]
     end
 
     UI -->|HTTPS / REST API| EdgeCDN
@@ -83,7 +83,7 @@ flowchart TD
 
 ### 1. Photographer Journey (Event Organizer)
 - **Event Scaffolding:** Create private events generating a high-entropy 8-character join code (omitting lookalike characters `0`, `O`, `1`, `I`), stored strictly as a salted SHA-256 hash.
-- **High-Throughput Batch Upload:** Ingest hundreds of high-resolution RAW/JPEG photos simultaneously. Photos are hashed locally via browser Web Crypto (`SHA-256`), eliminating duplicate uploads across batches before transfer.
+- **High-Throughput Upload & Google Drive Folder Linking:** Ingest JPEG, PNG, WebP, iPhone HEIC/HEIF, and Camera RAW (`.CR2`, `.CR3`, `.NEF`, `.ARW`, `.DNG`, `.RAF`, `.ORF`, `.RW2`, `.PEF`, `.SRW`) photos directly (with browser `SHA-256` deduplication) or link a shared Google Drive folder (`0` MB Supabase original storage — WebP thumbnails only in `thumbs/`, untouched originals streamed to matched guests via the authenticated `download-drive-photo` Edge proxy).
 - **Controlled Concurrency:** Uploads are throttled to a strict 4-worker pipeline with exponential retry backoff.
 - **Match Moderation (Review Queue):** High-confidence matches ($s \ge 0.44$) bypass human review. Borderline candidates ($0.35 \le s < 0.44$) appear in an intuitive side-by-side moderation queue featuring cropped face cards, confidence pills, and single-click accept/reject controls.
 - **Retention & Compliance Console:** Photographers inspect active data retention policies, review upcoming automated purges, and export tamper-evident DPDP compliance audit trails.
@@ -159,7 +159,7 @@ cd apps/worker && pip install -r requirements.txt && cd ../..
 
 ### 2. Launch Local Database & Storage Stack
 ```bash
-# Start Supabase local instance (applies all 26 migrations & seeds automatically)
+# Start Supabase local instance (applies all 28 migrations & seeds automatically)
 supabase start
 
 # Verify running services
@@ -187,7 +187,7 @@ python apps/worker/app/main.py
 FaceFind (deployed UI branded **Momento** at `https://momento-e.vercel.app/`) enforces zero warnings and zero tolerated failures across all layers:
 
 ```bash
-# 1. Run Complete Web Test Suite (297 tests across 37 files)
+# 1. Run Complete Web Test Suite (313 tests across 41 files)
 npm --prefix apps/web run test
 
 # 2. Strict TypeScript & ESLint Verification (0 errors / 0 warnings)
@@ -197,7 +197,7 @@ npm --prefix apps/web run lint
 # 3. Production Vite Build Compilation
 npm --prefix apps/web run build
 
-# 4. Run Complete Worker Test Suite (155 tests)
+# 4. Run Complete Worker Test Suite (167 tests)
 python apps/worker/tests/run_tests.py
 
 # 5. Run Release Readiness Certification Audit
@@ -237,7 +237,7 @@ The FaceFind codebase is governed by 15 architectural contracts in `MD/` and com
 | [`MD/MASTER_SPEC.md`](./MD/MASTER_SPEC.md) | Product Contract | Master product and engineering specification |
 | [`MD/ARCHITECTURE.md`](./MD/ARCHITECTURE.md) | Technical Contract | System topology, database schemas, and RLS policies |
 | [`MD/CONSTRAINTS.md`](./MD/CONSTRAINTS.md) | Quality Contract | Non-negotiable technical, security, and biometric constraints |
-| [`MD/DECISIONS.md`](./MD/DECISIONS.md) | Architecture Records | Formal Architectural Decision Records (ADR-001 through ADR-008) |
+| [`MD/DECISIONS.md`](./MD/DECISIONS.md) | Architecture Records | Formal Architectural Decision Records (ADR-001 through ADR-010) |
 | [`MD/FLOW.md`](./MD/FLOW.md) | Sequence Contract | Detailed sequence diagrams for all 9 user and worker flows |
 | [`MD/DATA.md`](./MD/DATA.md) | Schema Contract | Data dictionary, type mappings, and cascade deletion rules |
 | [`MD/THREAT.md`](./MD/THREAT.md) | Security Contract | STRIDE threat modeling, attack surfaces, and mitigations |
@@ -260,4 +260,4 @@ The FaceFind codebase is governed by 15 architectural contracts in `MD/` and com
 
 ---
 
-*FaceFind (Momento UI) v1.0.0 — Updated 2026-12-05 (Live Web & Supabase + Darkroom/Day Theme + Adaptive Calibration)*
+*FaceFind (Momento UI) v1.0.0 — Updated 2026-12-17 (Live Web, Supabase & AWS EC2 + Darkroom/Day Theme + Drive Linking + HEIC/RAW + Landing Editorial Mosaic)*
